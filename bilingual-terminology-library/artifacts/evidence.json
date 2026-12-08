@@ -1,0 +1,5 @@
+[
+  {"id":"E001","source_id":"S001","quote":"micropores are pores with widths not exceeding about 2 nm; mesopores have widths between about 2 nm and 50 nm","locator":"IUPAC 2015 孔分类定义节（pore classification）","linked_terms":["T003","T004"],"note":"界限值为约定值，定义节同时给出等温线类型与回滞环分类（H1–H5），支撑 T002/T006 的分类语境。"},
+  {"id":"E002","source_id":"S001","quote":"the BET method remains the standard procedure for the evaluation of specific surface area from physisorption isotherms","locator":"IUPAC 2015 比表面积评估节","linked_terms":["T001","T002"],"note":"支撑 T001 的模型依赖边界说明。"},
+  {"id":"E003","source_id":"S001","quote":"pore size distributions should be evaluated with kernel-based methods such as NLDFT or QSDFT","locator":"IUPAC 2015 孔径分布评估节","linked_terms":["T005","T007"],"note":"支撑 T005 的模型依赖边界与 T007 的换算说明语境。"}
+]

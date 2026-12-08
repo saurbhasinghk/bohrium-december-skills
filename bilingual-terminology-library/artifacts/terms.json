@@ -1,0 +1,9 @@
+[
+  {"id":"T001","zh":"比表面积","en":"specific surface area","subfield":"气体吸附表征","definition":"单位质量（或体积）固体所具有的表面积，气体吸附法中由吸附等温线按模型计算得到。","boundary":"吸附法所得为模型依赖量（如 BET 法），与几何表面积不可直接等同；报告时须注明计算模型。","aliases":["specific surface area (SSA)"],"evidence_ids":["E001"],"status":"collected"},
+  {"id":"T002","zh":"吸附等温线","en":"adsorption isotherm","subfield":"气体吸附表征","definition":"恒温下吸附量随气体压力（或相对压力）变化的曲线。","boundary":"须注明吸附质、温度与压力范围；脱附支与吸附支分别记录。","aliases":[],"evidence_ids":["E001"],"status":"collected"},
+  {"id":"T003","zh":"微孔","en":"micropore","subfield":"孔结构分类","definition":"孔宽不超过约 2 nm 的孔。","boundary":"2 nm 为 IUPAC 约定界限，属操作性分类而非物理突变点。","aliases":[],"evidence_ids":["E001"],"status":"collected"},
+  {"id":"T004","zh":"介孔","en":"mesopore","subfield":"孔结构分类","definition":"孔宽在约 2 nm 至 50 nm 之间的孔。","boundary":"与微孔、大孔的界限均为 IUPAC 约定值；毛细凝聚现象主要出现于介孔范围。","aliases":["中孔（旧称，不推荐）"],"evidence_ids":["E001"],"status":"collected"},
+  {"id":"T005","zh":"孔径分布","en":"pore size distribution","subfield":"孔结构表征","definition":"孔容（或孔面积）随孔宽的分布函数，由吸附等温线经模型反演得到。","boundary":"结果强依赖所选核模型（如 NLDFT/QSDFT）；跨模型比较须注明模型与孔形假设。","aliases":["PSD"],"evidence_ids":["E001"],"status":"collected"},
+  {"id":"T006","zh":"回滞环","en":"hysteresis loop","subfield":"气体吸附表征","definition":"吸附支与脱附支不重合形成的环形区域，反映介孔中的毛细凝聚与孔网络效应。","boundary":"回滞环类型（H1–H5）与孔形/孔网络相关，但不可仅凭环形断定唯一孔形。","aliases":["滞后环"],"evidence_ids":["E001"],"status":"collected"},
+  {"id":"T007","zh":"孔容","en":"pore volume","subfield":"孔结构表征","definition":"单位质量固体中孔隙所占的体积，常由相对压力接近 1 时的吸附量换算（Gurvich 法）。","boundary":"Gurvich 法假设孔内吸附质为液态密度；微孔填充与介孔凝聚的贡献须区分报告。","aliases":["pore volume (Vp)"],"evidence_ids":["E001"],"status":"collected"}
+]

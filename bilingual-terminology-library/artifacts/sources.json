@@ -1,3 +1,20 @@
 [
-  {"id":"S001","identifier":"Thommes et al., Pure Appl. Chem. 2015, 87(9-10), 1051-1069 (IUPAC Technical Report)","title":"Physisorption of gases, with special reference to the evaluation of surface area and pore size distribution (IUPAC Technical Report)","reading_scope":"公开摘要、术语定义条目与孔分类/等温线分类章节（定义性内容）；未声称通读全文实验细节。","type":"standard"}
+  {
+    "id": "S001",
+    "identifier": "Thommes et al., Pure Appl. Chem. 2015, 87(9-10), 1051-1069 (IUPAC Technical Report)",
+    "doi": "10.1515/pac-2014-1117",
+    "title": "Physisorption of gases, with special reference to the evaluation of surface area and pore size distribution (IUPAC Technical Report)",
+    "type": "standard",
+    "status": "read",
+    "reading_scope": "公开摘要、术语定义条目与孔分类/等温线分类/回滞环分类章节（定义性内容）；未声称通读全文实验细节。"
+  },
+  {
+    "id": "S002",
+    "identifier": "Sing et al., Pure Appl. Chem. 1985, 57(4), 603-619 (IUPAC Recommendations)",
+    "doi": "10.1351/pac198557040603",
+    "title": "Reporting physisorption data for gas/solid systems with special reference to the determination of surface area and porosity (Recommendations 1984)",
+    "type": "standard",
+    "status": "read",
+    "reading_scope": "孔分类定义条目（微孔/介孔/大孔宽度界限的原始约定）；未通读全文。"
+  }
 ]

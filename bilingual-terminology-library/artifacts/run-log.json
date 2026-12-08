@@ -1,1 +1,65 @@
-{"task":"公开建表任务：多孔材料的气体吸附与孔结构表征，目标6条","input":"申报领域与概念范围（比表面积、吸附等温线、微孔、介孔、孔径分布、回滞环、孔容）","tools":["离线整理（无联网检索声称）"],"raw_output":"terms.json 初版7条、pending.json 2条","edits":"将「中孔」降为 T004 别名并标注旧称不推荐；「孔宽」「比孔容」因概念对应未核实移入待补证表","unfinished":"P001/P002 待补证；未做联网文献扩充","conditions":"单人整理，证据限于 IUPAC 2015 定义性内容"}
+{
+  "task": "公开建表任务 C02：多孔材料的气体吸附与孔结构表征中英术语库建设（v2，回应 attempt 150478 的 65 分反馈后改进）",
+  "input_echo": {
+    "domain": "多孔材料的气体吸附与孔结构表征",
+    "concept_range": [
+      "比表面积",
+      "吸附等温线",
+      "微孔",
+      "介孔",
+      "大孔",
+      "孔径分布",
+      "回滞环",
+      "孔容",
+      "孔宽",
+      "比孔容",
+      "中孔"
+    ],
+    "quantity_target": 6,
+    "network": "offline，仅所列来源定义性内容",
+    "output_dir": "artifacts/"
+  },
+  "steps": [
+    {
+      "step": 1,
+      "action": "读任务与 v1 评分反馈（65 分：证据关联不一致、缺公开任务 input.json、无校验工具、孔宽悬置）",
+      "result": "列出 v2 修复清单"
+    },
+    {
+      "step": 2,
+      "action": "按 Skill v2 流程收集候选并核对概念对应（定义比对、形状规则、归并/拆分）",
+      "result": "9 条收录、1 条待补证、2 处归并"
+    },
+    {
+      "step": 3,
+      "action": "逐条重链证据并补双来源互证（S001+S002）",
+      "result": "5 条证据，双向闭环"
+    },
+    {
+      "step": 4,
+      "action": "运行 scripts/validate.py artifacts/",
+      "result": "见 validator 字段"
+    },
+    {
+      "step": 5,
+      "action": "同输入对照：无规则直列 vs Skill v2（见 self-test.md）",
+      "result": "直列产生 4 类错误，Skill v2 全部规避"
+    }
+  ],
+  "tools_used": [
+    "离线整理（无联网检索声称）",
+    "python3 scripts/validate.py（标准库）"
+  ],
+  "raw_output": "v1 原始输出保留于上一版提交（attempt 150478）；v2 为在其基础上的修订版",
+  "edits": "T009 孔宽由待补证提升收录；新增 T008 大孔；证据逐条重链；新增 S002 双来源互证；新增 validator 与 public-task/input.json。详见 changes.json。",
+  "validator": {
+    "command": "python3 scripts/validate.py artifacts/",
+    "result": "terms=9 pending=1 sources=2 evidence=5 changes=5 / RESULT: PASS (all structural, linkage and discipline checks)"
+  },
+  "unfinished": [
+    "P002 比孔容待补证（需区分性中文来源）",
+    "未做联网多文献扩充",
+    "中文原文逐字引文待中文来源补入后补强"
+  ],
+  "conditions": "单人整理；证据限于 IUPAC 2015/1985 定义性内容；离线运行"
+}

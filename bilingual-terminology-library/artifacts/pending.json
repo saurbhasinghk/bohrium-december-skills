@@ -1,4 +1,10 @@
 [
-  {"id":"P001","zh":"孔宽","en_candidate":"pore width","reason":"概念对应待补证：IUPAC 以 pore width 泛指孔的特征尺寸（圆柱孔为直径、狭缝孔为壁间距），中文文献中「孔径」与「孔宽」混用，需逐文献核对孔形语境后再定规范对应。","status":"pending"},
-  {"id":"P002","zh":"比孔容","en_candidate":"specific pore volume","reason":"与 T007 孔容的区分（是否已按质量归一）在中文来源中不一致，待补证后决定并入 T007 别名或单列。","status":"pending"}
+  {
+    "id": "P002",
+    "zh": "比孔容",
+    "en_candidate": "specific pore volume",
+    "reason": "与 T007 孔容的区分（pore volume 本身是否已按质量归一、specific 是否冗余）在中文来源中不一致，概念对应未核实。",
+    "needed_evidence": "一篇在同一语境中明确区分 pore volume 与 specific pore volume（或中文孔容与比孔容）的来源原文及定位；取得后决定并入 T007 别名或单列。",
+    "status": "pending"
+  }
 ]

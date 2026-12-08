@@ -1,9 +1,220 @@
 [
-  {"id":"T001","zh":"比表面积","en":"specific surface area","subfield":"气体吸附表征","definition":"单位质量（或体积）固体所具有的表面积，气体吸附法中由吸附等温线按模型计算得到。","boundary":"吸附法所得为模型依赖量（如 BET 法），与几何表面积不可直接等同；报告时须注明计算模型。","aliases":["specific surface area (SSA)"],"evidence_ids":["E001"],"status":"collected"},
-  {"id":"T002","zh":"吸附等温线","en":"adsorption isotherm","subfield":"气体吸附表征","definition":"恒温下吸附量随气体压力（或相对压力）变化的曲线。","boundary":"须注明吸附质、温度与压力范围；脱附支与吸附支分别记录。","aliases":[],"evidence_ids":["E001"],"status":"collected"},
-  {"id":"T003","zh":"微孔","en":"micropore","subfield":"孔结构分类","definition":"孔宽不超过约 2 nm 的孔。","boundary":"2 nm 为 IUPAC 约定界限，属操作性分类而非物理突变点。","aliases":[],"evidence_ids":["E001"],"status":"collected"},
-  {"id":"T004","zh":"介孔","en":"mesopore","subfield":"孔结构分类","definition":"孔宽在约 2 nm 至 50 nm 之间的孔。","boundary":"与微孔、大孔的界限均为 IUPAC 约定值；毛细凝聚现象主要出现于介孔范围。","aliases":["中孔（旧称，不推荐）"],"evidence_ids":["E001"],"status":"collected"},
-  {"id":"T005","zh":"孔径分布","en":"pore size distribution","subfield":"孔结构表征","definition":"孔容（或孔面积）随孔宽的分布函数，由吸附等温线经模型反演得到。","boundary":"结果强依赖所选核模型（如 NLDFT/QSDFT）；跨模型比较须注明模型与孔形假设。","aliases":["PSD"],"evidence_ids":["E001"],"status":"collected"},
-  {"id":"T006","zh":"回滞环","en":"hysteresis loop","subfield":"气体吸附表征","definition":"吸附支与脱附支不重合形成的环形区域，反映介孔中的毛细凝聚与孔网络效应。","boundary":"回滞环类型（H1–H5）与孔形/孔网络相关，但不可仅凭环形断定唯一孔形。","aliases":["滞后环"],"evidence_ids":["E001"],"status":"collected"},
-  {"id":"T007","zh":"孔容","en":"pore volume","subfield":"孔结构表征","definition":"单位质量固体中孔隙所占的体积，常由相对压力接近 1 时的吸附量换算（Gurvich 法）。","boundary":"Gurvich 法假设孔内吸附质为液态密度；微孔填充与介孔凝聚的贡献须区分报告。","aliases":["pore volume (Vp)"],"evidence_ids":["E001"],"status":"collected"}
+  {
+    "id": "T001",
+    "zh": "比表面积",
+    "en": "specific surface area",
+    "subfield": "气体吸附表征",
+    "definition_zh": "单位质量固体所具有的表面积，气体吸附法中由吸附等温线按模型计算得到。",
+    "definition_en": "Surface area per unit mass of solid, evaluated from a physisorption isotherm with a stated model.",
+    "usage_boundary": "模型依赖量：报告时必须注明计算模型（如 BET 法）；与几何表面积不可直接等同。",
+    "aliases": [
+      {
+        "form": "SSA",
+        "lang": "en",
+        "note": "常用缩写",
+        "status": "abbreviation"
+      }
+    ],
+    "correspondence": {
+      "verdict": "exact",
+      "basis": "中英均指单位质量表面积，且均须注明评估模型，定义范围一致。"
+    },
+    "evidence_ids": [
+      "E002"
+    ],
+    "status": "collected",
+    "review_status": "compiler_checked"
+  },
+  {
+    "id": "T002",
+    "zh": "吸附等温线",
+    "en": "adsorption isotherm",
+    "subfield": "气体吸附表征",
+    "definition_zh": "恒温下吸附量随气体压力（或相对压力）变化的曲线。",
+    "definition_en": "Amount adsorbed as a function of gas pressure (or relative pressure) at constant temperature.",
+    "usage_boundary": "须注明吸附质、温度与压力范围；吸附支与脱附支分别记录，类型按 IUPAC I–VI 分类标注。",
+    "aliases": [],
+    "correspondence": {
+      "verdict": "exact",
+      "basis": "中英均指恒温吸附量—压力关系曲线，分类体系一致。"
+    },
+    "evidence_ids": [
+      "E002",
+      "E004"
+    ],
+    "status": "collected",
+    "review_status": "compiler_checked"
+  },
+  {
+    "id": "T003",
+    "zh": "微孔",
+    "en": "micropore",
+    "subfield": "孔结构分类",
+    "definition_zh": "孔宽不超过约 2 nm 的孔。",
+    "definition_en": "A pore with width not exceeding about 2 nm.",
+    "usage_boundary": "2 nm 为 IUPAC 约定界限，属操作性分类而非物理突变点；微孔填充机制与介孔毛细凝聚不同，须区分报告。",
+    "aliases": [],
+    "correspondence": {
+      "verdict": "exact",
+      "basis": "中英均按 IUPAC 宽度界限定义，1985 与 2015 两版约定一致。"
+    },
+    "evidence_ids": [
+      "E001",
+      "E005"
+    ],
+    "status": "collected",
+    "review_status": "compiler_checked"
+  },
+  {
+    "id": "T004",
+    "zh": "介孔",
+    "en": "mesopore",
+    "subfield": "孔结构分类",
+    "definition_zh": "孔宽在约 2 nm 至 50 nm 之间的孔。",
+    "definition_en": "A pore with width between about 2 nm and 50 nm.",
+    "usage_boundary": "与微孔、大孔的界限均为 IUPAC 约定值；毛细凝聚主要出现于介孔范围。",
+    "aliases": [
+      {
+        "form": "中孔",
+        "lang": "zh",
+        "note": "旧称，同概念异词形，归并为别名；规范词为介孔（mesopore），旧称不推荐",
+        "status": "deprecated"
+      }
+    ],
+    "correspondence": {
+      "verdict": "exact",
+      "basis": "中英均按 2–50 nm 约定界限定义；「中孔」为同概念旧词形，已归并。"
+    },
+    "evidence_ids": [
+      "E001",
+      "E005"
+    ],
+    "status": "collected",
+    "review_status": "compiler_checked"
+  },
+  {
+    "id": "T005",
+    "zh": "孔径分布",
+    "en": "pore size distribution",
+    "subfield": "孔结构表征",
+    "definition_zh": "孔容（或孔面积）随孔宽的分布函数，由吸附等温线经模型反演得到。",
+    "definition_en": "Distribution of pore volume (or area) with respect to pore width, derived from an isotherm by model inversion.",
+    "usage_boundary": "强依赖所选核模型（如 NLDFT/QSDFT）与孔形假设；跨模型比较必须注明模型。",
+    "aliases": [
+      {
+        "form": "PSD",
+        "lang": "en",
+        "note": "常用缩写",
+        "status": "abbreviation"
+      }
+    ],
+    "correspondence": {
+      "verdict": "exact",
+      "basis": "中英均指孔容随孔宽的分布且均强调模型依赖，范围一致。"
+    },
+    "evidence_ids": [
+      "E003"
+    ],
+    "status": "collected",
+    "review_status": "compiler_checked"
+  },
+  {
+    "id": "T006",
+    "zh": "回滞环",
+    "en": "hysteresis loop",
+    "subfield": "气体吸附表征",
+    "definition_zh": "吸附支与脱附支不重合形成的环形区域，反映介孔中的毛细凝聚与孔网络效应。",
+    "definition_en": "The loop formed when adsorption and desorption branches do not coincide, associated with capillary condensation and pore-network effects in mesopores.",
+    "usage_boundary": "回滞环类型（H1–H5）与孔形/孔网络相关，但不可仅凭环形断定唯一孔形。",
+    "aliases": [
+      {
+        "form": "滞后环",
+        "lang": "zh",
+        "note": "同概念异词形，归并为别名；规范词取回滞环",
+        "status": "accepted"
+      }
+    ],
+    "correspondence": {
+      "verdict": "exact",
+      "basis": "中英均指吸附/脱附支不重合的环形区域，H1–H5 分类对应一致。"
+    },
+    "evidence_ids": [
+      "E004"
+    ],
+    "status": "collected",
+    "review_status": "compiler_checked"
+  },
+  {
+    "id": "T007",
+    "zh": "孔容",
+    "en": "pore volume",
+    "subfield": "孔结构表征",
+    "definition_zh": "单位质量固体中孔隙所占的体积，常由相对压力接近 1 时的吸附量按 Gurvich 法换算。",
+    "definition_en": "Volume of pores per unit mass of solid, commonly estimated from uptake near saturation (Gurvich rule).",
+    "usage_boundary": "Gurvich 法假设孔内吸附质为液态密度；微孔填充与介孔凝聚的贡献须区分报告。与「比孔容」的归一表述区分待补证（见 P002）。",
+    "aliases": [
+      {
+        "form": "Vp",
+        "lang": "en",
+        "note": "常用符号",
+        "status": "abbreviation"
+      }
+    ],
+    "correspondence": {
+      "verdict": "partial",
+      "basis": "核心概念一致（单位质量孔体积）；中文「比孔容」是否单列未核实，差异已写入使用边界并挂待补证 P002。"
+    },
+    "evidence_ids": [
+      "E003",
+      "E004"
+    ],
+    "status": "collected",
+    "review_status": "compiler_checked"
+  },
+  {
+    "id": "T008",
+    "zh": "大孔",
+    "en": "macropore",
+    "subfield": "孔结构分类",
+    "definition_zh": "孔宽超过约 50 nm 的孔。",
+    "definition_en": "A pore with width exceeding about 50 nm.",
+    "usage_boundary": "50 nm 为 IUPAC 约定界限；气体吸附法对大孔的表征灵敏度有限，常需压汞等方法补充。",
+    "aliases": [],
+    "correspondence": {
+      "verdict": "exact",
+      "basis": "中英均按 >50 nm 约定界限定义，与微孔/介孔构成完整三分法。"
+    },
+    "evidence_ids": [
+      "E001",
+      "E005"
+    ],
+    "status": "collected",
+    "review_status": "compiler_checked"
+  },
+  {
+    "id": "T009",
+    "zh": "孔宽",
+    "en": "pore width",
+    "subfield": "孔结构表征",
+    "definition_zh": "孔的特征尺寸：圆柱孔取直径，狭缝孔取两壁间距。",
+    "definition_en": "Characteristic pore dimension: diameter for cylindrical pores, wall separation for slit-shaped pores.",
+    "usage_boundary": "与「孔径」不可无条件互换：狭缝孔语境下孔宽为壁间距而非直径；引用具体文献时须核对该文的孔形假设。",
+    "aliases": [
+      {
+        "form": "孔径",
+        "lang": "zh",
+        "note": "仅在圆柱孔语境下与孔宽等值；狭缝孔语境不等值，故不作无条件别名，仅在边界中说明",
+        "status": "accepted"
+      }
+    ],
+    "correspondence": {
+      "verdict": "partial",
+      "basis": "IUPAC 以 pore width 泛指特征尺寸并按孔形定义；中文「孔径」仅覆盖圆柱孔情形，差异已写入定义与使用边界。v1 曾因对应未核实入待补证，v2 按形状规则核实后收录。"
+    },
+    "evidence_ids": [
+      "E001"
+    ],
+    "status": "collected",
+    "review_status": "compiler_checked"
+  }
 ]

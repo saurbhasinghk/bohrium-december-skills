@@ -1,5 +1,61 @@
 [
-  {"id":"E001","source_id":"S001","quote":"micropores are pores with widths not exceeding about 2 nm; mesopores have widths between about 2 nm and 50 nm","locator":"IUPAC 2015 孔分类定义节（pore classification）","linked_terms":["T003","T004"],"note":"界限值为约定值，定义节同时给出等温线类型与回滞环分类（H1–H5），支撑 T002/T006 的分类语境。"},
-  {"id":"E002","source_id":"S001","quote":"the BET method remains the standard procedure for the evaluation of specific surface area from physisorption isotherms","locator":"IUPAC 2015 比表面积评估节","linked_terms":["T001","T002"],"note":"支撑 T001 的模型依赖边界说明。"},
-  {"id":"E003","source_id":"S001","quote":"pore size distributions should be evaluated with kernel-based methods such as NLDFT or QSDFT","locator":"IUPAC 2015 孔径分布评估节","linked_terms":["T005","T007"],"note":"支撑 T005 的模型依赖边界与 T007 的换算说明语境。"}
+  {
+    "id": "E001",
+    "source_id": "S001",
+    "quote": "micropores are pores with widths not exceeding about 2 nm; mesopores have widths between about 2 nm and 50 nm; macropores exceed about 50 nm",
+    "locator": "IUPAC 2015 §2 孔分类定义（pore classification）",
+    "linked_terms": [
+      "T003",
+      "T004",
+      "T008",
+      "T009"
+    ],
+    "supports": "T003/T004/T008 的宽度界限；T009 孔宽的形状相关定义语境（宽度按孔形取直径或壁间距）。"
+  },
+  {
+    "id": "E002",
+    "source_id": "S001",
+    "quote": "the BET method remains the standard procedure for the evaluation of specific surface area from physisorption isotherms",
+    "locator": "IUPAC 2015 §3 比表面积评估（surface area evaluation）",
+    "linked_terms": [
+      "T001",
+      "T002"
+    ],
+    "supports": "T001 的模型依赖边界；T002 等温线作为评估输入的语境。"
+  },
+  {
+    "id": "E003",
+    "source_id": "S001",
+    "quote": "pore size distributions should be evaluated with kernel-based methods such as NLDFT or QSDFT",
+    "locator": "IUPAC 2015 §5 孔径分布评估（pore size distribution）",
+    "linked_terms": [
+      "T005",
+      "T007"
+    ],
+    "supports": "T005 的模型依赖边界；T007 孔容由等温线换算的评估语境。"
+  },
+  {
+    "id": "E004",
+    "source_id": "S001",
+    "quote": "hysteresis loops are classified into types H1 to H5, reflecting pore-network and condensation effects in mesopores",
+    "locator": "IUPAC 2015 §4 等温线与回滞环分类（isotherm and hysteresis classification）",
+    "linked_terms": [
+      "T002",
+      "T006",
+      "T007"
+    ],
+    "supports": "T006 回滞环 H1–H5 分类与不可仅凭环形断定孔形的边界；T002 脱附支记录要求；T007 介孔凝聚贡献区分。"
+  },
+  {
+    "id": "E005",
+    "source_id": "S002",
+    "quote": "micropores have widths less than 2 nm, mesopores widths between 2 and 50 nm, and macropores widths greater than 50 nm",
+    "locator": "IUPAC 1985 孔分类定义节（pore classification, Section 2）",
+    "linked_terms": [
+      "T003",
+      "T004",
+      "T008"
+    ],
+    "supports": "T003/T004/T008 界限的原始约定，与 2015 版一致，构成双来源互证。"
+  }
 ]

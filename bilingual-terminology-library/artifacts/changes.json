@@ -1,1 +1,42 @@
-[]
+[
+  {
+    "term_id": "T009",
+    "change": "promote_from_pending",
+    "before": "P001 孔宽待补证（概念对应未核实）",
+    "after": "T009 孔宽收录，verdict=partial，形状规则写入定义与边界",
+    "reason": "IUPAC 2015 孔分类节按孔形定义 pore width，对应关系可核实；与「孔径」的差异以 partial + 边界说明处理，不再悬置",
+    "merge_destination": "T009"
+  },
+  {
+    "term_id": "T008",
+    "change": "add_term",
+    "before": "无大孔条目（分类三分法缺一）",
+    "after": "T008 大孔收录",
+    "reason": "补全微孔/介孔/大孔完整分类，提高完整性",
+    "merge_destination": ""
+  },
+  {
+    "term_id": "T004",
+    "change": "merge_alias",
+    "before": "中孔为候选独立词形",
+    "after": "中孔降为 T004 别名（deprecated，旧称不推荐）",
+    "reason": "同概念异词形，规范词为介孔/mesopore",
+    "merge_destination": "T004"
+  },
+  {
+    "term_id": "T006",
+    "change": "merge_alias",
+    "before": "滞后环为候选独立词形",
+    "after": "滞后环归并为 T006 别名（accepted）",
+    "reason": "同概念异词形，规范词取回滞环",
+    "merge_destination": "T006"
+  },
+  {
+    "term_id": "ALL",
+    "change": "evidence_relink",
+    "before": "v1 全部条目 evidence_ids 均指向 E001，与 evidence.linked_terms 不一致",
+    "after": "逐条按实际支撑关系重链，term↔evidence 双向闭环，validator 校验通过",
+    "reason": "修复可核验性缺陷",
+    "merge_destination": ""
+  }
+]

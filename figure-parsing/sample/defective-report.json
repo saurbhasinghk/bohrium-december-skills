@@ -1,0 +1,140 @@
+{
+  "figure_id": "Fig. 5 (sample, constructed with planted defects)",
+  "status": "defects_found",
+  "counts": {
+    "major": 5,
+    "minor": 6
+  },
+  "findings": [
+    {
+      "severity": "major",
+      "where": "caption",
+      "message": "caption references panel 'c' which is not in the figure record"
+    },
+    {
+      "severity": "minor",
+      "where": "a.y",
+      "message": "unit not recorded (unit magnitude errors, e.g. mV read as V, start here)"
+    },
+    {
+      "severity": "major",
+      "where": "a.y",
+      "message": "ticks are geometrically spaced but scale is declared linear — probable log axis misread as linear"
+    },
+    {
+      "severity": "minor",
+      "where": "a.series[strain X]",
+      "message": "series distinguished by colour only (fails in greyscale / colour-vision deficiency)"
+    },
+    {
+      "severity": "minor",
+      "where": "a.series[strain X].readings[0]",
+      "message": "reading has no reading_uncertainty — a chart reading without an error estimate overstates precision"
+    },
+    {
+      "severity": "major",
+      "where": "a.series[strain Y]",
+      "message": "series is neither in the legend nor directly labelled"
+    },
+    {
+      "severity": "minor",
+      "where": "a.series[strain Y]",
+      "message": "series distinguished by colour only (fails in greyscale / colour-vision deficiency)"
+    },
+    {
+      "severity": "major",
+      "where": "b.y",
+      "message": "bar baseline is 20, not 0 — bar lengths misrepresent ratios"
+    },
+    {
+      "severity": "major",
+      "where": "b.series[yield]",
+      "message": "error bars plotted but error_definition is missing (SD? SEM? 95% CI? — comparisons are uninterpretable)"
+    },
+    {
+      "severity": "minor",
+      "where": "b.series[yield]",
+      "message": "error bars present but replicate count n not recorded"
+    },
+    {
+      "severity": "minor",
+      "where": "b",
+      "message": "significance mark '*' without a named statistical test"
+    }
+  ],
+  "axes": {
+    "a": {
+      "x": {
+        "scale": "linear",
+        "tick_values": [
+          0.0,
+          12.0,
+          24.0,
+          36.0
+        ],
+        "spacing": "linear",
+        "unit": "h"
+      },
+      "y": {
+        "scale": "linear",
+        "tick_values": [
+          0.01,
+          0.1,
+          1.0,
+          10.0
+        ],
+        "spacing": "geometric",
+        "unit": null
+      }
+    },
+    "b": {
+      "x": {
+        "scale": "category",
+        "tick_values": [
+          0.0,
+          1.0
+        ],
+        "spacing": "insufficient",
+        "unit": null
+      },
+      "y": {
+        "scale": "linear",
+        "tick_values": [
+          20.0,
+          30.0,
+          40.0,
+          50.0,
+          60.0
+        ],
+        "spacing": "linear",
+        "unit": "mg/L"
+      }
+    }
+  },
+  "derived": [
+    {
+      "name": "yield_ratio_B_vs_A",
+      "type": "ratio",
+      "value": 1.5,
+      "sigma_1": 0.193473,
+      "operands": {
+        "a": {
+          "value": 48.0,
+          "uncertainty_parts": {
+            "reading": 0.8,
+            "plotted_error_1sigma_equiv": 4.0
+          }
+        },
+        "b": {
+          "value": 32.0,
+          "uncertainty_parts": {
+            "reading": 0.8,
+            "plotted_error_1sigma_equiv": 3.0
+          }
+        }
+      },
+      "note": "operands are chart readings (estimates), not source data; sigma combines reading uncertainty and plotted error treated as 1-sigma equivalent"
+    }
+  ],
+  "provenance_note": "All readings are estimates read off the chart image with stated reading uncertainty; they are not the underlying source data."
+}

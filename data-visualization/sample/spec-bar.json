@@ -1,0 +1,1 @@
+{"case_id":"sample-enzyme","chart_type":"bar_points","error":"ci95","title":"Enzyme activity by treatment","x":"treatment","x_label":"Treatment","x_order":["Control","Low dose","High dose","Inhibitor"],"y":"activity_umol_min_mg","y_label":"Enzyme activity (µmol·min⁻¹·mg⁻¹)","y_scale":"linear"}

@@ -1,0 +1,27 @@
+treatment,activity_umol_min_mg,replicate
+Control,12.4,1
+Control,13.1,2
+Control,11.8,3
+Control,12.9,4
+Control,12.2,5
+Control,13.4,6
+Low dose,18.6,1
+Low dose,19.2,2
+Low dose,17.9,3
+Low dose,18.8,4
+Low dose,19.5,5
+Low dose,18.1,6
+High dose,24.7,1
+High dose,23.9,2
+High dose,25.3,3
+High dose,24.2,4
+High dose,25.8,5
+High dose,23.6,6
+Inhibitor,6.8,1
+Inhibitor,7.4,2
+Inhibitor,6.5,3
+Inhibitor,7.1,4
+Inhibitor,6.9,5
+Inhibitor,7.6,6
+High dose,,7
+Control,NA,7

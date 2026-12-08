@@ -1,0 +1,45 @@
+{
+  "case_id": "sample-enzyme",
+  "status": "complete",
+  "chart_type": "bar_points",
+  "figure": "figure.svg",
+  "caption": "caption.txt",
+  "figure_spec": "figure-spec.resolved.json",
+  "verification": "verification.json",
+  "verification_all_pass": true,
+  "rows_plotted": 24,
+  "excluded": {
+    "missing_x": 0,
+    "missing_y": 2,
+    "nonpositive_log": 0
+  },
+  "annotations": {
+    "Control": {
+      "n": 6,
+      "mean": 12.633333333333333,
+      "error": 0.6320919679920004,
+      "error_kind": "ci95"
+    },
+    "Low dose": {
+      "n": 6,
+      "mean": 18.683333333333334,
+      "error": 0.6484381639755638,
+      "error_kind": "ci95"
+    },
+    "High dose": {
+      "n": 6,
+      "mean": 24.583333333333332,
+      "error": 0.8891762190364746,
+      "error_kind": "ci95"
+    },
+    "Inhibitor": {
+      "n": 6,
+      "mean": 7.05,
+      "error": 0.42376028660080933,
+      "error_kind": "ci95"
+    }
+  },
+  "corrections_applied": [],
+  "warnings": [],
+  "uncertainty": "error bars/bands are 95% CI; see caption.txt"
+}

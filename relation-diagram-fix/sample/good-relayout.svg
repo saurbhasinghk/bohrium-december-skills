@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1030" height="372" viewBox="0 0 1030 372">
+<defs>
+<marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#222"/></marker>
+<marker id="bar" markerWidth="9" markerHeight="9" refX="4" refY="3" orient="auto"><path d="M4,0 L4,6" stroke="#222" stroke-width="1.6"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="white"/>
+<line x1="150" y1="52" x2="240" y2="52" stroke="#222" stroke-width="1.4" marker-end="url(#arrow)"/>
+<text x="195" y="47" text-anchor="middle" font-size="11" fill="#333">binds</text>
+<line x1="360" y1="52" x2="450" y2="52" stroke="#222" stroke-width="1.4" marker-end="url(#arrow)"/>
+<text x="405" y="47" text-anchor="middle" font-size="11" fill="#333">phosphorylates</text>
+<line x1="360" y1="52" x2="510" y2="208" stroke="#222" stroke-width="1.4" marker-end="url(#arrow)"/>
+<text x="435" y="125" text-anchor="middle" font-size="11" fill="#333">recruits</text>
+<line x1="570" y1="52" x2="690" y2="52" stroke="#222" stroke-width="1.4" marker-end="url(#arrow)"/>
+<text x="630" y="47" text-anchor="middle" font-size="11" fill="#333">activates</text>
+<line x1="660" y1="208" x2="690" y2="52" stroke="#222" stroke-width="1.4" marker-end="url(#arrow)"/>
+<text x="675" y="125" text-anchor="middle" font-size="11" fill="#333">binds promoter</text>
+<rect x="30" y="30" width="120" height="44" rx="6" fill="#eef3fa" stroke="#33507a" stroke-width="1.2"/>
+<text x="90" y="56" text-anchor="middle" font-size="12" fill="#123">Ligand</text>
+<rect x="240" y="30" width="120" height="44" rx="6" fill="#eef3fa" stroke="#33507a" stroke-width="1.2"/>
+<text x="300" y="56" text-anchor="middle" font-size="12" fill="#123">Receptor</text>
+<rect x="450" y="30" width="120" height="44" rx="6" fill="#eef3fa" stroke="#33507a" stroke-width="1.2"/>
+<text x="510" y="56" text-anchor="middle" font-size="12" fill="#123">Kinase</text>
+<rect x="510" y="186" width="150" height="44" rx="6" fill="#eef3fa" stroke="#33507a" stroke-width="1.2"/>
+<text x="585" y="212" text-anchor="middle" font-size="12" fill="#123">Transcription factor</text>
+<rect x="690" y="30" width="130" height="44" rx="6" fill="#eef3fa" stroke="#33507a" stroke-width="1.2"/>
+<text x="755" y="56" text-anchor="middle" font-size="12" fill="#123">Target gene</text>
+</svg>

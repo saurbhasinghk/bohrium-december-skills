@@ -1,0 +1,1 @@
+{"case_id":"sample-defect-demo","chart_type":"bar_points","error":"sd","title":"Defect demo: truncated bar axis requested","x":"treatment","x_label":"Treatment","x_order":["Control","Low dose","High dose","Inhibitor"],"y":"activity_umol_min_mg","y2":"replicate","y_label":"Enzyme activity (µmol·min⁻¹·mg⁻¹)","y_min":5}

@@ -1,0 +1,58 @@
+{
+  "source_file": "enzyme-activity.csv",
+  "chart_type": "bar_points",
+  "checks": [
+    {
+      "check": "bar_zero_baseline",
+      "pass": true,
+      "detail": "y axis lower bound = 0; corrections: spec y_min=5 would truncate bar lengths; corrected to 0 (bar length must encode value from zero)"
+    },
+    {
+      "check": "all_points_within_axes",
+      "pass": true,
+      "detail": "y range [0, 30] covers all 24 plotted values"
+    },
+    {
+      "check": "annotations_recomputed_from_data",
+      "pass": true,
+      "detail": "every annotated n / center / fit value recomputes exactly from the CSV"
+    },
+    {
+      "check": "log_scale_labelled",
+      "pass": true,
+      "detail": "y label: Enzyme activity (µmol·min⁻¹·mg⁻¹)"
+    },
+    {
+      "check": "colorblind_safe_palette",
+      "pass": true,
+      "detail": "Okabe-Ito palette + distinct marker shapes + direct labels; groups never distinguished by color alone"
+    },
+    {
+      "check": "missing_data_accounted",
+      "pass": true,
+      "detail": "rows in CSV=26, plotted=24, excluded={'missing_x': 0, 'missing_y': 2, 'nonpositive_log': 0}"
+    },
+    {
+      "check": "uncertainty_shown_when_replicates_exist",
+      "pass": true,
+      "detail": "error kind=sd; box_strip shows full distribution"
+    },
+    {
+      "check": "no_dual_axis_without_justification",
+      "pass": true,
+      "detail": "dual axis refused: spec requested a second y-axis ('replicate') without a written dual_axis_justification; refused — plotted 'activity_umol_min_mg' only. Dual axes invite false alignment readings; prefer faceting or normalisation."
+    },
+    {
+      "check": "svg_well_formed",
+      "pass": true,
+      "detail": "SVG 8280 bytes"
+    }
+  ],
+  "all_pass": true,
+  "corrections_applied": [
+    "spec y_min=5 would truncate bar lengths; corrected to 0 (bar length must encode value from zero)"
+  ],
+  "warnings": [
+    "spec requested a second y-axis ('replicate') without a written dual_axis_justification; refused — plotted 'activity_umol_min_mg' only. Dual axes invite false alignment readings; prefer faceting or normalisation."
+  ]
+}

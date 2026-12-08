@@ -1,0 +1,3 @@
+Growth curve (mean ± 95% CI).
+Line shows the mean OD600 at each Time (days); the band is the 95% CI computed from replicates; points are raw observations.
+Source data: growth-curve.csv (24 observations plotted). Figure regenerated from figure-spec.resolved.json by render_chart.py.

@@ -1,0 +1,128 @@
+{
+  "source_file": "sample/source.txt",
+  "target_file": "sample/translation-clean.txt",
+  "glossary_file": "sample/glossary.json",
+  "checks": {
+    "numbers": {
+      "source_total": 9,
+      "target_total": 9,
+      "missing_in_target": [],
+      "extra_in_target": []
+    },
+    "units": {
+      "source": {
+        "m²/g": 1,
+        "°C": 1,
+        "nm": 1,
+        "%": 1,
+        "g": 1,
+        "m": 1,
+        "h": 1
+      },
+      "target": {
+        "m²/g": 1,
+        "°C": 1,
+        "nm": 1,
+        "%": 1,
+        "g": 1,
+        "m": 1,
+        "h": 1
+      },
+      "differences": {}
+    },
+    "citations": {
+      "source": {
+        "bracket": [
+          "[12]",
+          "[13,14]"
+        ],
+        "author_year": [],
+        "total": 2
+      },
+      "target": {
+        "bracket": [
+          "[12]",
+          "[13,14]"
+        ],
+        "author_year": [],
+        "total": 2
+      }
+    },
+    "glossary": [
+      {
+        "source": "specific surface area",
+        "target": "比表面积",
+        "source_count": 2,
+        "target_count": 2,
+        "forbidden_hits": {}
+      },
+      {
+        "source": "pore size distribution",
+        "target": "孔径分布",
+        "source_count": 1,
+        "target_count": 1,
+        "forbidden_hits": {}
+      },
+      {
+        "source": "adsorption isotherm",
+        "target": "吸附等温线",
+        "source_count": 1,
+        "target_count": 1,
+        "forbidden_hits": {}
+      },
+      {
+        "source": "hysteresis loop",
+        "target": "滞后环",
+        "source_count": 1,
+        "target_count": 1,
+        "forbidden_hits": {}
+      },
+      {
+        "source": "micropore",
+        "target": "微孔",
+        "source_count": 1,
+        "target_count": 1,
+        "forbidden_hits": {}
+      },
+      {
+        "source": "pore volume",
+        "target": "孔容",
+        "source_count": 1,
+        "target_count": 2,
+        "forbidden_hits": {}
+      }
+    ],
+    "alignment": {
+      "source_paragraphs": 3,
+      "target_paragraphs": 3,
+      "per_paragraph": [
+        {
+          "paragraph": 1,
+          "source_sentences": 2,
+          "target_sentences": 2
+        },
+        {
+          "paragraph": 2,
+          "source_sentences": 2,
+          "target_sentences": 2
+        },
+        {
+          "paragraph": 3,
+          "source_sentences": 2,
+          "target_sentences": 2
+        }
+      ]
+    },
+    "hedges": {
+      "source_total": 4,
+      "target_total": 4,
+      "sentence_level_defects": []
+    },
+    "negations": {
+      "sentence_level_defects": []
+    }
+  },
+  "defects": [],
+  "warnings": [],
+  "verdict": "pass"
+}

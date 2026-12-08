@@ -1,0 +1,53 @@
+{
+  "case_id": "sample-enzyme-box",
+  "status": "complete",
+  "chart_type": "box_strip",
+  "figure": "figure.svg",
+  "caption": "caption.txt",
+  "figure_spec": "figure-spec.resolved.json",
+  "verification": "verification.json",
+  "verification_all_pass": true,
+  "rows_plotted": 24,
+  "excluded": {
+    "missing_x": 0,
+    "missing_y": 2,
+    "nonpositive_log": 0
+  },
+  "annotations": {
+    "Control": {
+      "n": 6,
+      "median": 12.65,
+      "q1": 12.249999999999998,
+      "q3": 13.049999999999999,
+      "min": 11.8,
+      "max": 13.4
+    },
+    "Low dose": {
+      "n": 6,
+      "median": 18.700000000000003,
+      "q1": 18.225,
+      "q3": 19.099999999999998,
+      "min": 17.9,
+      "max": 19.5
+    },
+    "High dose": {
+      "n": 6,
+      "median": 24.45,
+      "q1": 23.974999999999998,
+      "q3": 25.150000000000002,
+      "min": 23.6,
+      "max": 25.8
+    },
+    "Inhibitor": {
+      "n": 6,
+      "median": 7.0,
+      "q1": 6.824999999999999,
+      "q3": 7.325000000000001,
+      "min": 6.5,
+      "max": 7.6
+    }
+  },
+  "corrections_applied": [],
+  "warnings": [],
+  "uncertainty": "error bars/bands are SD; see caption.txt"
+}

@@ -1,0 +1,5 @@
+Distribution of enzyme activity by treatment.
+Boxes show the median and interquartile range of Enzyme activity (µmol·min⁻¹·mg⁻¹) per Treatment; whiskers span the full data range; points are individual observations.
+Sample sizes: Control n=6 (median 12.65), Low dose n=6 (median 18.7), High dose n=6 (median 24.45), Inhibitor n=6 (median 7).
+Excluded before plotting: missing_y=2 (missing or non-numeric values are never imputed).
+Source data: enzyme-activity.csv (24 observations plotted). Figure regenerated from figure-spec.resolved.json by render_chart.py.

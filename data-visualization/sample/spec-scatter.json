@@ -1,0 +1,1 @@
+{"case_id":"sample-concrete","chart_type":"scatter","fit":"linear","group":"mix","title":"Compressive strength vs cement content","x":"cement_kg_m3","x_label":"Cement content (kg/m³)","y":"strength_mpa","y_label":"Compressive strength (MPa)"}

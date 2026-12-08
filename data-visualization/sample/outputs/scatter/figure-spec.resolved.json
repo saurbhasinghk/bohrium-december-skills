@@ -1,0 +1,59 @@
+{
+  "chart_type": "scatter",
+  "chart_type_rationale": "chart_type given in spec",
+  "x": "cement_kg_m3",
+  "y": "strength_mpa",
+  "group": "mix",
+  "y_scale": "linear",
+  "error": "sd",
+  "error_definition": "SD",
+  "palette": "Okabe-Ito (colorblind-safe) + marker shapes",
+  "y_axis_range": [
+    10,
+    70
+  ],
+  "y_ticks": [
+    10,
+    20,
+    30,
+    40,
+    50,
+    60,
+    70
+  ],
+  "groups": [
+    "A",
+    "B"
+  ],
+  "rows_in_csv": 34,
+  "rows_plotted": 34,
+  "excluded": {
+    "missing_x": 0,
+    "missing_y": 0,
+    "nonpositive_log": 0
+  },
+  "corrections_applied": [],
+  "warnings": [],
+  "annotations": {
+    "fit": {
+      "slope": 0.09837252475247525,
+      "intercept": 5.799028101339545,
+      "r": 0.5308155998973354,
+      "r2": 0.2817652010943681,
+      "n": 34
+    },
+    "A": {
+      "n": 14
+    },
+    "B": {
+      "n": 20
+    },
+    "x_range": [
+      238.0,
+      462.0
+    ]
+  },
+  "dual_axis": null,
+  "source_file": "concrete-strength.csv",
+  "regeneration": "python3 render_chart.py concrete-strength.csv <this spec's source figure-spec.json> <out_dir>"
+}

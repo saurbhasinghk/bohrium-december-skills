@@ -1,0 +1,77 @@
+{
+  "chart_type": "box_strip",
+  "chart_type_rationale": "chart_type given in spec",
+  "x": "treatment",
+  "y": "activity_umol_min_mg",
+  "group": null,
+  "y_scale": "linear",
+  "error": "sd",
+  "error_definition": "SD",
+  "palette": "Okabe-Ito (colorblind-safe) + marker shapes",
+  "y_axis_range": [
+    2.5,
+    27.5
+  ],
+  "y_ticks": [
+    2.5,
+    5.0,
+    7.5,
+    10.0,
+    12.5,
+    15.0,
+    17.5,
+    20.0,
+    22.5,
+    25.0,
+    27.5
+  ],
+  "groups": [
+    "all"
+  ],
+  "rows_in_csv": 26,
+  "rows_plotted": 24,
+  "excluded": {
+    "missing_x": 0,
+    "missing_y": 2,
+    "nonpositive_log": 0
+  },
+  "corrections_applied": [],
+  "warnings": [],
+  "annotations": {
+    "Control": {
+      "n": 6,
+      "median": 12.65,
+      "q1": 12.249999999999998,
+      "q3": 13.049999999999999,
+      "min": 11.8,
+      "max": 13.4
+    },
+    "Low dose": {
+      "n": 6,
+      "median": 18.700000000000003,
+      "q1": 18.225,
+      "q3": 19.099999999999998,
+      "min": 17.9,
+      "max": 19.5
+    },
+    "High dose": {
+      "n": 6,
+      "median": 24.45,
+      "q1": 23.974999999999998,
+      "q3": 25.150000000000002,
+      "min": 23.6,
+      "max": 25.8
+    },
+    "Inhibitor": {
+      "n": 6,
+      "median": 7.0,
+      "q1": 6.824999999999999,
+      "q3": 7.325000000000001,
+      "min": 6.5,
+      "max": 7.6
+    }
+  },
+  "dual_axis": null,
+  "source_file": "enzyme-activity.csv",
+  "regeneration": "python3 render_chart.py enzyme-activity.csv <this spec's source figure-spec.json> <out_dir>"
+}

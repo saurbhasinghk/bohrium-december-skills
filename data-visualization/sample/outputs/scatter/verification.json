@@ -1,0 +1,54 @@
+{
+  "source_file": "concrete-strength.csv",
+  "chart_type": "scatter",
+  "checks": [
+    {
+      "check": "bar_zero_baseline",
+      "pass": true,
+      "detail": "y axis lower bound = 10"
+    },
+    {
+      "check": "all_points_within_axes",
+      "pass": true,
+      "detail": "y range [10, 70] covers all 34 plotted values"
+    },
+    {
+      "check": "annotations_recomputed_from_data",
+      "pass": true,
+      "detail": "every annotated n / center / fit value recomputes exactly from the CSV"
+    },
+    {
+      "check": "log_scale_labelled",
+      "pass": true,
+      "detail": "y label: Compressive strength (MPa)"
+    },
+    {
+      "check": "colorblind_safe_palette",
+      "pass": true,
+      "detail": "Okabe-Ito palette + distinct marker shapes + direct labels; groups never distinguished by color alone"
+    },
+    {
+      "check": "missing_data_accounted",
+      "pass": true,
+      "detail": "rows in CSV=34, plotted=34, excluded={'missing_x': 0, 'missing_y': 0, 'nonpositive_log': 0}"
+    },
+    {
+      "check": "uncertainty_shown_when_replicates_exist",
+      "pass": true,
+      "detail": "error kind=sd; box_strip shows full distribution"
+    },
+    {
+      "check": "no_dual_axis_without_justification",
+      "pass": true,
+      "detail": "single axis"
+    },
+    {
+      "check": "svg_well_formed",
+      "pass": true,
+      "detail": "SVG 9532 bytes"
+    }
+  ],
+  "all_pass": true,
+  "corrections_applied": [],
+  "warnings": []
+}

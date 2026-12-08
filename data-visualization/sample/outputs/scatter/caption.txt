@@ -1,0 +1,4 @@
+Compressive strength vs cement content.
+Each point is one observation of Compressive strength (MPa) against Cement content (kg/m³).
+Dashed line: least-squares fit y = 5.799 + 0.09837·x (Pearson r = 0.5308, R² = 0.2818, n = 34).
+Source data: concrete-strength.csv (34 observations plotted). Figure regenerated from figure-spec.resolved.json by render_chart.py.

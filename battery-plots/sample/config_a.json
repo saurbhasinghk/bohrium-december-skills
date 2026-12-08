@@ -1,0 +1,1 @@
+{"active_mass":{"unit":"mg","value":8.5},"capacity_type":"discharge","case_id":"synthetic-a","ce_definition":"discharge/charge","current_sign":"charge_positive","figure_width_mm":170,"normalization":"specific","plot_type":"combined","retention_baseline":"first_discharge","target_cycles":[1,2,5,10,12]}

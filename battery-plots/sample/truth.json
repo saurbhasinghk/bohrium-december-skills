@@ -1,0 +1,120 @@
+{
+  "a": {
+    "1": {
+      "q_charge_mah": 1.45,
+      "q_discharge_mah": 1.2763888888888888,
+      "ce_percent": 88.02681992337165,
+      "partial": false
+    },
+    "2": {
+      "q_charge_mah": 1.4458333333333333,
+      "q_discharge_mah": 1.4347222222222222,
+      "ce_percent": 99.23150816522575,
+      "partial": false
+    },
+    "3": {
+      "q_charge_mah": 1.4416666666666667,
+      "q_discharge_mah": 1.4291666666666667,
+      "ce_percent": 99.13294797687861,
+      "partial": false
+    },
+    "4": {
+      "q_charge_mah": 1.4375,
+      "q_discharge_mah": 1.425,
+      "ce_percent": 99.1304347826087,
+      "partial": false
+    },
+    "5": {
+      "q_charge_mah": 1.4333333333333333,
+      "q_discharge_mah": 1.4208333333333334,
+      "ce_percent": 99.12790697674419,
+      "partial": false
+    },
+    "6": {
+      "q_charge_mah": 1.4277777777777778,
+      "q_discharge_mah": 1.413888888888889,
+      "ce_percent": 99.0272373540856,
+      "partial": false
+    },
+    "7": {
+      "q_charge_mah": 1.4236111111111112,
+      "q_discharge_mah": 1.4319444444444445,
+      "ce_percent": 100.58536585365854,
+      "partial": false
+    },
+    "8": {
+      "q_charge_mah": 1.4194444444444445,
+      "q_discharge_mah": 1.4041666666666666,
+      "ce_percent": 98.92367906066535,
+      "partial": false
+    },
+    "9": {
+      "q_charge_mah": 1.4152777777777779,
+      "q_discharge_mah": 1.4,
+      "ce_percent": 98.92051030421982,
+      "partial": false
+    },
+    "10": {
+      "q_charge_mah": 1.4111111111111112,
+      "q_discharge_mah": 1.3958333333333333,
+      "ce_percent": 98.91732283464566,
+      "partial": false
+    },
+    "11": {
+      "q_charge_mah": 1.4069444444444446,
+      "q_discharge_mah": 1.3902777777777777,
+      "ce_percent": 98.81539980256662,
+      "partial": false
+    },
+    "12": {
+      "q_charge_mah": 1.4027777777777777,
+      "q_discharge_mah": 1.386111111111111,
+      "ce_percent": 98.8118811881188,
+      "partial": false
+    },
+    "13": {
+      "q_charge_mah": 1.398611111111111,
+      "q_discharge_mah": 1.3819444444444444,
+      "ce_percent": 98.80834160873884,
+      "partial": true
+    }
+  },
+  "b": {
+    "1": {
+      "q_charge_mah": 2.1,
+      "q_discharge_mah": 1.9,
+      "ce_percent": 90.47619047619047,
+      "partial": false
+    },
+    "2": {
+      "q_charge_mah": 2.091666666666667,
+      "q_discharge_mah": 2.0833333333333335,
+      "ce_percent": 99.60159362549801,
+      "partial": false
+    },
+    "3": {
+      "q_charge_mah": 2.075,
+      "q_discharge_mah": 2.066666666666667,
+      "ce_percent": 99.59839357429719,
+      "partial": false
+    },
+    "4": {
+      "q_charge_mah": 2.066666666666667,
+      "q_discharge_mah": 2.058333333333333,
+      "ce_percent": 99.59677419354837,
+      "partial": false
+    },
+    "5": {
+      "q_charge_mah": 2.058333333333333,
+      "q_discharge_mah": 2.05,
+      "ce_percent": 99.59514170040485,
+      "partial": false
+    },
+    "6": {
+      "q_charge_mah": 2.05,
+      "q_discharge_mah": 2.0416666666666665,
+      "ce_percent": 99.59349593495935,
+      "partial": false
+    }
+  }
+}

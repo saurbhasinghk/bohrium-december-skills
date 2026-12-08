@@ -1,0 +1,5 @@
+The specific surface area of the carbon aerogel reached 612 m²/g, and the pore size distribution was centred at approximately 3.8 nm. The adsorption isotherm showed a pronounced hysteresis loop, which may indicate the presence of ink-bottle pores [12].
+
+At 37 °C, the release rate increased by 24.6% relative to the control (p < 0.01). No significant change in micropore volume was observed after 48 h, suggesting that the framework remained stable [13,14].
+
+These results suggest that the specific surface area, rather than the total pore volume, governs the initial adsorption rate. Further work is needed to confirm this interpretation.

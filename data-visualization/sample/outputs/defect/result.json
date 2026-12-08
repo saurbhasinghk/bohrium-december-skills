@@ -1,0 +1,49 @@
+{
+  "case_id": "sample-defect-demo",
+  "status": "complete",
+  "chart_type": "bar_points",
+  "figure": "figure.svg",
+  "caption": "caption.txt",
+  "figure_spec": "figure-spec.resolved.json",
+  "verification": "verification.json",
+  "verification_all_pass": true,
+  "rows_plotted": 24,
+  "excluded": {
+    "missing_x": 0,
+    "missing_y": 2,
+    "nonpositive_log": 0
+  },
+  "annotations": {
+    "Control": {
+      "n": 6,
+      "mean": 12.633333333333333,
+      "error": 0.6022181221672648,
+      "error_kind": "sd"
+    },
+    "Low dose": {
+      "n": 6,
+      "mean": 18.683333333333334,
+      "error": 0.6177917664283545,
+      "error_kind": "sd"
+    },
+    "High dose": {
+      "n": 6,
+      "mean": 24.583333333333332,
+      "error": 0.8471520918150808,
+      "error_kind": "sd"
+    },
+    "Inhibitor": {
+      "n": 6,
+      "mean": 7.05,
+      "error": 0.403732584763727,
+      "error_kind": "sd"
+    }
+  },
+  "corrections_applied": [
+    "spec y_min=5 would truncate bar lengths; corrected to 0 (bar length must encode value from zero)"
+  ],
+  "warnings": [
+    "spec requested a second y-axis ('replicate') without a written dual_axis_justification; refused — plotted 'activity_umol_min_mg' only. Dual axes invite false alignment readings; prefer faceting or normalisation."
+  ],
+  "uncertainty": "error bars/bands are SD; see caption.txt"
+}

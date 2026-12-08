@@ -1,0 +1,5 @@
+Defect demo: truncated bar axis requested.
+Bars show the mean Enzyme activity (µmol·min⁻¹·mg⁻¹) per Treatment; error bars are SD; dots are individual observations.
+Sample sizes: Control n=6 (mean 12.63), Low dose n=6 (mean 18.68), High dose n=6 (mean 24.58), Inhibitor n=6 (mean 7.05).
+Excluded before plotting: missing_y=2 (missing or non-numeric values are never imputed).
+Source data: enzyme-activity.csv (24 observations plotted). Figure regenerated from figure-spec.resolved.json by render_chart.py.

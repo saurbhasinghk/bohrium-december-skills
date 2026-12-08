@@ -1,0 +1,1 @@
+{"case_id":"sample-enzyme-box","chart_type":"box_strip","title":"Distribution of enzyme activity by treatment","x":"treatment","x_label":"Treatment","x_order":["Control","Low dose","High dose","Inhibitor"],"y":"activity_umol_min_mg","y_label":"Enzyme activity (µmol·min⁻¹·mg⁻¹)"}

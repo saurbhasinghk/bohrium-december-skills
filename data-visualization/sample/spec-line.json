@@ -1,0 +1,1 @@
+{"case_id":"sample-growth","chart_type":"line_ci","error":"ci95","title":"Growth curve (mean ± 95% CI)","x":"day","x_label":"Time (days)","y":"od600","y_label":"OD600"}

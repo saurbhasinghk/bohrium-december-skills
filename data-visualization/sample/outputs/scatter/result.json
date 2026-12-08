@@ -1,0 +1,38 @@
+{
+  "case_id": "sample-concrete",
+  "status": "complete",
+  "chart_type": "scatter",
+  "figure": "figure.svg",
+  "caption": "caption.txt",
+  "figure_spec": "figure-spec.resolved.json",
+  "verification": "verification.json",
+  "verification_all_pass": true,
+  "rows_plotted": 34,
+  "excluded": {
+    "missing_x": 0,
+    "missing_y": 0,
+    "nonpositive_log": 0
+  },
+  "annotations": {
+    "fit": {
+      "slope": 0.09837252475247525,
+      "intercept": 5.799028101339545,
+      "r": 0.5308155998973354,
+      "r2": 0.2817652010943681,
+      "n": 34
+    },
+    "A": {
+      "n": 14
+    },
+    "B": {
+      "n": 20
+    },
+    "x_range": [
+      238.0,
+      462.0
+    ]
+  },
+  "corrections_applied": [],
+  "warnings": [],
+  "uncertainty": "error bars/bands are SD; see caption.txt"
+}

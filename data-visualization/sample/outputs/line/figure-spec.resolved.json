@@ -1,0 +1,92 @@
+{
+  "chart_type": "line_ci",
+  "chart_type_rationale": "chart_type given in spec",
+  "x": "day",
+  "y": "od600",
+  "group": null,
+  "y_scale": "linear",
+  "error": "ci95",
+  "error_definition": "95% CI",
+  "palette": "Okabe-Ito (colorblind-safe) + marker shapes",
+  "y_axis_range": [
+    -0.2,
+    1.2
+  ],
+  "y_ticks": [
+    -0.2,
+    0.0,
+    0.2,
+    0.4,
+    0.6,
+    0.8,
+    1.0,
+    1.2
+  ],
+  "groups": [
+    "all"
+  ],
+  "rows_in_csv": 24,
+  "rows_plotted": 24,
+  "excluded": {
+    "missing_x": 0,
+    "missing_y": 0,
+    "nonpositive_log": 0
+  },
+  "corrections_applied": [],
+  "warnings": [],
+  "annotations": {
+    "all": [
+      {
+        "x": 0.0,
+        "mean": 0.051666666666666666,
+        "error": 0.008724709055957746,
+        "n": 3
+      },
+      {
+        "x": 1.0,
+        "mean": 0.12166666666666666,
+        "error": 0.010040333333333342,
+        "n": 3
+      },
+      {
+        "x": 2.0,
+        "mean": 0.287,
+        "error": 0.03171790696646504,
+        "n": 3
+      },
+      {
+        "x": 3.0,
+        "mean": 0.5146666666666667,
+        "error": 0.045084635584395946,
+        "n": 3
+      },
+      {
+        "x": 4.0,
+        "mean": 0.7673333333333333,
+        "error": 0.05422083554112554,
+        "n": 3
+      },
+      {
+        "x": 5.0,
+        "mean": 0.9163333333333333,
+        "error": 0.049333560863213936,
+        "n": 3
+      },
+      {
+        "x": 6.0,
+        "mean": 0.9873333333333333,
+        "error": 0.04099785353866445,
+        "n": 3
+      },
+      {
+        "x": 7.0,
+        "mean": 1.0126666666666668,
+        "error": 0.0372926666666667,
+        "n": 3
+      }
+    ]
+  },
+  "dual_axis": null,
+  "source_file": "growth-curve.csv",
+  "regeneration": "python3 render_chart.py growth-curve.csv <this spec's source figure-spec.json> <out_dir>"
+}

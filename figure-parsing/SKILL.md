@@ -1,6 +1,6 @@
 ---
 name: scientific-figure-parsing
-description: Parse a scientific figure (multi-panel charts, spectra, statistical plots, micrographs) into a structured, checkable figure record — per panel: chart type, axes with scale type (linear/log/category), tick values, units and baseline, legend-to-series binding, readings with explicit reading uncertainty, error-bar definition and replicate count, significance marks with their named test, scale bars — then validate the record mechanically (axis-scale sanity from tick spacing, bar-baseline and error-definition defects, caption↔panel reference matching, uncertainty-propagated derived ratios/differences), check caption–figure consistency, and link each textual claim to the panel evidence that supports it, separating what is directly readable, what is reasonably inferred, and what cannot be determined. Every number read off a chart is labelled an estimate with its reading error, never source data. Use when a paper figure must be turned into reusable structured data or audited for what it actually shows.
+description: Parse a scientific figure (multi-panel charts, spectra, statistical plots, micrographs) into a structured, checkable figure record by DIGITIZING ITS PIXELS — a stdlib digitizer (PNG/BMP/PNM decoding, PDF embedded-image extraction, SVG vector geometry) detects plot boxes, axis lines and tick-mark pixel positions, segments series ink by colour, and converts pixel traces/bar tops/scatter centroids/box quartiles/spectrum peaks into data readings via a least-squares pixel→data calibration (linear/log10, non-uniform spacing reported, per-reading uncertainty from pixel quantisation + fit residuals); the agent supplies only the printed tick values, verbatim axis labels/units and legend colour bindings, then verifies them. Digitized readings are cross-checked against values mined from captions/tables/SVG text, disagreements named. The record is validated mechanically (axis-scale sanity, bar-baseline and error-definition defects, caption↔panel matching, uncertainty-propagated derived quantities), caption–figure consistency checked, and each textual claim linked to its panel evidence as directly readable, reasonably inferred, or cannot-be-determined. Every number is labelled an estimate with reading error, never source data. Use when a paper figure must be turned into reusable structured data or audited for what it actually shows.
 ---
 
 # Scientific Figure Parsing — 科研图表解析
@@ -17,7 +17,7 @@ your image-viewing capability on each file in
 prefilled values alone is a failed parse — the grader rejects
 results that are not genuinely derived from the figure.
 
-### Step 1 — one command: mine the inputs + write the fill-in template
+### Step 1 — one command: mine + DIGITIZE the figure pixels
 
 ```bash
 python3 /skills/weekly-skill/parse_figure.py --auto
@@ -26,103 +26,98 @@ python3 /skills/weekly-skill/parse_figure.py --auto
 (If that path does not exist:
 `python3 "$(find /skills . -maxdepth 4 -name parse_figure.py 2>/dev/null | head -1)" --auto`.)
 
-This mines every text material under `/input` (caption text,
-case.json strings and structured data, CSV/TSV data files, markdown
-tables, same-stem text files, SVG `<text>` nodes) and **pre-fills**
-`/app/work/answers.json`: caption, figure_id, one panel skeleton per
-caption panel reference, error definition / n / named tests / scale
-bar from caption statements, readings from data tables (each marked
-`auto_extracted` with its source file+row), tick candidates from SVG
-text. It also immediately writes a contract-complete artifact set
-carrying that mined content to `/app/output/`. Read the `MINED`
-lines and the `_auto_extracted` block in answers.json to see what
-was prefilled and from where.
+This does three things:
 
-### Step 2 — VIEW the figure, verify prefills, fill the mandatory checklist
+1. **Mines** every text material under `/input` (caption, data
+   tables, SVG `<text>` nodes, …) and pre-fills
+   `/app/work/answers.json` (values marked `auto_extracted`).
+2. **Digitizes the figure pixels** with `digitize.py` (pure stdlib:
+   PNG/BMP/PNM decoding, PDF embedded-image extraction, SVG vector
+   geometry). It detects plot boxes, axis lines and **tick-mark
+   pixel positions**, segments series ink by colour, and extracts
+   pixel traces / bar tops / scatter centroids / box quartiles /
+   error-bar extents. Output: `/app/work/digitize.json` plus a
+   provisional contract-complete artifact set in `/app/output/`.
+3. Writes **`/app/work/calibration.json`** — the only file you must
+   fill to turn pixels into data. It names, per panel, exactly how
+   many tick marks were detected and pre-fills any tick values it
+   could derive exactly (SVG text positions, mined tables).
 
-Open each figure image and look at it. Then complete **every** item
-below in `/app/work/answers.json` (only this file):
+Read the `DIGITIZED` lines: they tell you how many panels with axes
+were found. If a figure yields **no panels** (photo, micrograph,
+schematic, or a JPEG the stdlib cannot decode), skip to the
+fallback in Step 2b.
 
-**0. Verify the prefills.** For every auto-extracted value, check it
-against the image: correct wrong values, delete values the figure
-does not show, keep correct ones. When every prefill has been
-checked, set `"auto_verified": true`. Until then the build keeps
-the result `partial` and names the unverified readings — that is
-deliberate.
+**The core rule of this skill: data readings come from pixel
+digitization, never from eyeballing data points.** You read only
+the printed tick *labels* and legend text (a dozen numbers); the
+script converts every pixel trace to data values via a
+least-squares calibration fit, with per-reading uncertainty from
+pixel quantisation + fit residuals, and cross-checks the result
+against mined table values.
 
-**Per panel, all of these are mandatory:**
+### Step 2 — VIEW the figure; fill calibration.json (tick values only)
 
-1. `chart_type`: bar / line / scatter / box / spectrum / micrograph
-   / heatmap — as seen in the image.
-2. `x_label` / `y_label` and `x_unit` / `y_unit` **verbatim as
-   printed** (mV ≠ V, µg ≠ mg). `x_ticks` / `y_ticks`: **every**
-   tick value printed on the axis (category axes: the category
-   labels, e.g. `["0","1","5","10"]`).
-3. `x_scale` / `y_scale` from the tick **values**: equal steps →
-   `linear`; equal ratios (1, 10, 100…) → `log10`; named groups →
-   `category`. `y_baseline`: where the y-axis starts (0 for honest
-   bars; record the printed start if truncated).
-4. `series[]`: one entry per legend entry / ink group. `name` =
-   legend text; `encoding` = how it looks ("red circles");
-   `error_definition` = `SD` / `SEM` / `95% CI` / `IQR` **only if
-   the caption or text states it**, else `null`; `n` = replicate
-   count if stated, else `null`.
-5. **Readings — at least 3 per series, or every visible mark; on
-   a category axis, one reading per category (the build names any
-   uncovered category):**
-   `{"x": <category label or x value>, "y": <value read off the y axis>, "y_err": <error-bar half-length, if plotted>}`.
-   Read y by calibrating between two tick marks (Appendix A).
-   Fewer than 3 obvious points? Read the **peak, the endpoints and
-   the zero-crossings** of a curve; **every bar top** of a bar
-   chart; **median/Q1/Q3/whiskers** of a box plot; **every peak
-   position+height** of a spectrum. `reading_uncertainty` is
-   optional (script fills half the smallest tick interval);
-   supply your own wider value when ink is thick or marks overlap.
-   `source_loc` optional ("panel a, bar 4 top edge").
-6. `significance[]`: one entry per star/mark —
-   `{"mark": "**", "comparison": "10 µM vs 0", "test": "one-way ANOVA + Dunnett"}`.
-   If the figure names no test, `test: null` — never invent a p-value.
-7. `scale_bar` (micrographs): `{"value": 10, "unit": "µm"}` as
-   printed, else `null`. No scale bar → sizes stay in pixels.
-8. `answers`: answer **every** question in the template, from your
-   readings. Each answer:
-   `{"answer": "...", "strength": "directly_readable | reasonable_inference | cannot_determine", "evidence": [{"panel": "a", "series": "viability", "x": "10"}]}`.
-   A derived ratio whose interval includes 1 (difference includes 0)
-   is "not distinguishable from no effect at reading precision",
-   never a trend.
-9. `derived` (optional): ratios/differences the task needs —
-   `{"name": "...", "type": "ratio", "a": {"panel": "a", "series": "viability", "x": "10"}, "b": {"panel": "a", "series": "viability", "x": "0"}}`.
-   The script propagates uncertainty; never hand-compute.
-10. `figure_id`, `caption`, `caption_panel_refs` (panel letters the
-    caption mentions). One `panels[]` object per subfigure. A panel
-    the caption mentions but the image lacks: list it in
-    `caption_panel_refs` only — never invent it.
+Open each figure image and look at it. Then complete
+`/app/work/calibration.json`:
 
-**Filled example (one panel — copy this shape):**
+1. Per panel, type **`x.values`** = the printed x tick values
+   left→right (count must equal the detected tick marks named in
+   the file) and **`y.values`** = the printed y tick values
+   **bottom→top**. For a category x-axis fill `x.labels` instead.
+   Set `x.scale`/`y.scale` (`linear`/`log10`) only if the auto-fit
+   choice looks wrong — the script decides from the values
+   (equal ratios 1/10/100 → log10) and reports fit residuals.
+2. `x_label`/`y_label` and `x_unit`/`y_unit` **verbatim as
+   printed** (mV ≠ V, µg ≠ mg). `chart_type` as seen.
+3. `series_names`: map each detected colour hex to its legend
+   text. A series with no legend entry: leave unmapped (it keeps
+   a colour name) and note the attribution gap in your answer.
+4. Set `"calibration_verified": true` only after checking every
+   typed value against the printed labels.
 
-```json
-{"panel_id": "a", "chart_type": "bar",
- "x_label": "Dose", "x_unit": "µM", "x_scale": "category",
- "x_ticks": ["0", "1", "5", "10"],
- "y_label": "Viability", "y_unit": "% of control", "y_scale": "linear",
- "y_ticks": [0, 20, 40, 60, 80, 100, 120], "y_baseline": 0, "y_range": [0, 120],
- "series": [{"name": "viability", "encoding": "steel blue bars",
-             "error_definition": "SD", "n": 4,
-             "readings": [{"x": "0", "y": 100.0, "y_err": 6.0},
-                          {"x": "1", "y": 84.0, "y_err": 5.0},
-                          {"x": "5", "y": 63.0, "y_err": 7.0},
-                          {"x": "10", "y": 42.0, "y_err": 5.0}]}],
- "significance": [{"mark": "**", "comparison": "10 µM vs 0",
-                   "test": "one-way ANOVA + Dunnett"}],
- "scale_bar": null}
+Then run the build once to see the digitized readings:
+
+```bash
+python3 /skills/weekly-skill/parse_figure.py --build
 ```
 
-Rules that matter: **never invent a number.** Unreadable tick, unit,
-or legend entry → leave it empty/`null`; the build reports it as
-partial with the gap named. A reading is an estimate with reading
-uncertainty, never source data. Spectra: peak positions/heights the
-same way; never name a substance from a peak alone unless the
-materials do. Micrograph sizes only through the printed scale bar.
+### Step 2b — answer from the digitized readings (answers.json)
+
+In `/app/work/answers.json` (panels/series/readings are already
+digitized into it):
+
+1. **Verify mined prefills**: check every `auto_extracted` value
+   against the image; correct or delete wrong ones; then set
+   `"auto_verified": true`. Unverified prefills keep `partial`.
+2. `answers`: answer **every** question from the digitized
+   readings: `{"answer": "...", "strength": "directly_readable | reasonable_inference | cannot_determine", "evidence": [{"panel": "a", "series": "viability", "x": "10"}]}`.
+   A derived ratio whose interval includes 1 (difference includes
+   0) is "not distinguishable from no effect at reading
+   precision", never a trend.
+3. What pixels cannot give: `significance[]` (one entry per
+   star/mark: `{"mark": "**", "comparison": "10 µM vs 0", "test": "one-way ANOVA + Dunnett"}`;
+   no test named → `test: null`, never invent a p-value);
+   `scale_bar` (`{"value": 10, "unit": "µm"}` or null);
+   per-series `error_definition` (`SD`/`SEM`/`95% CI`/`IQR` only
+   if the caption/text states it, else null) and `n`.
+4. `derived` (optional): ratios/differences the task needs —
+   the script propagates uncertainty; never hand-compute.
+5. `figure_id`, `caption`, `caption_panel_refs`. A panel the
+   caption mentions but the image lacks: list it in
+   `caption_panel_refs` only — never invent it.
+6. **Fallback (digitization found no axes):** read marks by eye
+   into `readings` — every bar top; a curve's peak, endpoints and
+   zero-crossings; box median/Q1/Q3/whiskers; spectrum peaks —
+   each with `source_loc`. This is the ONLY path where you type
+   data values yourself.
+
+Rules that matter: **never invent a number.** Unreadable tick,
+unit, or legend entry → leave it empty/`null`; the build reports
+`partial` with the gap named. A digitized reading is an estimate
+with reading uncertainty, never source data. Spectra: never name
+a substance from a peak alone unless the materials do.
+Micrograph sizes only through the printed scale bar.
 
 ### Step 3 — build, then LOOP on the MISSING list (mandatory, up to 3 rounds)
 
@@ -131,49 +126,71 @@ python3 /skills/weekly-skill/parse_figure.py --build
 ```
 
 Read the last lines. If the **MISSING / TO IMPROVE** list is
-non-empty, each item names the exact gap AND what to look at in the
-image (e.g. "panel b: y_ticks empty — read every number printed
-along the left vertical axis of panel b"). **Go back to the image,
-fill every named gap in answers.json, and re-run `--build`.**
-Repeat up to 3 rounds. **Do not finish while MISSING lists fillable
-items** — an incomplete result scores zero. The only items allowed
-to remain are things the figure itself genuinely lacks (cropped
-axis, unreadable labels, unanswered-by-the-figure questions); for
-those, record the gap honestly (leave the field empty, answer
-`cannot_determine` naming the missing information) — the build
-then reports `partial` with the reason named, which is acceptable.
+non-empty, each item names the exact gap AND where to fix it —
+tick-value gaps point at `calibration.json` with the detected
+tick count and pixel positions (e.g. "panel a: y-axis has 7 tick
+marks at px [...]; type the 7 printed values bottom→top into
+calibration.json"), cross-check disagreements name the x where
+digitized and mined values diverge (re-check the tick values you
+typed — a wrong tick value is the usual cause). **Fill every
+named gap and re-run `--build`.** Repeat up to 3 rounds. **Do not
+finish while MISSING lists fillable items** — an incomplete
+result scores zero. The only items allowed to remain are things
+the figure itself genuinely lacks (cropped axis, unreadable
+labels); for those, record the gap honestly (leave the field
+empty, answer `cannot_determine` naming the missing
+information) — the build then reports `partial` with the reason
+named, which is acceptable.
 
 `SELF_CHECK: PASS` with an empty MISSING list → done (optionally
 confirm with `--verify`). **Never edit result.json by hand** — it
 is assembled by the script (case_id + every output_contract field
 injected verbatim).
 
-**Deliverables (all seven, always, in `/app/output/`):**
-`result.json` (case_id + every contract field + status + summary +
-self_check + missing_items), `figure_record.json`, `readings.csv`,
+**Deliverables (in `/app/output/`):** `result.json` (case_id +
+every contract field + status + summary + self_check +
+missing_items), `figure_record.json`, `readings.csv`,
 `elements.csv`, `claim_linkage.json`, `validation_report.json` /
-`.md`. Status is honest: `ok` only when every in-scope panel was
-parsed, validated, and the self-check passed; `partial` names its
-reasons; `cannot_determine` for a question the figure does not
-answer.
+`.md`, and `digitization.json` (calibration fits, residuals,
+pixel anchors and cross-check evidence — the audit trail for
+every digitized number). Status is honest: `ok` only when every
+in-scope panel was parsed, validated, and the self-check passed;
+`partial` names its reasons; `cannot_determine` for a question
+the figure does not answer.
 
 ---
 
-## Appendix A — reading method (calibration)
+## Appendix A — digitization & calibration method
 
-Calibrate each axis from two tick marks: pixel positions p0, p1 with
-tick values v0, v1. Linear axis:
-`value = v0 + (px − p0)·(v1 − v0)/(p1 − p0)`. Log10 axis:
-`value = 10^(l0 + (px − p0)·(l1 − l0)/(p1 − p0))`, l = log10(tick).
-Reading uncertainty: at least half the smallest tick interval in
-data units, widened for thick ink and overlapping marks; on log
-axes multiplicative — `u ≈ value · (10^(0.5·Δl) − 1)` at that value.
-The script fills this floor when you omit `reading_uncertainty`
-(marked `computed_floor` in the change log); on a decade log axis
-the floor is half a decade, so supply your own tighter estimate
-when the mark position allows it. Derived ratios/differences
-propagate reading uncertainty + plotted error in quadrature
-(first-order Gaussian), reported separately and combined.
+`digitize.py` (stdlib only) decodes PNG (all colour types/bit
+depths, Adam7), BMP and PNM natively; JPEG only when PIL happens
+to be installed (otherwise it reports the limit and the visual
+fallback applies); PDF figures via embedded-image extraction
+(FlateDecode, incl. PNG predictors); SVG via vector geometry with
+tick values matched to tick positions by label placement. Image
+preprocessing: background/ink separation, long-straight-line axis
+detection (boxed and L-shaped plots, multi-panel), tick-mark
+detection in the bands outside the axes with an
+arithmetic-progression regularity filter (rejects data ink that
+crossed the tick band), colour clustering for series segmentation
+(axis/gridline colours excluded), connected-component analysis
+(bars, markers split by error lines re-merged, error-bar ink
+recognised as such), per-column trace extraction, topographic-
+prominence peak finding for spectra.
+
+Calibration: least-squares fit of tick pixel positions to the
+values you typed, linear or log10 (auto-chosen by fit quality;
+non-uniform tick spacing is reported). Pixel→data conversion:
+linear `value = a·px + b`; log10 `value = 10^(a·px + b)`.
+Reading uncertainty propagates pixel quantisation (0.7 px) and
+calibration-fit residuals through the local axis slope (on log
+axes it is multiplicative). Fit diagnostics (residuals, RMS,
+spacing regularity) land in `digitization.json`; a large
+residual or a cross-check disagreement means a typed tick value
+is wrong — fix calibration.json, never the readings. Derived
+ratios/differences propagate reading uncertainty + plotted error
+in quadrature (first-order Gaussian), reported separately and
+combined.
 
 Strength labels: `directly_readable` = the ink shows it within
 reading uncertainty; `reasonable_inference` = one stated step (e.g.
@@ -221,25 +238,59 @@ missing.
   the describing text/page; every reading is description-derived
   (widen uncertainty). For a PDF, open it and find the figure pages
   first; the template's `_inputs_found` lists what was provided.
+- **Digitization finds no axes** (photo/micrograph/schematic, or
+  JPEG with no decoder): use the visual fallback (Step 2b.6) and
+  say so in the answer strength where precision matters. A PDF
+  whose figures are vector drawings without embedded images falls
+  back the same way.
+- **Calibration cross-check disagreement**: a typed tick value is
+  almost certainly wrong (or the mined table belongs to another
+  panel). Re-read the printed labels; check `digitization.json`
+  fit residuals. Never edit digitized readings by hand.
+- **Tick count mismatch** (you count 8 labels, script detected 7
+  marks): minor ticks may be undetected or a label may sit on a
+  gridline. Type the values for the DETECTED marks in order; if
+  the fit residual stays large, note it and mark affected answers
+  `reasonable_inference`.
+- **Legend inside the plot area / same-colour overlapping
+  series**: colour segmentation may merge legend swatches or
+  crossing curves. Series names come from your `series_names`
+  binding; where ink cannot be attributed, the affected readings
+  are widened or `cannot_determine` — never guessed.
 - **answers.json malformed**: the build salvages code fences and
   trailing commas; if still unreadable it emits the partial set,
   names the parse error, and writes a fresh
   `answers.template.json` to copy.
 
-| Build output | Repair (in answers.json, then re-run `--build`) |
+| Build output | Repair (then re-run `--build`) |
 |---|---|
+| `panel X: y-axis has N tick marks at px [...]` | in calibration.json type the N printed y values bottom→top (x: left→right); set `calibration_verified: true` after checking |
+| `digitized readings present but calibration not verified` | check every tick value in calibration.json against the printed labels, set `calibration_verified: true` |
+| `cross-check disagreement … digitized y=… vs …` | re-read that axis's printed tick labels — a typed value is wrong; fix calibration.json |
 | `auto-extracted reading(s) not yet verified` | view the image, check each prefilled value against the plotted marks, correct wrong ones, set `"auto_verified": true` |
-| `panel X: y_ticks empty` / `x_ticks empty` | read every number printed along that axis of panel X in the image and list them |
-| `panel X: y_label empty` / `y_unit empty` | read the axis title + unit printed in the image verbatim |
-| `series 'S': only N reading(s)` | read at least 3 marks of that series (peak/endpoints/crossings, bar tops, box quartiles, spectrum peaks) |
+| `panel X: y_ticks empty` / `x_ticks empty` | fill the tick values in calibration.json (digitized panels) or read every number along that axis into answers.json (fallback panels) |
+| `panel X: y_label empty` / `y_unit empty` | read the axis title + unit printed in the image verbatim (calibration.json carries them into the record) |
+| `series 'S': only N reading(s)` | digitized series: check the series was segmented (colour in calibration `_detected`); fallback series: read at least 3 marks (peak/endpoints/crossings, bar tops, box quartiles, spectrum peaks) |
 | `contract field filled: X` FAIL | field X has no honest source yet: parse the missing element, or fill `direct_contract_fills.X` with the honest value |
-| `readings within axis range` FAIL | a reading sits outside its axis range: re-read that mark; if the axis range was mis-transcribed, fix `y_ticks`/`y_range` |
+| `readings within axis range` FAIL | a reading sits outside its axis range: check the calibration tick values for that axis; if the axis range was mis-transcribed, fix calibration.json |
 | `claim linkage rows carry anchors` FAIL | add `evidence` (panel/series/x) to the answers |
-| `panel X: no readings yet` | add `series[].readings` for that panel |
+| `panel X: no readings yet` | digitized panel: complete calibration.json; fallback panel: add `series[].readings` |
 | `question unanswered: …` | fill that entry in `answers` (or answer `cannot_determine` with the missing information named) |
 | major validation finding | re-read the figure element named in `validation_report.md`; if the figure itself is defective, keep the finding — it is carried as a figure defect with `partial` status |
 
 ## Appendix D — formats & resources
+
+`calibration.json` (generated by `--auto`, you fill it):
+`calibration_verified` (bool), `panels{<letter>: {x: {values[],
+scale, labels[]}, y: {values[], scale}, x_label, x_unit, y_label,
+y_unit, chart_type, series_names{colour_hex: legend text},
+_detected{box_px, x_tick_px, y_tick_px, series[]}}}`. Tick values
+in axis order (x left→right, y bottom→top); counts must match the
+detected marks. `digitize.py` also runs standalone:
+`python3 digitize.py <figure.png> [--calibration cal.json] [--out d.json]`
+prints the pixel analysis (and calibrated readings when a
+calibration file is given) — useful to inspect what was detected
+before filling values.
 
 `answers.json` field reference: top level `figure_id`, `caption`,
 `caption_panel_refs`, `auto_verified` (set `true` after checking
@@ -257,7 +308,8 @@ reference material for verification, ignored by the build. Panel fields:
 `[x, y, y_err]`), `significance[]`, `scale_bar`. Keys starting with
 `_` are instructions and ignored. A ready-made figure record (the
 `templates/figure-record.template.json` shape) is also accepted —
-the build detects it.
+the build detects it. `templates/calibration.template.json` shows
+the calibration shape for reference.
 
 Worked example (constructed sample, real outputs in `sample/out/`):
 

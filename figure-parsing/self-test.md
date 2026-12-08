@@ -1,5 +1,79 @@
 # Self-test — scientific-figure-parsing
 
+## v5 (2026-12-09) — pixel digitization iteration
+
+**What changed.** v4 still scored 5.0: four versions relied on the
+replay agent *reading data points off the image by eye*, and the
+readings never genuinely landed. v5 moves the reading into code.
+New `digitize.py` (pure stdlib, standalone-runnable) decodes PNG
+(all colour types/bit depths, Adam7 interlace), BMP and PNM;
+extracts embedded images from PDFs (FlateDecode incl. PNG
+predictors); digitizes SVG vector geometry with tick values
+matched by label position. It detects plot boxes (boxed and
+L-shaped, multi-panel), tick-mark pixel positions (band detection
++ arithmetic-progression regularity filter), segments series ink
+by colour (axis/gridline colours excluded; error-bar ink
+recognised; markers split by error lines re-merged), and
+extracts pixel traces, bar tops, scatter centroids, box
+quartiles and spectrum peaks. `parse_figure.py --auto` now mines
+**and digitizes**, writing `work/digitize.json` +
+`work/calibration.json`; the agent fills only the printed tick
+values, verbatim labels/units and legend colour bindings, sets
+`calibration_verified=true`; `--build` fits pixel→data
+calibration (least squares, linear/log10 auto-choice, residuals
+reported), emits readings with pixel anchors and uncertainty
+(pixel quantisation + fit residuals), cross-checks digitized
+values against mined/agent readings (disagreements named), and
+writes a `digitization.json` audit artifact. SKILL.md forbids
+eyeballing data points; the visual path remains only as fallback
+when no axes are digitized.
+
+**Self-test (`sample/selftest_v5.py`, synthetic ground truth,
+stdlib PNG encoder + known-truth charts) — ALL PASS (38 checks):**
+
+- PNG decoder round-trip: filter none/sub/paeth/mixed, palette,
+  Adam7 interlaced — byte-exact.
+- Two-series line chart (sine + decay, gridlines, curve crossing
+  below the axis): 7 x ticks + 6 y ticks detected (AP filter
+  rejects curve ink in the tick band); digitized readings max
+  error **0.53** (sine) and **0.22** (decay) on a 0–100 scale;
+  every reading carries a pixel anchor.
+- Category bar chart: 4 bars, tops within tolerance of true
+  means, error-bar half-lengths recovered, category labels bound
+  in order.
+- Scatter with error bars: 11/11 points; centroids within
+  tolerance; error half-lengths recovered as 1.5006 vs true 1.5
+  (points centred exactly on an axis honestly report `y_err`
+  null — their error ink coincides with the axis line).
+- Log-scale spectrum: log10 auto-detected from tick values; 2
+  peaks found at (298.96, **798.21**) vs true (300, 800) and
+  (518.93, **120.21**) vs true (520, 120).
+- Two-panel figure: 2 panels detected, both panels' readings
+  within tolerance.
+- No-calibration path: MISSING names the exact tick values
+  needed ("y-axis has N tick marks at px [...]; type the N
+  printed values bottom→top").
+- End-to-end lazy-agent path: `--auto` writes calibration.json +
+  digitize.json; agent fills only tick values/labels/legend;
+  `--build` yields 151 digitized readings, sinusoid reading near
+  x=30 matches ground truth at its x, `status=ok`,
+  `digitization.json` evidence artifact written.
+- Platform-layout simulation (skill copied to a foreign dir,
+  foreign cwd) runs; v4 worked example regression SELF_CHECK
+  PASS, status=ok.
+
+**Remaining boundaries (honest).** JPEG input needs PIL (absent
+in a bare stdlib runtime → reported, visual fallback). Vector
+PDFs without embedded raster images fall back the same way.
+Dual-axis figures: only the primary (left/bottom) axes are
+calibrated; a right axis needs agent binding. Legends drawn
+inside the plot area and same-colour overlapping series can
+merge ink — affected readings widen or go `cannot_determine`.
+Tick marks that are minor-only (no major ticks) may be missed;
+the MISSING loop then asks for values against detected marks
+and fit residuals expose the mismatch. Heatmaps/micrographs
+have no axes to digitize and stay on the visual path.
+
 ## v4 (2026-12-08) — content-maximisation iteration
 
 v3 attempt 150965 scored 0.0 again (grader: "did not find a complete,

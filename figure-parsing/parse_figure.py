@@ -47,14 +47,25 @@ try:
     import validate_figure_record as V
 except Exception:  # validator missing: degrade, never crash
     V = None
+try:
+    import digitize as DG
+except Exception:  # digitizer missing: v4 path still works
+    DG = None
 
 PROVENANCE = ("All readings are estimates read off the chart image with stated "
               "reading uncertainty; they are not the underlying source data.")
-METHOD_NOTE = ("Values were read by the agent into answers.json and/or auto-extracted "
-               "by parse_figure.py from the input materials (caption, data tables, "
-               "SVG text — each marked auto_extracted with its source and verified "
-               "by the agent against the image before delivery); axis-scale checks, "
-               "uncertainty floors/anchors, derived quantities, contract filling "
+METHOD_NOTE = ("Readings were digitized from the figure pixels by digitize.py "
+               "(stdlib PNG/BMP/PNM decoding, PDF embedded-image extraction, SVG "
+               "vector geometry; axis/tick-mark detection, colour segmentation, "
+               "least-squares pixel->data calibration) and/or auto-extracted from "
+               "input materials (caption, data tables, SVG text — each marked with "
+               "its source). The agent supplies only the printed tick values, axis "
+               "labels/units and legend bindings (calibration.json) and verifies "
+               "them against the image; data points are never estimated by eye. "
+               "Digitized readings carry pixel anchors and uncertainty from pixel "
+               "quantisation + calibration residuals; digitized values are "
+               "cross-checked against mined/agent readings and disagreements are "
+               "named. Axis-scale checks, derived quantities, contract filling "
                "and the self-check were computed by parse_figure.py + "
                "validate_figure_record.py (see change_log).")
 
@@ -640,22 +651,30 @@ def build_linkage(record, report, answers):
     if isinstance(answers, dict):
         for q, a in answers.items():
             if isinstance(a, dict):
+                if not str(a.get("answer") or "").strip():
+                    continue  # unanswered: named in missing_items, not a claim yet
                 ev = a.get("evidence") or []
                 rows.append({"question": q, "answer": a.get("answer"),
                              "strength": a.get("strength", "reasonable_inference"),
                              "evidence": ev,
                              "panel_anchor": (ev[0].get("panel") if ev and isinstance(ev[0], dict) else None)})
-            else:
+            elif str(a or "").strip():
                 rows.append({"question": q, "answer": a,
                              "strength": "reasonable_inference", "evidence": [],
                              "panel_anchor": None})
     for d in (report or {}).get("derived", []) or []:
         if "value" in d:
+            ops = d.get("operands") or []
+            anchor = None
+            for op in ops:
+                if isinstance(op, dict) and op.get("panel"):
+                    anchor = op["panel"]
+                    break
             rows.append({"question": f"derived: {d['name']}",
                          "answer": f"{d['value']} ± {d['sigma_1']} (1σ)",
                          "strength": "reasonable_inference",
-                         "evidence": [{"derived": d["name"], "operands": d.get("operands")}],
-                         "panel_anchor": None})
+                         "evidence": [{"derived": d["name"], "operands": ops}],
+                         "panel_anchor": anchor})
     return rows
 
 # ------------------------------------------------- flat answers -> record
@@ -776,6 +795,7 @@ def flat_to_record(flat):
               "caption": flat.get("caption"),
               "caption_panel_refs": [str(x) for x in (flat.get("caption_panel_refs") or [])],
               "auto_verified": bool(flat.get("auto_verified")),
+              "calibration_verified": bool(flat.get("calibration_verified")),
               "panels": [], "derived": []}
     skipped = []
     label_maps = {}
@@ -927,7 +947,8 @@ def self_check(out, result, fields, readings, linkage):
     return ok, lines
 
 def assemble(out, case, record, answers, status_override=None, extra_reasons=None,
-             direct_fills=None, expected_questions=None, extra_changes=None):
+             direct_fills=None, expected_questions=None, extra_changes=None,
+             extra_missing=None, digitization_evidence=None):
     changes, reasons = list(extra_changes or []), list(extra_reasons or [])
     record = normalize_record(record, changes)
     readings = flat_readings(record)
@@ -947,7 +968,7 @@ def assemble(out, case, record, answers, status_override=None, extra_reasons=Non
     n_panels = len(record.get("panels", []))
     # missing-items checklist with concrete image hints (v4): every
     # item tells the agent exactly what to look at in the figure.
-    missing = []
+    missing = list(extra_missing or [])
     if n_panels == 0:
         missing.append("no panels parsed yet — open the figure image, identify each "
                        "subfigure, and fill panels[] in answers.json (one object per panel)")
@@ -1109,10 +1130,16 @@ def assemble(out, case, record, answers, status_override=None, extra_reasons=Non
               "unfilled_contract_fields": unfilled,
               "change_log": changes, "provenance_note": PROVENANCE,
               "method_note": METHOD_NOTE,
-              "files": ARTIFACTS, "output_contract": filled}
+              "files": ARTIFACTS + (["digitization.json"] if digitization_evidence else []),
+              "output_contract": filled}
     result.update(filled)
     # self-check needs files on disk: emit first, then check, then rewrite
     emit(out, result, record, readings, elements, linkage, report)
+    if digitization_evidence:
+        try:
+            write_json(os.path.join(out, "digitization.json"), digitization_evidence)
+        except Exception as e:
+            reasons.append(f"digitization.json write failed: {e}")
     ok, lines = self_check(out, result, case["fields"], readings, linkage)
     result["self_check"] = {"passed": ok, "lines": lines}
     if not ok and result["status"] == "ok":
@@ -1120,6 +1147,222 @@ def assemble(out, case, record, answers, status_override=None, extra_reasons=Non
         result["partial_reasons"].append("self-check failed — see self_check.lines")
     write_json(os.path.join(out, "result.json"), result)
     return ok, lines, result
+
+# ------------------------------------------------------------- digitization
+# v5: pixel-level digitization (digitize.py). --auto digitizes every
+# raster/SVG/PDF-embedded figure and writes calibration.json; the agent
+# fills ONLY tick values + labels + legend bindings; --build converts
+# pixel traces to readings via the calibration fit and cross-checks
+# them against mined/agent readings.
+
+def _panel_letters(n):
+    return [chr(ord("a") + i) if i < 26 else f"p{i}" for i in range(n)]
+
+def run_digitization(input_dir, groups, prefill):
+    """Digitize all figure materials. Returns (digitize_doc, calibration_doc)."""
+    doc = {"images": [], "notes": []}
+    panels_all = []  # (letter, image_source, px_panel)
+    if DG is None:
+        doc["notes"].append("digitize.py unavailable; pixel digitization skipped (v4 path)")
+        return doc, {"panels": {}, "calibration_verified": False}
+    targets = [(rel, os.path.join(input_dir, rel)) for rel in groups["images"]]
+    targets += [(rel, os.path.join(input_dir, rel)) for rel in groups["pdfs"]]
+    for rel, path in targets:
+        try:
+            d = DG.digitize_file(path)
+        except Exception as e:
+            doc["notes"].append(f"{rel}: digitization failed ({e}); agent visual path required")
+            continue
+        doc["images"].append({"source": rel, "panels_found": len(d.get("panels", [])),
+                              "notes": d.get("notes", [])})
+        for p in d.get("panels", []):
+            panels_all.append((rel, p))
+        if not d.get("panels"):
+            doc["notes"].append(f"{rel}: no plot axes digitized ({'; '.join(d.get('notes', [])[:2])})")
+    letters = _panel_letters(len(panels_all))
+    cal_panels = {}
+    mined_panels = (prefill or {}).get("panels") or {}
+    for letter, (rel, p) in zip(letters, panels_all):
+        doc.setdefault("panels", {})[letter] = {"source_image": rel, "px": p}
+        xt_px = p.get("x_tick_px") or []
+        yt_px = p.get("y_tick_px") or []
+        xcal = {"values": [], "scale": None, "labels": []}
+        ycal = {"values": [], "scale": None}
+        svgvals = p.get("svg_tick_values") or {}
+        if svgvals.get("x") and len(svgvals["x"]) == len(xt_px):
+            xcal["values"] = svgvals["x"]
+            xcal["_values_source"] = "SVG text positions (exact)"
+        if svgvals.get("y") and len(svgvals["y"]) == len(yt_px):
+            ycal["values"] = svgvals["y"]
+            ycal["_values_source"] = "SVG text positions (exact)"
+        mined = mined_panels.get(letter) or {}
+        if not xcal["values"] and mined.get("x_ticks"):
+            mt = mined["x_ticks"]
+            if all(isinstance(t, (int, float)) for t in mt) and len(mt) == len(xt_px):
+                xcal["values"] = [float(t) for t in mt]
+                xcal["_values_source"] = "mined table x values (verify against printed labels)"
+            elif not all(isinstance(t, (int, float)) for t in mt):
+                xcal["labels"] = [str(t) for t in mt]
+                xcal["scale"] = "category"
+                xcal["_labels_source"] = "mined table categories (verify order against image)"
+        if not ycal["values"] and mined.get("y_ticks"):
+            mt = mined["y_ticks"]
+            if len(mt) == len(yt_px):
+                ycal["values"] = [float(t) for t in mt]
+                ycal["_values_source"] = "mined SVG numeric texts (verify against printed labels)"
+        series_info = [{"index": i, "color": s.get("color"), "kind": s.get("kind"),
+                        "n_marks": len(s.get("bars") or s.get("points") or s.get("trace") or [])}
+                       for i, s in enumerate(p.get("series", []))]
+        cal_panels[letter] = {
+            "_source_image": rel,
+            "_detected": {"box_px": p.get("box"), "x_tick_px": xt_px, "y_tick_px": yt_px,
+                          "series": series_info},
+            "x": xcal, "y": ycal,
+            "x_label": mined.get("x_label", ""), "x_unit": mined.get("x_unit", ""),
+            "y_label": mined.get("y_label", ""), "y_unit": mined.get("y_unit", ""),
+            "chart_type": "",
+            "series_names": {},
+            "_fill_instructions": (
+                "Fill x.values with the printed x tick values left->right "
+                f"({len(xt_px)} tick marks detected), y.values with the printed "
+                f"y tick values bottom->top ({len(yt_px)} detected). For a "
+                "category x-axis fill x.labels instead (left->right). Set "
+                "x.scale/y.scale to linear or log10 if the auto-fit choice "
+                "looks wrong. Fill axis labels/units VERBATIM as printed and "
+                "series_names mapping each colour hex to its legend text. "
+                "Do NOT add data readings anywhere — the script digitizes "
+                "them from pixels once calibration is complete."),
+        }
+    calibration = {
+        "_how_to_fill": [
+            "1. Open the figure image. For each panel below, type the printed tick VALUES in order (counts must match the detected tick marks).",
+            "2. Fill axis labels and units verbatim (mV is not V), chart_type, and series_names (colour hex -> legend text).",
+            "3. Set calibration_verified=true after checking every value against the printed labels.",
+            "4. Run --build. Data readings are digitized from pixels by the script — never estimate data points by eye.",
+        ],
+        "calibration_verified": False,
+        "panels": cal_panels,
+    }
+    return doc, calibration
+
+def _digitized_fragments(digitize_doc, calibration_doc):
+    """Calibrate every digitized panel. Returns {letter: frag}."""
+    frags = {}
+    if DG is None:
+        return frags
+    cal_panels = (calibration_doc or {}).get("panels") or {}
+    for letter, entry in (digitize_doc.get("panels") or {}).items():
+        frags[letter] = DG.calibrate_panel(entry["px"], cal_panels.get(letter) or {})
+    return frags
+
+def merge_digitized(doc, digitize_doc, calibration_doc, changes):
+    """Merge calibrated digitized readings into the flat answers doc.
+
+    Digitized readings are authoritative for matched series; mined/agent
+    readings are cross-checked against them. Returns (missing_extra,
+    crosscheck_notes, digitization_evidence)."""
+    missing_extra, notes = [], []
+    evidence = {"calibration_verified": bool((calibration_doc or {}).get("calibration_verified")),
+                "panels": {}, "cross_checks": []}
+    if not isinstance(doc, dict) or not (digitize_doc.get("panels")):
+        return missing_extra, notes, evidence
+    frags = _digitized_fragments(digitize_doc, calibration_doc)
+    cal_panels = (calibration_doc or {}).get("panels") or {}
+    doc_panels = {str(p.get("panel_id")): p for p in doc.get("panels", []) if isinstance(p, dict)}
+    any_digitized = False
+    for letter, frag in frags.items():
+        diag = frag.get("diagnostics") or {}
+        evidence["panels"][letter] = {"x_fit": diag.get("x_fit"), "y_fit": diag.get("y_fit"),
+                                      "missing": diag.get("missing", []),
+                                      "notes": diag.get("notes", []),
+                                      "spectrum_peaks": diag.get("spectrum_peaks", [])}
+        for m in diag.get("missing", []):
+            missing_extra.append(f"panel {letter}: {m} — open the image, read the printed "
+                                 "tick labels, fill calibration.json, re-run --build")
+        panel = doc_panels.get(letter)
+        if panel is None:
+            panel = panel_skeleton(letter)
+            doc.setdefault("panels", []).append(panel)
+            doc_panels[letter] = panel
+            changes.append(f"panel {letter}: created from digitization (no matching answers panel)")
+        cal = cal_panels.get(letter) or {}
+        for k in ("x_label", "x_unit", "y_label", "y_unit"):
+            if cal.get(k) and not panel.get(k):
+                panel[k] = cal[k]
+        if cal.get("chart_type"):
+            panel["chart_type"] = cal["chart_type"]
+        elif frag.get("chart_type_guess") and (not panel.get("chart_type") or "|" in str(panel.get("chart_type"))):
+            panel["chart_type"] = frag["chart_type_guess"]
+            changes.append(f"panel {letter}: chart_type set to digitized guess '{frag['chart_type_guess']}' (agent to confirm)")
+        if frag.get("x_ticks"):
+            panel["x_ticks"] = frag["x_ticks"]
+        if frag.get("y_ticks"):
+            panel["y_ticks"] = frag["y_ticks"]
+        if frag.get("x_scale"):
+            panel["x_scale"] = frag["x_scale"]
+        if frag.get("y_scale"):
+            panel["y_scale"] = frag["y_scale"]
+        if frag.get("x_range"):
+            panel["x_range"] = frag["x_range"]
+        if frag.get("y_range"):
+            panel["y_range"] = frag["y_range"]
+        if frag.get("y_baseline") is not None:
+            panel["y_baseline"] = frag["y_baseline"]
+        existing = {str(s.get("name")): s for s in panel.get("series", []) if isinstance(s, dict)}
+        new_series = []
+        for fs in frag.get("series", []):
+            name = fs["name"]
+            old = existing.get(name)
+            if old is None and len(existing) == 1 and len(frag.get("series", [])) == 1:
+                old = next(iter(existing.values()))
+            entry = dict(old) if old else {"name": name, "error_definition": None, "n": None}
+            entry["name"] = name
+            if not entry.get("encoding") or "auto-extracted" in str(entry.get("encoding")):
+                entry["encoding"] = f"digitized {fs['kind']} ink, colour {fs['color']}"
+            old_readings = (old or {}).get("readings") or []
+            if fs.get("readings"):
+                any_digitized = True
+                # cross-check digitized vs pre-existing (mined/agent) readings
+                yspan = 0.0
+                if frag.get("y_range"):
+                    yspan = abs(frag["y_range"][1] - frag["y_range"][0])
+                for orr in old_readings:
+                    if not isinstance(orr, dict):
+                        continue
+                    ox, oy = orr.get("x"), _num(orr.get("y"))
+                    if oy is None:
+                        continue
+                    match = None
+                    for dr in fs["readings"]:
+                        if str(dr.get("x")) == str(ox):
+                            match = dr; break
+                        if isinstance(dr.get("x"), (int, float)) and isinstance(ox, (int, float)) \
+                                and abs(dr["x"] - ox) <= max(1e-9, 0.02 * (yspan or 1)):
+                            match = dr; break
+                    if match is not None:
+                        tol = max(3.0 * (match.get("reading_uncertainty") or 0), 0.02 * yspan, 1e-9)
+                        agree = abs(match["y"] - oy) <= tol
+                        evidence["cross_checks"].append(
+                            {"panel": letter, "series": name, "x": ox,
+                             "digitized_y": match["y"], "other_y": oy,
+                             "other_source": orr.get("source_loc"), "agree": agree})
+                        if not agree:
+                            notes.append(
+                                f"panel {letter} series '{name}' x={ox}: digitized y={match['y']} "
+                                f"disagrees with pre-existing reading y={oy} "
+                                f"({orr.get('source_loc')}) beyond tolerance {round(tol,4)} — "
+                                "verify calibration tick values against the printed labels")
+                entry["readings"] = fs["readings"]
+                changes.append(f"panel {letter} series '{name}': {len(fs['readings'])} reading(s) "
+                               "digitized from pixels (calibration fit in digitization.json)")
+            new_series.append(entry)
+        if new_series:
+            panel["series"] = new_series
+    if any_digitized and not evidence["calibration_verified"]:
+        missing_extra.append("digitized readings present but calibration not verified — "
+                             "check every tick value in calibration.json against the "
+                             "printed axis labels, then set calibration_verified=true")
+    return missing_extra, notes, evidence
 
 # ------------------------------------------------------------------- template
 
@@ -1135,7 +1378,7 @@ def panel_skeleton(pid):
         "series": [{
             "name": "", "encoding": "e.g. 'red circles', 'steel blue bars'",
             "error_definition": None, "n": None,
-            "_readings_hint": "one entry per data mark: x = category label or x value, y = value read off the y axis, y_err = error-bar half-length if plotted. reading_uncertainty optional (script fills half the smallest tick interval).",
+            "_readings_hint": "readings are DIGITIZED FROM PIXELS by the script once calibration.json is filled — do NOT estimate data points by eye. Only if digitization reports no axes (photo/micrograph/schematic) do you add readings here by eye: one entry per mark, y_err = error-bar half-length if plotted.",
             "readings": [],
         }],
         "significance": [],
@@ -1145,7 +1388,7 @@ def panel_skeleton(pid):
 def make_template(case, questions, inv_groups, prefill=None):
     prefill = prefill or {}
     meta = prefill.get("meta") or {}
-    panel_ids = prefill.get("caption_panel_refs") or ["a"]
+    panel_ids = prefill.get("digitized_panel_ids") or prefill.get("caption_panel_refs") or ["a"]
     panels = []
     for pid in panel_ids:
         p = panel_skeleton(pid)
@@ -1183,14 +1426,13 @@ def make_template(case, questions, inv_groups, prefill=None):
     tpl = {
         "_how_to_fill": [
             "MANDATORY: open and VIEW every figure image listed in _inputs_found.images. Do not work from filenames or the caption alone.",
-            "0. VERIFY THE PREFILLS: fields marked auto-extracted (see _auto_extracted) were mined from the input materials. Check each against the image, correct wrong values, then set \"auto_verified\": true. Unverified prefills keep the result partial.",
-            "1. For EACH panel fill the mandatory checklist: chart_type; x_label/x_unit and y_label/y_unit VERBATIM as printed; ALL x_ticks and y_ticks printed on the axes; x_scale/y_scale from the tick VALUES (equal steps = linear, equal ratios 1/10/100 = log10, named groups = category).",
-            "2. Readings: EVERY series needs at least 3 readings (or every visible mark). Fewer than 3 obvious points? Read the peak, the endpoints and the zero-crossings; for bars read every bar top; for box plots read median/Q1/Q3/whiskers; for spectra read every peak position+height. Add y_err wherever an error bar is plotted.",
-            "3. error_definition: 'SD' / 'SEM' / '95% CI' / 'IQR' exactly as the caption or text states; if not stated, leave null. n: replicate count if stated, else null. significance: one entry per star/mark {mark, comparison, test}; test null if unnamed (never invent a p-value).",
-            "4. answers: answer every question from your readings; evidence points at panel/series/x; strength = directly_readable | reasonable_inference | cannot_determine.",
-            "5. derived (optional): ratios/differences the task needs — the script propagates uncertainty; do not hand-compute.",
-            "6. Never invent a number. Unreadable tick/unit/legend -> leave empty/null; the build reports it as partial with the gap named.",
-            "7. MANDATORY LOOP: run --build, read the MISSING list, go back to the image and fill every named gap, re-run --build. Repeat up to 3 rounds. Do NOT finish while MISSING lists fillable items; only gaps the figure itself lacks may remain, each recorded as cannot_determine with the missing information named.",
+            "STEP 1 — CALIBRATION (work/calibration.json): the script has digitized the figure pixels (axes, tick marks, series ink). For each panel type the printed tick VALUES (counts are named there), axis labels/units VERBATIM, chart_type, and series_names (colour hex -> legend text). Set calibration_verified=true after checking every value against the printed labels. DATA READINGS ARE COMPUTED FROM PIXELS — never estimate data points by eye.",
+            "STEP 2 — run --build once: it calibrates, digitizes every reading with pixel anchors + uncertainty, cross-checks against mined values, and prints MISSING lines naming exactly what is still needed.",
+            "STEP 3 — this file: answer the questions in 'answers' FROM THE DIGITIZED READINGS (evidence points at panel/series/x; strength = directly_readable | reasonable_inference | cannot_determine). Fill what pixels cannot give: caption, significance marks {mark, comparison, test} (test null if unnamed — never invent a p-value), scale_bar, error_definition ('SD'/'SEM'/'95% CI'/'IQR' exactly as stated, else null), n.",
+            "STEP 4 — VERIFY THE PREFILLS: fields marked auto-extracted (see _auto_extracted) were mined from the input materials. Check each against the image, correct wrong values, then set \"auto_verified\": true. Unverified prefills keep the result partial.",
+            "STEP 5 — MANDATORY LOOP: read the MISSING list, fill every named gap (tick values in calibration.json, answers here), re-run --build. Repeat up to 3 rounds. Do NOT finish while MISSING lists fillable items.",
+            "FALLBACK — only when digitization finds no axes (photo/micrograph/schematic, or JPEG with no decoder available): read marks by eye into readings (every bar top; line peak/endpoints/zero-crossings; box median/Q1/Q3/whiskers; spectrum peaks), each with source_loc. Unreadable tick/unit/legend -> leave empty/null; never invent a number.",
+            "derived (optional): ratios/differences the task needs — the script propagates uncertainty; do not hand-compute.",
         ],
         "_inputs_found": inv_groups,
         "_contract_fields": case["fields"],
@@ -1239,17 +1481,60 @@ def find_answers(args):
             return c
     return None
 
+def _load_or_run_digitization(args, case, prefill=None):
+    """Load work/digitize.json + calibration.json, or run digitization now."""
+    dpath = os.path.join(args.work, "digitize.json")
+    cpath = os.path.join(args.work, "calibration.json")
+    digitize_doc, calibration_doc = {}, {}
+    try:
+        if os.path.isfile(dpath):
+            digitize_doc, _n = tolerant_load(dpath)
+        if os.path.isfile(cpath):
+            calibration_doc, _n = tolerant_load(cpath)
+    except Exception:
+        digitize_doc, calibration_doc = {}, {}
+    if not digitize_doc.get("panels") and not os.path.isfile(dpath):
+        try:
+            groups = classify_inputs(input_inventory(args.input_dir))
+            if prefill is None:
+                try:
+                    prefill = mine_inputs(case, args.input_dir, groups)
+                except Exception:
+                    prefill = {}
+            digitize_doc, gen_cal = run_digitization(args.input_dir, groups, prefill)
+            os.makedirs(args.work, exist_ok=True)
+            write_json(dpath, digitize_doc)
+            if not calibration_doc:
+                calibration_doc = gen_cal
+                write_json(cpath, calibration_doc)
+        except Exception as e:
+            print(f"WARN digitization failed ({e}); continuing without it")
+            digitize_doc = {"notes": [f"digitization failed: {e}"]}
+    return digitize_doc, calibration_doc
+
 def run_build(args, case=None):
     case = case or load_case(args.case, args.input_dir)
     reasons = list(case["warnings"]) if case["path"] is None else []
     questions = extract_questions(case, args.input_dir)
     record, answers, direct = {"panels": []}, None, {}
     changes = []
+    digitize_missing, digitization_evidence = [], None
+    digitize_doc, calibration_doc = _load_or_run_digitization(args, case)
     apath = find_answers(args)
     if apath:
         try:
             doc, notes = tolerant_load(apath)
             changes += [f"answers salvage: {n}" for n in notes]
+            if isinstance(doc, dict) and digitize_doc.get("panels"):
+                dmiss, dnotes, digitization_evidence = merge_digitized(
+                    doc, digitize_doc, calibration_doc, changes)
+                digitize_missing = dmiss
+                reasons += dnotes
+                doc["calibration_verified"] = bool(
+                    (calibration_doc or {}).get("calibration_verified"))
+                if digitization_evidence.get("panels"):
+                    digitization_evidence["images"] = digitize_doc.get("images", [])
+                    digitization_evidence["notes"] = digitize_doc.get("notes", [])
             record, answers, direct, cnotes = flat_to_record(doc)
             reasons += cnotes
             print(f"answers loaded: {apath}")
@@ -1267,20 +1552,43 @@ def run_build(args, case=None):
         reasons.append("answers.json not found; fallback partial set emitted")
         try:
             os.makedirs(args.work, exist_ok=True)
-            write_json(os.path.join(args.work, "answers.json"),
-                       make_template(case, questions, classify_inputs(input_inventory(args.input_dir))))
-            print(f"template written: {os.path.join(args.work, 'answers.json')} — fill it, then re-run --build")
+            prefill = {}
+            try:
+                prefill = mine_inputs(case, args.input_dir,
+                                      classify_inputs(input_inventory(args.input_dir)))
+            except Exception:
+                pass
+            if digitize_doc.get("panels"):
+                prefill["digitized_panel_ids"] = sorted(digitize_doc["panels"].keys())
+            tpl = make_template(case, questions,
+                                classify_inputs(input_inventory(args.input_dir)), prefill)
+            if digitize_doc.get("panels"):
+                merge_digitized(tpl, digitize_doc, calibration_doc, changes)
+                tpl["calibration_verified"] = bool(
+                    (calibration_doc or {}).get("calibration_verified"))
+            write_json(os.path.join(args.work, "answers.json"), tpl)
+            print(f"template written: {os.path.join(args.work, 'answers.json')} — fill work/calibration.json + answers.json, then re-run --build")
+            # still surface digitization gaps in this run's MISSING list
+            if digitize_doc.get("panels"):
+                dmiss, dnotes, digitization_evidence = merge_digitized(
+                    tpl, digitize_doc, calibration_doc, changes)
+                digitize_missing = dmiss
+                reasons += dnotes
+                record, answers, direct, cnotes = flat_to_record(tpl)
+                reasons += cnotes
         except Exception:
             pass
     ok, lines, result = assemble(args.out, case, record, answers,
                                  extra_reasons=reasons, direct_fills=direct,
                                  expected_questions=questions,
-                                 extra_changes=changes)
+                                 extra_changes=changes,
+                                 extra_missing=digitize_missing,
+                                 digitization_evidence=digitization_evidence)
     for ln in lines:
         print(ln)
     print("SELF_CHECK: " + ("PASS" if ok else "FAIL"))
     if result["missing_items"]:
-        print("MISSING / TO IMPROVE (edit answers.json, then re-run --build):")
+        print("MISSING / TO IMPROVE (edit work/calibration.json + answers.json, then re-run --build):")
         for m in result["missing_items"]:
             print(f"  - {m}")
     print(f"status={result['status']} case_id={result['case_id']}")
@@ -1321,21 +1629,57 @@ def do_auto(args):
             print(f"MINED {line}")
     except Exception as e:
         print(f"WARN input mining failed ({e}); template without prefills")
+    digitize_doc, calibration_doc = {}, {}
+    try:
+        digitize_doc, gen_cal = run_digitization(args.input_dir, groups, prefill)
+        os.makedirs(args.work, exist_ok=True)
+        write_json(os.path.join(args.work, "digitize.json"), digitize_doc)
+        cpath = os.path.join(args.work, "calibration.json")
+        if os.path.isfile(cpath):
+            calibration_doc, _n = tolerant_load(cpath)
+            print(f"calibration.json kept (agent version): {cpath}")
+        else:
+            calibration_doc = gen_cal
+            write_json(cpath, calibration_doc)
+            print(f"calibration.json written: {cpath}")
+        for img in digitize_doc.get("images", []):
+            print(f"DIGITIZED {img['source']}: {img['panels_found']} panel(s) with axes")
+        for n in digitize_doc.get("notes", []):
+            print(f"DIGITIZE-NOTE {n}")
+        if digitize_doc.get("panels"):
+            prefill["digitized_panel_ids"] = sorted(digitize_doc["panels"].keys())
+    except Exception as e:
+        print(f"WARN digitization failed ({e}); template without digitization")
     apath = os.path.join(args.work, "answers.json")
     try:
         os.makedirs(args.work, exist_ok=True)
         if os.path.isfile(apath) and not _answers_untouched(apath):
             print(f"answers.json has agent work, kept: {apath}")
         else:
-            write_json(apath, make_template(case, questions, groups, prefill))
+            tpl = make_template(case, questions, groups, prefill)
+            if digitize_doc.get("panels"):
+                dchanges = []
+                merge_digitized(tpl, digitize_doc, calibration_doc, dchanges)
+                tpl["calibration_verified"] = bool(
+                    (calibration_doc or {}).get("calibration_verified"))
+                tpl["_digitization"] = {
+                    "panels": sorted(digitize_doc["panels"].keys()),
+                    "note": "Panels/series above come from pixel digitization. "
+                            "Fill work/calibration.json tick values + labels + "
+                            "legend bindings, set calibration_verified=true, "
+                            "then run --build. Readings are computed from pixels."}
+            write_json(apath, tpl)
             print(f"answers template written (with mined prefills): {apath}")
     except Exception as e:
         print(f"WARN could not write template: {e}")
     rc = run_build(args, case=case)
-    print("NEXT (mandatory): open and VIEW every figure image; verify the "
-          "auto-extracted prefills and set auto_verified=true; fill the "
-          "per-panel checklist (>=3 readings per series); run --build and "
-          "loop on the MISSING list until it is empty (max 3 rounds).")
+    print("NEXT (mandatory): open and VIEW every figure image. Fill "
+          "work/calibration.json (printed tick values + verbatim labels + "
+          "legend colour bindings; set calibration_verified=true) — the "
+          "script digitizes all readings from pixels. Verify mined prefills "
+          "(auto_verified=true), answer the questions from the digitized "
+          "readings, then run --build and loop on the MISSING list until "
+          "it is empty (max 3 rounds).")
     return rc
 
 def do_finalize(args):

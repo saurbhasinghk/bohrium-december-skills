@@ -1,0 +1,44 @@
+{
+ "How much higher is the treated signal than control at 24 h?": {
+  "answer": "755 ± 73 (1σ) axis units higher (850 vs 95), from chart readings on the log10 y-axis of panel b.",
+  "evidence": [
+   {
+    "panel": "b",
+    "series": "treated",
+    "source_loc": "panel b, red circle at 24 h",
+    "x": 24
+   },
+   {
+    "panel": "b",
+    "series": "control",
+    "source_loc": "panel b, black square at 24 h",
+    "x": 24
+   },
+   {
+    "derived": "signal_difference_24h"
+   }
+  ],
+  "strength": "reasonable_inference"
+ },
+ "What is the viability at 10 µM relative to control?": {
+  "answer": "0.42 ± 0.058 (1σ) of control — about 42% of the control value, from chart readings 42.0 ± 1.5 (reading) with plotted SD 5.0 vs control 100.0 ± 1.5 with plotted SD 6.0.",
+  "evidence": [
+   {
+    "panel": "a",
+    "series": "viability",
+    "source_loc": "panel a, bar 4 top edge",
+    "x": 3
+   },
+   {
+    "panel": "a",
+    "series": "viability",
+    "source_loc": "panel a, bar 1 top edge",
+    "x": 0
+   },
+   {
+    "derived": "viability_ratio_10uM_vs_control"
+   }
+  ],
+  "strength": "reasonable_inference"
+ }
+}

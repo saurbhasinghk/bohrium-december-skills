@@ -1,0 +1,112 @@
+{
+  "axes": {
+    "a": {
+      "x": {
+        "scale": "category",
+        "spacing": "irregular",
+        "tick_values": [
+          0.0,
+          1.0,
+          5.0,
+          10.0
+        ],
+        "unit": "µM"
+      },
+      "y": {
+        "scale": "linear",
+        "spacing": "linear",
+        "tick_values": [
+          0.0,
+          20.0,
+          40.0,
+          60.0,
+          80.0,
+          100.0,
+          120.0
+        ],
+        "unit": "% of control"
+      }
+    },
+    "b": {
+      "x": {
+        "scale": "linear",
+        "spacing": "linear",
+        "tick_values": [
+          0.0,
+          6.0,
+          12.0,
+          18.0,
+          24.0
+        ],
+        "unit": "h"
+      },
+      "y": {
+        "scale": "log10",
+        "spacing": "geometric",
+        "tick_values": [
+          1.0,
+          10.0,
+          100.0,
+          1000.0
+        ],
+        "unit": "a.u."
+      }
+    }
+  },
+  "counts": {
+    "major": 0,
+    "minor": 0
+  },
+  "derived": [
+    {
+      "name": "viability_ratio_10uM_vs_control",
+      "note": "operands are chart readings (estimates), not source data; sigma combines reading uncertainty and plotted error treated as 1-sigma equivalent",
+      "operands": {
+        "a": {
+          "uncertainty_parts": {
+            "plotted_error_1sigma_equiv": 5.0,
+            "reading": 1.5
+          },
+          "value": 42.0
+        },
+        "b": {
+          "uncertainty_parts": {
+            "plotted_error_1sigma_equiv": 6.0,
+            "reading": 1.5
+          },
+          "value": 100.0
+        }
+      },
+      "sigma_1": 0.058307,
+      "type": "ratio",
+      "value": 0.42
+    },
+    {
+      "name": "signal_difference_24h",
+      "note": "operands are chart readings (estimates), not source data; sigma combines reading uncertainty and plotted error treated as 1-sigma equivalent",
+      "operands": {
+        "a": {
+          "uncertainty_parts": {
+            "plotted_error_1sigma_equiv": 60.0,
+            "reading": 40.0
+          },
+          "value": 850.0
+        },
+        "b": {
+          "uncertainty_parts": {
+            "plotted_error_1sigma_equiv": 8.0,
+            "reading": 5.0
+          },
+          "value": 95.0
+        }
+      },
+      "sigma_1": 72.725511,
+      "type": "difference",
+      "value": 755.0
+    }
+  ],
+  "figure_id": "Fig. 2 (sample, constructed)",
+  "findings": [],
+  "provenance_note": "All readings are estimates read off the chart image with stated reading uncertainty; they are not the underlying source data.",
+  "status": "ok"
+}

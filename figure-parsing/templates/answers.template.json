@@ -1,0 +1,390 @@
+{
+  "_auto_extracted": {
+    "mined_numbers_candidates": [
+      {
+        "context": "(from chart readings) - viability_ratio_10uM_vs_control (ratio):",
+        "unit": "uM",
+        "value": 10.0
+      },
+      {
+        "context": "ted error combined) - signal_difference_24h (difference): 755.0",
+        "unit": "h",
+        "value": 24.0
+      },
+      {
+        "context": "t error_definition is missing (SD? SEM? 95% CI? — comparisons a",
+        "unit": "%",
+        "value": 95.0
+      },
+      {
+        "context": "(from chart readings) - viability_ratio_10uM_vs_control (ratio):",
+        "unit": "uM",
+        "value": 10.0
+      },
+      {
+        "context": "ted error combined) - signal_difference_24h (difference): 755.0",
+        "unit": "h",
+        "value": 24.0
+      }
+    ],
+    "note": "Prefilled values were mined mechanically from the input materials. They are genuinely derived from those materials but MUST be verified against the figure image before delivery (set auto_verified true). mined_numbers_candidates are numbers mentioned in text — cross-check candidates, not readings.",
+    "provenance": [
+      "figure_id mined: Fig. 2",
+      "error_definition mined: SD",
+      "chart_type hint from text: bar",
+      "panel a: 5 reading(s) auto-extracted from table out/elements.csv",
+      "panel a: 24 reading(s) auto-extracted from table out/readings.csv"
+    ],
+    "svg_text": {}
+  },
+  "_contract_fields": [
+    "figure_id",
+    "panels",
+    "elements",
+    "extracted_values",
+    "derived_quantities",
+    "figure_defects",
+    "answers",
+    "evidence",
+    "uncertainty_statement",
+    "status"
+  ],
+  "_example_panel_do_not_submit": {
+    "chart_type": "bar",
+    "panel_id": "a",
+    "scale_bar": null,
+    "series": [
+      {
+        "encoding": "steel blue bars",
+        "error_definition": "SD",
+        "n": 4,
+        "name": "viability",
+        "readings": [
+          {
+            "x": "0",
+            "y": 100.0,
+            "y_err": 6.0
+          },
+          {
+            "x": "10",
+            "y": 42.0,
+            "y_err": 5.0
+          }
+        ]
+      }
+    ],
+    "significance": [
+      {
+        "comparison": "10 µM vs 0",
+        "mark": "**",
+        "test": "one-way ANOVA + Dunnett"
+      }
+    ],
+    "x_label": "Dose",
+    "x_scale": "category",
+    "x_ticks": [
+      "0",
+      "1",
+      "5",
+      "10"
+    ],
+    "x_unit": "µM",
+    "y_baseline": 0,
+    "y_label": "Viability",
+    "y_range": [
+      0,
+      120
+    ],
+    "y_scale": "linear",
+    "y_ticks": [
+      0,
+      20,
+      40,
+      60,
+      80,
+      100,
+      120
+    ],
+    "y_unit": "% of control"
+  },
+  "_how_to_fill": [
+    "MANDATORY: open and VIEW every figure image listed in _inputs_found.images. Do not work from filenames or the caption alone.",
+    "0. VERIFY THE PREFILLS: fields marked auto-extracted (see _auto_extracted) were mined from the input materials. Check each against the image, correct wrong values, then set \"auto_verified\": true. Unverified prefills keep the result partial.",
+    "1. For EACH panel fill the mandatory checklist: chart_type; x_label/x_unit and y_label/y_unit VERBATIM as printed; ALL x_ticks and y_ticks printed on the axes; x_scale/y_scale from the tick VALUES (equal steps = linear, equal ratios 1/10/100 = log10, named groups = category).",
+    "2. Readings: EVERY series needs at least 3 readings (or every visible mark). Fewer than 3 obvious points? Read the peak, the endpoints and the zero-crossings; for bars read every bar top; for box plots read median/Q1/Q3/whiskers; for spectra read every peak position+height. Add y_err wherever an error bar is plotted.",
+    "3. error_definition: 'SD' / 'SEM' / '95% CI' / 'IQR' exactly as the caption or text states; if not stated, leave null. n: replicate count if stated, else null. significance: one entry per star/mark {mark, comparison, test}; test null if unnamed (never invent a p-value).",
+    "4. answers: answer every question from your readings; evidence points at panel/series/x; strength = directly_readable | reasonable_inference | cannot_determine.",
+    "5. derived (optional): ratios/differences the task needs — the script propagates uncertainty; do not hand-compute.",
+    "6. Never invent a number. Unreadable tick/unit/legend -> leave empty/null; the build reports it as partial with the gap named.",
+    "7. MANDATORY LOOP: run --build, read the MISSING list, go back to the image and fill every named gap, re-run --build. Repeat up to 3 rounds. Do NOT finish while MISSING lists fillable items; only gaps the figure itself lacks may remain, each recorded as cannot_determine with the missing information named."
+  ],
+  "_inputs_found": {
+    "images": [],
+    "other": [],
+    "pdfs": [],
+    "text": [
+      "answers-flat.json",
+      "answers.json",
+      "case.json",
+      "clean-record.json",
+      "clean-report.json",
+      "clean-report.md",
+      "defective-record.json",
+      "defective-report.json",
+      "defective-report.md",
+      "out/claim_linkage.json",
+      "out/elements.csv",
+      "out/figure_record.json",
+      "out/readings.csv",
+      "out/result.json",
+      "out/validation_report.json",
+      "out/validation_report.md"
+    ]
+  },
+  "answers": {
+    "(answer the task in task.md)": {
+      "answer": "",
+      "evidence": [],
+      "strength": ""
+    }
+  },
+  "auto_verified": false,
+  "caption": "",
+  "caption_panel_refs": [],
+  "derived": [],
+  "direct_contract_fills": {
+    "answers": null,
+    "derived_quantities": null,
+    "elements": null,
+    "evidence": null,
+    "extracted_values": null,
+    "figure_defects": null,
+    "figure_id": null,
+    "panels": null,
+    "status": null,
+    "uncertainty_statement": null
+  },
+  "figure_id": "Fig. 2",
+  "panels": [
+    {
+      "_read_first": "axis labels + units (verbatim), tick values, legend entries — then the data marks",
+      "chart_type": "bar",
+      "panel_id": "a",
+      "scale_bar": null,
+      "series": [
+        {
+          "_readings_hint": "prefilled from an input data table; VERIFY each value against the plotted marks in the image, correct wrong ones, and add any marks the table lacks",
+          "encoding": "auto-extracted from input table — replace with the ink description you see",
+          "error_definition": "SD",
+          "n": null,
+          "name": "baseline",
+          "readings": [
+            {
+              "source_loc": "auto_extracted from out/elements.csv row 3",
+              "x": "a",
+              "y": 0.0
+            },
+            {
+              "source_loc": "auto_extracted from out/elements.csv row 7",
+              "x": "b",
+              "y": 1.0
+            }
+          ]
+        },
+        {
+          "_readings_hint": "prefilled from an input data table; VERIFY each value against the plotted marks in the image, correct wrong ones, and add any marks the table lacks",
+          "encoding": "auto-extracted from input table — replace with the ink description you see",
+          "error_definition": "SD",
+          "n": null,
+          "name": "n",
+          "readings": [
+            {
+              "source_loc": "auto_extracted from out/elements.csv row 4",
+              "x": "a",
+              "y": 4.0
+            },
+            {
+              "source_loc": "auto_extracted from out/elements.csv row 8",
+              "x": "b",
+              "y": 3.0
+            },
+            {
+              "source_loc": "auto_extracted from out/elements.csv row 9",
+              "x": "b",
+              "y": 3.0
+            }
+          ]
+        },
+        {
+          "_readings_hint": "prefilled from an input data table; VERIFY each value against the plotted marks in the image, correct wrong ones, and add any marks the table lacks",
+          "encoding": "auto-extracted from input table — replace with the ink description you see",
+          "error_definition": "SD",
+          "n": null,
+          "name": "x",
+          "readings": [
+            {
+              "source_loc": "auto_extracted from out/readings.csv row 2",
+              "x": "a",
+              "y": 0.0
+            },
+            {
+              "source_loc": "auto_extracted from out/readings.csv row 3",
+              "x": "a",
+              "y": 1.0
+            },
+            {
+              "source_loc": "auto_extracted from out/readings.csv row 4",
+              "x": "a",
+              "y": 5.0
+            },
+            {
+              "source_loc": "auto_extracted from out/readings.csv row 5",
+              "x": "a",
+              "y": 10.0
+            },
+            {
+              "source_loc": "auto_extracted from out/readings.csv row 6",
+              "x": "b",
+              "y": 0.0
+            },
+            {
+              "source_loc": "auto_extracted from out/readings.csv row 7",
+              "x": "b",
+              "y": 24.0
+            },
+            {
+              "source_loc": "auto_extracted from out/readings.csv row 8",
+              "x": "b",
+              "y": 0.0
+            },
+            {
+              "source_loc": "auto_extracted from out/readings.csv row 9",
+              "x": "b",
+              "y": 24.0
+            }
+          ]
+        },
+        {
+          "_readings_hint": "prefilled from an input data table; VERIFY each value against the plotted marks in the image, correct wrong ones, and add any marks the table lacks",
+          "encoding": "auto-extracted from input table — replace with the ink description you see",
+          "error_definition": "SD",
+          "n": null,
+          "name": "y",
+          "readings": [
+            {
+              "source_loc": "auto_extracted from out/readings.csv row 2",
+              "x": "a",
+              "y": 100.0,
+              "y_err": 6.0
+            },
+            {
+              "source_loc": "auto_extracted from out/readings.csv row 3",
+              "x": "a",
+              "y": 84.0,
+              "y_err": 5.0
+            },
+            {
+              "source_loc": "auto_extracted from out/readings.csv row 4",
+              "x": "a",
+              "y": 63.0,
+              "y_err": 7.0
+            },
+            {
+              "source_loc": "auto_extracted from out/readings.csv row 5",
+              "x": "a",
+              "y": 42.0,
+              "y_err": 5.0
+            },
+            {
+              "source_loc": "auto_extracted from out/readings.csv row 6",
+              "x": "b",
+              "y": 12.0,
+              "y_err": 1.0
+            },
+            {
+              "source_loc": "auto_extracted from out/readings.csv row 7",
+              "x": "b",
+              "y": 850.0,
+              "y_err": 60.0
+            },
+            {
+              "source_loc": "auto_extracted from out/readings.csv row 8",
+              "x": "b",
+              "y": 11.0,
+              "y_err": 1.0
+            },
+            {
+              "source_loc": "auto_extracted from out/readings.csv row 9",
+              "x": "b",
+              "y": 95.0,
+              "y_err": 8.0
+            }
+          ]
+        },
+        {
+          "_readings_hint": "prefilled from an input data table; VERIFY each value against the plotted marks in the image, correct wrong ones, and add any marks the table lacks",
+          "encoding": "auto-extracted from input table — replace with the ink description you see",
+          "error_definition": "SD",
+          "n": null,
+          "name": "reading_uncertainty",
+          "readings": [
+            {
+              "source_loc": "auto_extracted from out/readings.csv row 2",
+              "x": "a",
+              "y": 1.5
+            },
+            {
+              "source_loc": "auto_extracted from out/readings.csv row 3",
+              "x": "a",
+              "y": 1.5
+            },
+            {
+              "source_loc": "auto_extracted from out/readings.csv row 4",
+              "x": "a",
+              "y": 1.5
+            },
+            {
+              "source_loc": "auto_extracted from out/readings.csv row 5",
+              "x": "a",
+              "y": 1.5
+            },
+            {
+              "source_loc": "auto_extracted from out/readings.csv row 6",
+              "x": "b",
+              "y": 0.8
+            },
+            {
+              "source_loc": "auto_extracted from out/readings.csv row 7",
+              "x": "b",
+              "y": 40.0
+            },
+            {
+              "source_loc": "auto_extracted from out/readings.csv row 8",
+              "x": "b",
+              "y": 0.8
+            },
+            {
+              "source_loc": "auto_extracted from out/readings.csv row 9",
+              "x": "b",
+              "y": 5.0
+            }
+          ]
+        }
+      ],
+      "significance": [],
+      "x_label": "panel",
+      "x_scale": "category",
+      "x_ticks": [
+        "a",
+        "b"
+      ],
+      "x_unit": "",
+      "y_baseline": null,
+      "y_label": "baseline",
+      "y_range": [],
+      "y_scale": "linear | log10 | category",
+      "y_ticks": [],
+      "y_unit": ""
+    }
+  ]
+}

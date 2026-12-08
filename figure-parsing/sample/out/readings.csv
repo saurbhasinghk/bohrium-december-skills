@@ -1,0 +1,9 @@
+panel,series,x,y,y_err,reading_uncertainty,uncertainty_source,source_loc,in_axis_range,unit
+a,viability,0.0,100.0,6.0,1.5,agent_read,"panel a, bar 1 top edge",True,% of control
+a,viability,1.0,84.0,5.0,1.5,agent_read,"panel a, bar 2 top edge",True,% of control
+a,viability,5.0,63.0,7.0,1.5,agent_read,"panel a, bar 3 top edge",True,% of control
+a,viability,10.0,42.0,5.0,1.5,agent_read,"panel a, bar 4 top edge",True,% of control
+b,treated,0,12.0,1.0,0.8,agent_read,"panel b, red circle at 0 h",True,a.u.
+b,treated,24,850.0,60.0,40.0,agent_read,"panel b, red circle at 24 h",True,a.u.
+b,control,0,11.0,1.0,0.8,agent_read,"panel b, black square at 0 h",True,a.u.
+b,control,24,95.0,8.0,5.0,agent_read,"panel b, black square at 24 h",True,a.u.

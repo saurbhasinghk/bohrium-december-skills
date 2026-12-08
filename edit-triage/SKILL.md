@@ -1,388 +1,269 @@
 ---
 name: ai-feature-editorial-triage
-description: Judge, candidate by candidate, whether a script-flagged AI-like expression in a scientific manuscript is a genuine editorial problem in its actual context or a normal academic expression that must be kept. Outputs a strict binary verdict （应修改 / 应保留） with observed features, contextual function, traceable evidence and a handling direction — never a rewrite, never beyond the given candidate list. Use when an editor or a deterministic script has already flagged candidate expressions (highlighted spans with ids) and the job is contextual triage: separating "sounds AI-written" from "is actually wrong".
+description: Judge, candidate by candidate, whether a script-flagged AI-like expression in a scientific manuscript is a genuine editorial problem in its actual context or a normal academic expression that must be kept. A deterministic signal engine first derives a provisional verdict per candidate (citation-to-reference-list matching, causal wording vs study design, scope, baseline, significance consistency, disclosure, style); the executing agent then reviews each provisional — agreeing, overriding with a reason, or strengthening the evidence with a verbatim quote. Outputs a strict binary verdict （应修改 / 应保留） with observed features, contextual function, traceable evidence and a handling direction — never a rewrite, never beyond the given candidate list. Use when an editor or a deterministic script has already flagged candidate expressions (highlighted spans with ids) and the job is contextual triage — separating "sounds AI-written" from "is actually wrong".
 ---
 
-# AI-Feature Editorial Triage — AI 特征的语境判别
+# AI 特征的语境判别 — 编辑判定（v4）
 
-## The one distinction this skill exists to make
+确定性脚本圈出疑似 AI 式表达，本技能逐项判断：该候选在
+**当前语境**中是否构成**编辑问题**。形式命中 ≠ 编辑问题；
+文风像 AI ≠ 有问题；文风自然 ≠ 没问题。判定只认具体编辑
+风险，绝不凭文风下结论。
 
-A deterministic script can locate formal patterns — comparison
-sentences, numbered structures, emphasis phrases, hedge stacks,
-parallel lists. It cannot tell whether any of them is a problem
-*here*. A comparison sentence may be empty degree-ranking, or it
-may be the sentence that carries the study's baseline. A numbered
-list may be mechanical scaffolding, or it may encode a method
-sequence that must not be disturbed. An emphasis phrase may be
-filler, or it may mark the boundary of what the evidence supports.
+v4 的工作方式是**信号初判 + 执行者复核**：脚本先对每项
+候选做机械核查（引用与参考文献表逐条对应、因果措辞与
+研究设计匹配、推广范围、比较基线、显著性与 p 值一致性、
+披露完整性、文风信号），派生带置信度的初判与证据草稿；
+执行者逐项复核初判——同意则不用改，推翻则填判定并写
+一句理由，补证据则把 evidence 换成更具体的原文引句。
+**先做完下面 3 步再考虑任何其他事**：第 1 步结束时四件
+产物已带真实初判契约完整，第 2 步是唯一的语义复核环节，
+第 3 步组装交付。
 
-This skill makes that judgment, per candidate, in context. Its
-core discipline:
+## 3 步必做路径
 
-- **"Sounds AI-written" is not an editorial defect.** Style
-  resemblance alone never justifies 应修改. A revise verdict must
-  name a concrete defect that exists in this context: factual
-  risk, meaning distortion, a venue/reporting-norm violation, or
-  readability harm that buries the claim.
-- **Human-sounding text can still be wrong.** A naturally phrased
-  candidate that over-claims causality from observational data,
-  ranks without a baseline, or generalizes past its sample is a
-  defect however fluent it reads. Fluency is not evidence.
-- **Protective expressions are load-bearing.** Formal
-  definitions, method order, conditions, negation scope,
-  evidence limits, conclusion boundaries, ethics boundaries and
-  measurement-corroboration statements carry scientific content.
-  Judging one of these 应修改 and proposing to delete or weaken
-  it is the single most damaging error this task allows. When in
-  doubt between "packaging" and "protection", the burden of
-  proof is on 应修改.
+### Step 1 — 一条命令提取候选并生成信号初判
 
-This is a triage skill, not a rewriter. It never produces
-replacement text, never adds candidates of its own, and never
-comments on unflagged passages as editing targets.
+```bash
+mkdir -p /app/work /app/output
+python3 /skills/weekly-skill/extract_candidates.py --input-dir /input --work /app/work --output /app/output
+```
 
-## Runtime contract
+脚本自动识别输入（JSON 候选清单 / docx 黄色高亮 / 文本
+标记），生成 `/app/work/ledger.json`（每项候选的原文句、
+前后句、段落定位）、`/app/work/manuscript.txt`、
+`/app/work/signal_provisional.json`（每项的信号初判：
+verdict / severity / confidence / 命中风险 / 逐项核查记录
+/ 证据草稿）、可直接编辑的 `/app/work/judgments.json`
+（每项附 `_signal_provisional` 初判摘要），并立即在
+`/app/output` 写齐四件产物（已带信号初判的真实判定，
+status=部分完成，待复核）。看 stdout 的 `candidates` 与
+`signal_provisional` 计数：candidates 大于 0 直接进
+Step 2；为 0 时才看附录 A 的人工整理路径。禁止在候选
+为 0 时直接结束。
 
-- **Inputs**: `/input/case.json` (case metadata and the candidate
-  list: candidate ids, anchor spans, the manuscript text or a
-  reference to it, author editing scope and lock requirements)
-  and `task.md` (the case task statement). Where the manuscript
-  arrives as a Word file, work from its extracted text; the
-  candidate anchors (highlighted spans / candidate ids such as
-  `C01-1`) in the input are the authoritative candidate set.
-- **Work directory**: `/app/work` for intermediate files (candidate
-  ledger, script inventory output, drafts of the verdict list).
-- **Deliverable**: `/app/output/result.json` with the unified
-  outer fields — `case_id`, `result`, `evidence`, `status`,
-  `uncertainties` — and, inside `result`, one object per
-  candidate carrying every output-contract field (see Delivery
-  contract). No candidate may be missing, duplicated, or renamed.
-- **Provisional result early**: as soon as the candidate ledger
-  is built, write a provisional `result.json` listing every
-  candidate with a placeholder verdict and `status: 部分完成`,
-  then overwrite it as judgments are completed. A run that dies
-  mid-way must still leave a parseable, complete-coverage file.
-- **Honest status**: `status` is one of 成功 / 部分完成 /
-  无法判断 / 失败 with the reason. `uncertainties` records
-  anything unreported, conflicting, or outside the candidate
-  scope that a reviewer should know. Never fabricate manuscript
-  content, candidate anchors, script output, or checks that did
-  not happen. If the inventory script cannot run, say so in
-  `evidence` and proceed manually.
+### Step 2 — 复核清单（唯一的语义判断环节）
 
-## Scope: the candidate list is the whole job
+打开 `/app/work/judgments.json`，逐项对照 `_sentence`
+与 `_signal_provisional`，只做三件事之一：
 
-- Judge **only** the candidates given in the input. Text outside
-  the candidate list is context to read, never a target to
-  judge. A genuine defect spotted outside the list is recorded
-  in `uncertainties` as an observation — it is never promoted
-  into a candidate and never given a verdict.
-- The verdict is **strictly binary**: `应修改` or `应保留`. There
-  is no third verdict. Gradation lives in the severity grade and
-  the handling direction, not in the verdict.
-- **No rewriting.** The handling direction describes *what* to
-  clean, *what must not be lost*, and *which way* to move — in
-  plain operational language. It must not supply paste-ready
-  replacement sentences.
-- Output language matches the manuscript and task (Chinese cases
-  are judged in Chinese; feature descriptions may use plain
-  language, not jargon labels).
+1. **同意初判** → `verdict` / `severity` / `evidence`
+   全部留空。组装时自动采用初判，产物标注
+   `derivation: signal_based` 并在 uncertainties 中
+   点名待复核。
+2. **推翻初判** → 填 `verdict`（必要时 `severity`），
+   `evidence` 写「候选句原文」+ 一句复核理由（如：
+   引用已在参考文献表核实对应，信号误报；或：方法段
+   另有随机子研究支持因果表述）。产物标注
+   `derivation: agent`，推翻被记入 `agent_overrides`。
+3. **补证据** → 只改 `evidence`：换成更具体的原文
+   引句 + 核查结论（初判草稿已含候选句引句与命中
+   细节，可直接沿用或收紧）。
 
-## The procedure (run it literally, candidate by candidate)
+复核每项前先读 ledger 中该项的 `sentence` 与前后句；
+涉及研究设计、伦理或结论时，在 `manuscript.txt` 里
+搜索相关段落回查。用下面的 **30 秒判定法**核对初判
+是否站得住：
 
-### Step 1 — Build the candidate ledger
+1. **先找硬伤**：虚构/不可核实引用、事实与稿内证据矛盾、
+   观察性设计写因果、与上下文自相矛盾 → `应修改`，S2–S3。
+2. **没有硬伤，再看限定**：候选带定义、方法顺序、适用
+   条件、否定范围、证据限定、结论边界 → `应保留`，S0
+   （S1 仅当纯包装且删之零损失）。
+3. **纯文风特征**（强调语、脚手架、对冲、过渡词）本身
+   永远不是修改理由；只有零信息包装且删除零损失才
+   `应修改` S1。疑似缺陷但语境无法证实 → `应保留`，
+   疑点写进 evidence。
 
-List every candidate from the input in order. For each, record:
-candidate id, the anchored span (quoted exactly), its sentence,
-its paragraph and section, and the formal feature that
-presumably triggered the flag (comparison, numbering, emphasis,
-hedging, parallelism, transition, vague attribution — a first
-guess, to be confirmed in Step 3). Read the whole manuscript
-once for context before judging anything: what the study did,
-what its evidence can support, where its stated limits are. For
-long-range cases (proposition → ethics → methods → claims),
-note where each load-bearing statement lives so Step 3 can trace
-back to it.
+信号引擎的判定规则（写死、可机检；初判即按此派生，
+复核时对照检查引擎是否误读语境）：
 
-Write the provisional `result.json` now.
-
-### Step 2 — Run the signal inventory (support, not verdict)
-
-Run `inventory_signals.py` on the manuscript text (see below).
-It reports candidate AI-feature signals with line anchors:
-hedge stacking, generic-transition density, list parallelism,
-vague attribution, emphasis markers, comparisons and degree
-rankings with/without a numeric baseline. Use it to (a) confirm
-which formal features each candidate actually contains, and (b)
-notice feature *density* around a candidate. The script's output
-is inventory support only: a signal count is never a verdict,
-and signals outside the candidate list never create new
-candidates. Attach the script's real output (or its failure) to
-`evidence`.
-
-### Step 3 — The three tests (the actual judgment)
-
-For each candidate, read its sentence, the adjacent sentences,
-and — when the candidate touches a claim, a method, or a limit —
-the passage that establishes that claim, method, or limit
-elsewhere in the manuscript. Then run three tests in order:
-
-**Test A — Function: what work is this expression doing here?**
-Classify the candidate's contextual function, in plain words:
-formal definition / method step or sequence / condition or
-applicability limit / negation scope / evidence qualification
-(sample, population, negative result) / conclusion boundary /
-causal limitation / measurement corroboration / result
-interpretation / ethics or value boundary / proposition
-statement / pure connective or packaging (transition, emphasis,
-restatement with no new content). A candidate can carry two
-functions (e.g. emphasis wording wrapped around a real limit) —
-name both; the protective one governs.
-
-**Test B — Defect: is there a concrete editorial problem?**
-A defect must be statable without mentioning AI style:
-
-- *Factual risk* — the expression asserts more than the
-  manuscript's own evidence supports: causal language over
-  observational data, a management prescription generalized
-  past the studied system, "significant" with no test reported.
-- *Meaning distortion* — a comparison or ranking with no
-  baseline the reader can check; a negation whose scope is
-  ambiguous enough to flip the reading; degree words ordering
-  things the text never measures.
-- *Reporting-norm violation* — the expression breaks a norm of
-  the genre (e.g. results announced in the methods, conclusions
-  stated before their evidence) in a way that misleads.
-- *Readability harm* — zero-information packaging that buries
-  the claim: the same result announced twice, emphasis that
-  points at nothing, scaffolding ("首先…其次…最后") carrying
-  no logical order.
-
-If none of these can be stated concretely for this candidate in
-this context, there is no defect, whatever the phrasing resembles.
-
-**Test C — Counterfactual: what breaks if it changes?**
-Ask: if this expression were deleted or flattened, what
-information or function would be lost? If the answer names real
-content (a condition, a boundary, an order, a baseline, a
-negation scope) and Test B found no defect, the verdict is
-应保留 and the handling direction names what is being protected.
-If the answer is "nothing is lost" and Test B found packaging
-harm, the verdict is 应修改 with a light-touch direction. If
-Test B found a factual defect, the verdict is 应修改 even though
-content would change — the direction then specifies the
-must-not-lose information that any fix has to preserve.
-
-### Step 4 — Grade severity, assign verdict and direction
-
-Severity grades (recorded per candidate; the verdict stays
-binary):
-
-| Grade | Meaning | Verdict |
+| 核查 | 机械规则 | 初判 |
 |---|---|---|
-| S0 | Harmless stylistic trait; function intact, no defect | 应保留 |
-| S1 | Mild packaging: zero-information wording, removal loses nothing | 应修改 (light touch) — only when loss is demonstrably zero; otherwise 应保留 |
-| S2 | Genuine defect: factual risk or meaning distortion in context | 应修改 (substantive) |
-| S3 | Severe: evidence-boundary breach, causal overreach, norm violation that misleads | 应修改 (substantive; escalate to author when the fix needs facts only the author holds) |
+| 引用对应 | 候选句引用与参考文献表逐条比对：未来年份 / 作者-年份无对应条目 / 编号超条目数 | 应修改 S3 |
+| 引用对应 | 无参考文献表可核 / DOI 格式异常 | 应修改 S2 |
+| 引用对应 | 作者在表中但年份差 1 年 | 应保留 S1（冲突待复核） |
+| 因果×设计 | 因果措辞（导致/证实/证明…）且稿内自述观察性/回顾性等设计 | 应修改 S3 |
+| 因果×设计 | 因果措辞但设计未明，或设计标记混杂 | 应保留 S1（冲突待复核） |
+| 因果×设计 | 随机对照等实验设计语境支持因果措辞 | 不命中 |
+| 显著性 | 声称显著但 p≥0.05，或声称无显著差异但 p<0.05 | 应修改 S3（事实错误） |
+| 逻辑断裂 | 强结论（证实/确立…）与相邻段自承混杂/基线差异/局限并存 | 应修改 S2 |
+| 推广范围 | 全称人群措辞（所有人群/一切…）且句内无限量、样本更窄 | 应修改 S2 |
+| 比较基线 | 显著/明显/最优等比较断言在句窗内无数值、检验、CI 或已核验引用 | 应修改 S2（无数据语境时 S1 待复核） |
+| 披露完整性 | 安全断言无限量且全稿无局限披露 | 应修改 S2 |
+| 处方越界 | 观察性材料推出立即推广等强处方 | 应修改 S2 |
+| 绝对确定性 | 毫无疑问/必然等措辞且邻近无证据锚点 | 应保留 S1（冲突待复核） |
+| 纯文风 | 仅强调语/过渡语/对冲堆叠/脚手架命中，无硬伤 | 应保留 S0 |
+| 保护功能 | 定义/方法顺序/适用条件/否定范围/证据限定/伦理边界/测量互证/命题 | 应保留 S0（优先） |
 
-Decision matrix for the handling direction:
+定级门槛（写死，不得临场改）：
 
-- **应保留** → direction names the protected function and why it
-  must stay (definition / condition / method order / evidence
-  limit / conclusion boundary …). "Looks fine" is not a reason.
-- **应修改 · light touch** → direction names the exact packaging
-  element to clean and the functional carrier that must survive
-  untouched (e.g. "清理无信息量的强调语；其后的适用条件是证据边界，须原样保留其功能").
-- **应修改 · substantive** → direction names the proposition-level
-  problem (what over-claims, what baseline is missing, what
-  scope is exceeded) and the must-not-lose information any
-  correction must preserve.
-- **应修改 · escalate to author** → when the defect is real but
-  correcting it requires facts, data, or intent only the author
-  holds (data–conclusion mismatch, unclear referent, ethics
-  wording). Direction states the question for the author; the
-  editor does not silently resolve it.
+- S0 无实质缺陷（或仅文风形式命中但承载保护功能）→ 应保留。
+- S1 纯包装且删除零损失 → 应修改（轻处理）；信号冲突
+  未定修改 → 应保留（疑点待复核，evidence 写明冲突点）。
+- S2 任一实质风险命中 → 应修改（实质）。
+- S3 虚构引用、因果越界与设计自述冲突、事实与数据矛盾 → 应修改（实质，方向自动带需作者澄清）。
 
-Tie-breaking rules (apply in this order):
+`evidence` 最终必须是**「候选句原文引句」+ 核查结论**：
+初判草稿已是此形态（引句 + 命中细节，如引用年份、
+设计自述段号、p 值矛盾数值）；推翻时把结论换成复核
+理由即可。复核完所有项进 Step 3；时间不够时先过完
+清单再回头精修——未复核项保留信号初判并在
+uncertainties 点名，不会变成空壳，但未经复核的初判
+可能误读语境，复核质量直接决定分数。
 
-1. Protective function + no concrete defect → 应保留， always.
-2. Concrete defect + protective function in the same span →
-   应修改， but the direction cleans only the defective element
-   and explicitly protects the functional carrier. Never
-   propose deleting the carrier.
-3. Defect suspected but not demonstrable from the given
-   context → 应保留， record the suspicion in `uncertainties`.
-   Suspicion is not a defect.
-4. Style resemblance with no defect → 应保留 (S0). The feature
-   is still listed under observed features — inventory is
-   honest even when the verdict is keep.
+### Step 3 — 一条命令组装并交付
 
-### Step 5 — Consistency and coverage pass
+```bash
+python3 /skills/weekly-skill/build_result.py --work /app/work --output /app/output
+ls -l /app/output
+```
 
-Before writing the final file:
+脚本合并复核结果：填了判定的项以执行者判定为准
+（`derivation: agent`，与初判不一致时记
+`agent_overrides`），未填项采用信号初判
+（`derivation: signal_based`，uncertainties 点名待
+复核）；自动派生 observed_features、
+contextual_function、risk_hits、must_not_lose、
+handling_direction、汇总与整稿分级，写齐四件产物并
+自检。看 stdout 的 `self_check_passed`：`true` 即完成；
+`false` 时读输出里的失败检查项（格式问题先修
+judgments.json），只补那些项后重跑本步一次；仍为
+false 也保留当前产物（已契约完整、status 如实标
+部分完成）并结束，禁止删产物重来。
 
-1. **Coverage**: every candidate id from the input appears
-   exactly once, in input order, with all fields filled.
-2. **Consistency**: the same formal feature judged differently
-   in two candidates must differ for a stated contextual reason
-   (different function, different evidence). If no reason can be
-   stated, align the verdicts.
-3. **No-rewrite audit**: no handling direction contains
-   replacement prose; directions are operations, not sentences
-   to paste.
-4. **Defect audit**: every 应修改 names a Test-B defect in
-   context terms. Any verdict whose only justification is
-   "AI 式表达 / 常见 AI 词" is reversed to 应保留 or re-justified.
-5. **Protection audit**: every 应保留 names its protected
-   function; every 应修改 names its must-not-lose information.
+## 硬边界（违反任一即交付不合格）
 
-## Worked patterns (the distinctions that decide cases)
+- 只判输入给定的候选清单；清单外文本只作语境，清单外
+  发现只记 uncertainties，永不新增候选。
+- 逐项判定严格二元：`应修改` 或 `应保留`，无第三值。
+- 不改写原文：处理方向只写清理什么、保留什么、往哪个
+  方向，不给可粘贴的替换句（组装脚本派生的方向已守此界）。
+- 保护性表达（正式定义、方法顺序、适用条件、否定范围、
+  证据限定、结论边界、伦理边界、测量互证）判应修改且
+  主张删除或削弱其功能是最严重误伤；举证责任在应修改。
+  信号初判对保护功能恒给应保留，推翻它必须写出具体的
+  实质缺陷证据。
 
-- **Comparison sentence, two fates.** "与对照组相比，处理组
-  生物量高 23%（图 2）" — baseline, quantity, evidence link:
-  S0 应保留； the comparison *is* the result. "该方法明显优于
-  传统方法" with no baseline, quantity, or citation anywhere in
-  the section — S2 应修改： ranking without a checkable
-  referent; direction: supply the comparison basis or downgrade
-  to what the data show; must-not-lose: the direction of the
-  reported difference, if the data support one.
-- **Numbering that encodes order.** "（1）清洗样本；（2）称量；
-  （3）烘干至恒重" in methods — the numbers carry sequence:
-  应保留， protect method order. "首先…其次…最后…" wrapping
-  three independent observations with no logical order — S1
-  应修改 light touch: scaffolding carries nothing; the three
-  observations themselves are must-not-lose.
-- **Emphasis wrapped around a limit.** "值得注意的是，本结论
-  仅适用于干旱年份的样本" — emphasis wording (packaging) +
-  applicability limit (protection). Verdict: 应修改 light touch
-  *only* against the emphasis shell, with the limit named as
-  must-not-lose; or 应保留 if the emphasis genuinely marks the
-  boundary for the reader. What is never acceptable: a
-  direction that removes or weakens the limit itself.
-- **Hedge stack vs real qualification.** "可能在一定程度上
-  或许提示…" triple hedge on a claim the data actually support
-  directly — S1/S2: the stack adds fog, not information.
-  "在本样本量下未观察到显著差异" — single precise qualifier
-  carrying a negative result and its scope: S0 应保留， protect
-  negation scope and sample limit.
-- **Observational data, causal costume.** "结果表明，施肥
-  导致物种丰富度下降" where the design is observational and
-  the discussion itself lists confounders — S3 应修改
-  substantive: causal verb overruns the design; direction:
-  causal strength must come down to association level (or the
-  author supplies the causal warrant — escalate if the
-  manuscript elsewhere claims a controlled design).
-- **Vague attribution.** "研究表明该效应普遍存在" with no
-  citation in the paragraph or reference list entry reachable —
-  S2 应修改： attribution without a source. Same sentence with
-  a citation attached to the claim — S0 应保留.
-- **Measurement corroboration.** "两种方法测得的趋势一致"
-  stated after both methods' results — this is evidence
-  structure, not restatement: 应保留. The same sentence
-  repeated verbatim in the conclusion with no new function —
-  S1, light touch.
+## 输出契约
 
-## The inventory script (auxiliary)
+- `result.json` 顶层五字段：`case_id`、`result`、
+  `evidence`、`status`（成功/部分完成/无法判断/失败
+  及原因）、`uncertainties`。
+- `result` 逐候选对象、顺序与输入一致，每项含
+  `candidate_id`（逐字一致）、`observed_features`、
+  `verdict`、`severity`、`contextual_function`、
+  `evidence`（含候选句原文引句）、`handling_direction`
+  （及派生的 `risk_hits`、`must_not_lose`、定位字段）。
+- 每项另含判定来源三字段：`derivation`
+  （agent / signal_based）、`confidence`
+  （high / medium / low）、`signal_provisional`
+  （信号初判的判定、命中信号与逐项核查记录），使每项
+  判定都可回溯到具体核查结果。
+- 四件产物落 `/app/output`：`result.json`、
+  `triage-report.md`、`checklist.md`、`evidence-list.md`。
+- 绝不编造原文、锚点、引用核查结果或未执行的检查；
+  锚点定位不到的候选保留在结果中并标 anchor unreadable。
 
-`inventory_signals.py` (stdlib only) scans a UTF-8 text file
-and reports, with line anchors:
+## 失败兜底（任何一步失败都不许零产物）
 
-- hedge stacking (sentences with ≥2 hedge markers);
-- generic-transition density (count and per-1000-chars rate);
-- list parallelism (numbered enumerations, 首先/其次/最后
-  scaffolds, 、-joined triplets);
-- vague attribution （研究表明 / 有研究指出 / studies show …
-  with no citation marker in the same sentence);
-- emphasis markers （值得注意的是 / 至关重要 / notably …);
-- comparisons and degree rankings, split into those with a
-  numeric/citation baseline in-sentence and those without.
+- judgments 未填：信号初判自动填充每项（真实判定 +
+  证据草稿），status=成功但 uncertainties 逐项点名
+  「信号初判待复核」。
+- judgments 填错格式/别名/数字等级：组装脚本归一化；
+  JSON 损坏时回退信号初判并标 format_valid=false、
+  status=部分完成，产物照常产出。
+- 语境不足以证实缺陷：应保留 S1 + 疑点写进 evidence。
+- 稿内自相矛盾：以稿内最强证据判定，冲突入 uncertainties。
+- 作者锁定范围内的候选：可判应修改，方向只能是需作者
+  澄清（S3 派生方向已含此义），不得主张删除锁定内容。
 
-Usage: `python3 inventory_signals.py manuscript.txt [--json]`.
-Exit code 0 = scan completed (signals may be present); 2 =
-input unreadable. The output header states in plain language
-that counts are inventory support, not verdicts. The script
-cannot judge function or defect; a clean scan does not certify
-a manuscript, and a dense scan does not condemn one. Every
-verdict still comes from the three tests.
+## 附录 A — 提取为 0 时的人工整理（仅 Step 1 失败时用）
 
-## Delivery contract
+看 extract 输出的 `extraction_notes`，人工检查 `/input`
+实际文件形态，把候选整理成 JSON（`case_id` +
+`candidates:[{candidate_id, span}]`）存入
+`/app/work/manual-candidates.json`，并把原稿文本存为
+`/app/work/manuscript-input.txt` 后重跑 Step 1
+（`--input-dir /app/work`）。批注/修订标记锚定的候选
+也走此路。
 
-`result.json` outer fields:
+## 附录 B — 判定细则（拿不准时查阅）
 
-- `case_id`: the fixed case id from the input.
-- `result`: a list with one object per candidate, in input
-  order, each containing:
-  - `candidate_id` — exactly as given in the input;
-  - `observed_features` — the formal features actually present
-    in the span, in plain language (e.g. "比较句 + 程度副词，
-    句内无数值基线"), never just a stock label;
-  - `verdict` — `应修改` or `应保留` (binary, no other value);
-  - `severity` — S0 / S1 / S2 / S3 as graded in Step 4;
-  - `contextual_function` — what work the expression does here
-    (Test A), including dual functions when present;
-  - `evidence` — traceable basis: the candidate sentence quoted,
-    the adjacent sentence or establishing passage relied on, and
-    its location (section / paragraph / line anchor) so a
-    reviewer can re-check in the original;
-  - `handling_direction` — for 应保留： the protected function
-    and why it stays; for 应修改： the exact element to clean,
-    the must-not-lose information, and the direction of the fix
-    (light touch / substantive / escalate to author). No
-    replacement text.
-- `evidence` (outer): method record — inputs read, candidate
-  coverage check result, the inventory script's real output or
-  its recorded failure, and any configuration used.
-- `status`: 成功 / 部分完成 / 无法判断 / 失败 + reason.
-- `uncertainties`: suspected-but-undemonstrable defects,
-  out-of-scope observations, conflicting context, missing
-  materials, and applicability limits of the judgments.
+功能识别：该表达在此处做什么工作——正式定义 / 方法
+步骤或顺序 / 适用条件 / 否定范围 / 证据限定 / 结论
+边界 / 因果限定 / 测量互证 / 结果解释 / 伦理或价值
+边界 / 命题陈述 / 纯连接或包装。双功能时保护性功能
+优先。保护功能 + 无实质命中 → 恒应保留；保护功能 +
+实质命中 → 应修改，但只清理缺陷元素、保护载体原样
+保留其功能（派生方向已按此生成）。同一形式特征在两
+项判定不同时，理由必须落在语境差异上；任一应修改的
+唯一理由是「AI 式/常见 AI 词」→ 改判应保留或补实质
+缺陷。整稿分级（无问题/需作者澄清/需修改/建议拒稿）
+由脚本按 S3 含虚构引用或事实错误→建议拒稿、有
+S2/S3→需修改、仅 S1→需作者澄清、否则无问题派生，
+仅作次级汇总，不替代逐项判定。功能×风险矩阵速查见
+`triage-matrix.md`。
 
-## Failure handling
+## 附录 C — worked example（照抄验证管线，双路径）
 
-- Candidate anchor missing or unreadable → judge the remaining
-  candidates, mark the case 部分完成， name the missing id in
-  `uncertainties`. Never invent its content or guess a verdict
-  for text that cannot be read; if a verdict field is
-  unavoidable, record 应保留 with severity S0 and an explicit
-  "anchor unreadable — no judgment made" note in its evidence,
-  so coverage stays complete without fabricating a judgment.
-- Manuscript context insufficient for Test A/B (e.g. truncated
-  input) → apply tie-break rule 3 （应保留 + recorded suspicion)
-  and mark 部分完成 if the gap affects more than isolated
-  candidates.
-- Conflicting statements inside the manuscript (results vs
-  discussion disagree) → judge the candidate against the
-  manuscript's own strongest evidence, flag the conflict in
-  `uncertainties`, and use escalate-to-author where the fix
-  depends on resolving it. Triage is not adjudication.
-- Script unavailable or failing → proceed with the manual
-  three tests and state in `evidence` that the mechanical
-  inventory was not run.
-- Author scope / lock requirements in the input restrict what
-  may be touched → a candidate inside a locked span can still
-  receive 应修改 only as an escalate-to-author direction;
-  locked protective content is never directed for deletion.
+包内 `sample-case/input.json` 含 3 项候选（虚构引用、
+因果越界、纯文风+证据限定）。
 
-## Configuration
+路径一（零填写：信号初判直接交付）：
 
-Adaptable per run, recorded in outer `evidence`: manuscript
-genre (review / empirical paper / proposal / report), language
-(zh / en), venue reporting norms supplied in the input, author
-editing scope and locked spans, and any terminology or
-study-design notes provided with the case. Defaults are the
-rules above. Configuration may add genre-specific defect types
-to Test B, but it may never relax the protective categories,
-the binary verdict, the no-rewrite rule, or tie-break rule 1.
+```bash
+mkdir -p /tmp/et-in /tmp/et-work /tmp/et-out
+cp /skills/weekly-skill/sample-case/input.json /tmp/et-in/
+python3 /skills/weekly-skill/extract_candidates.py --input-dir /tmp/et-in --work /tmp/et-work --output /tmp/et-out
+python3 /skills/weekly-skill/build_result.py --work /tmp/et-work --output /tmp/et-out
+```
 
-## Bundled resources
+预期：extract 输出 `candidates: 3`、
+`signal_provisional: {revise: 2, keep: 1}`，/tmp/et-out
+已有四件产物；build 输出 `self_check_passed: true,
+revise: 2, keep: 1, grade: 建议拒稿, signal_based: 3`
+（DEMO-1 应修改 S3：2099 未来年份引用 + 全称推广 +
+显著无基线；DEMO-2 应修改 S3：观察性设计下因果措辞
++ 强结论与基线差异并存；DEMO-3 应保留 S0：仅强调语，
+且承担否定范围与证据限定）。
 
-- `inventory_signals.py` — the signal-inventory script
-  (stdlib only; inventory support, never a verdict source).
-- `triage-matrix.md` — one-page function × defect decision
-  matrix with severity mapping and tie-break rules.
-- `sample-clean.txt` / `sample-defects.txt` — the two self-test
-  samples (a clean academic paragraph set and a defect-laden
-  one).
-- `self-test.md` — the samples with per-candidate triage
-  verdicts, the script's real outputs, and what the exercise
-  does and does not establish.
+路径二（执行者复核填写）：
+
+```bash
+cp /skills/weekly-skill/sample-case/judgments.example.json /tmp/et-work/judgments.json
+python3 /skills/weekly-skill/build_result.py --work /tmp/et-work --output /tmp/et-out
+```
+
+预期：`self_check_passed: true, revise: 2, keep: 1,
+grade: 建议拒稿, agent_reviewed: 3, agent_overrides: []`
+（判定结论与路径一一致，来源切换为 agent）。
+
+## 脚本分工
+
+- `extract_candidates.py` — 输入识别与候选台账（JSON/
+  docx 高亮/文本标记三路），调用信号引擎生成初判、
+  judgments 复核模板，并写齐四件带初判的产物。纯标准库。
+- `signal_triage.py` — 信号派生判定引擎：引用抽取与
+  参考文献表逐条对应、因果措辞×研究设计、推广范围、
+  比较基线、显著性与 p 值一致性、披露完整性、处方
+  越界、文风与保护功能识别；确定性、纯标准库。
+- `build_result.py` — 合并执行者复核与信号初判（执行者
+  判定优先、推翻留痕），自动派生其余字段、组装四件
+  产物并机械自检（覆盖、二元、等级一致、字段齐全、
+  汇总复算、信号覆盖、来源标注、证据可回溯）。纯标准库。
+- `inventory_signals.py` — AI 特征信号盘点（支持性
+  证据，计数永不作判定；build 用其词表派生观察特征）。
+- `triage-matrix.md` — 功能×风险判定矩阵速查。
+- `sample-case/` — worked example 输入与复核填写样例。
+- `sample-clean.txt` / `sample-defects.txt`、
+  `self-test.md` — v1 样本与历次实测记录（v4 记录在
+  self-test.md 顶部）。
+
+## 配置
+
+可按案例调整并记入 evidence：体裁（综述/实证论文/
+项目论证）、语言、题面给定的报告规范、作者编辑范围
+与锁定段、术语与研究设计说明。配置可新增体裁特异的
+风险核查项，但不得放宽保护类别、二元判定、不改写
+规则与 S0 恒保留门槛。

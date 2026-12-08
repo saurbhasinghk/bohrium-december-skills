@@ -1,0 +1,279 @@
+{
+  "auto_verified": false,
+  "caption": "(a) Dose response of viability after 24 h. (b) Fold change relative to untreated control.",
+  "caption_panel_refs": [
+    "a",
+    "b"
+  ],
+  "derived": [
+    {
+      "a": {
+        "panel": "a",
+        "series": "viability",
+        "x": 10.0
+      },
+      "b": {
+        "panel": "a",
+        "series": "viability",
+        "x": 0.0
+      },
+      "name": "viability_ratio_10uM_vs_control",
+      "type": "ratio"
+    },
+    {
+      "a": {
+        "panel": "b",
+        "series": "treated",
+        "x": 24
+      },
+      "b": {
+        "panel": "b",
+        "series": "control",
+        "x": 24
+      },
+      "name": "signal_difference_24h",
+      "type": "difference"
+    }
+  ],
+  "figure_id": "Fig. 2 (sample, constructed)",
+  "panels": [
+    {
+      "axes": {
+        "x": {
+          "label": "Dose",
+          "range": [
+            0.0,
+            10.0
+          ],
+          "scale": "category",
+          "ticks": [
+            {
+              "label": "0",
+              "value": 0.0
+            },
+            {
+              "label": "1",
+              "value": 1.0
+            },
+            {
+              "label": "5",
+              "value": 5.0
+            },
+            {
+              "label": "10",
+              "value": 10.0
+            }
+          ],
+          "unit": "µM"
+        },
+        "y": {
+          "baseline": 0.0,
+          "label": "Viability",
+          "range": [
+            0.0,
+            120.0
+          ],
+          "scale": "linear",
+          "ticks": [
+            {
+              "value": 0.0
+            },
+            {
+              "value": 20.0
+            },
+            {
+              "value": 40.0
+            },
+            {
+              "value": 60.0
+            },
+            {
+              "value": 80.0
+            },
+            {
+              "value": 100.0
+            },
+            {
+              "value": 120.0
+            }
+          ],
+          "unit": "% of control"
+        }
+      },
+      "chart_type": "bar",
+      "legend": [
+        {
+          "series": "viability"
+        }
+      ],
+      "panel_id": "a",
+      "scale_bar": null,
+      "series": [
+        {
+          "encoding": {
+            "color": "steel blue",
+            "direct_label": true
+          },
+          "error_definition": "SD",
+          "n": 4,
+          "name": "viability",
+          "readings": [
+            {
+              "reading_uncertainty": 1.5,
+              "source_loc": "panel a, bar 1 top edge",
+              "x": 0.0,
+              "y": 100.0,
+              "y_err": 6.0
+            },
+            {
+              "reading_uncertainty": 1.5,
+              "source_loc": "panel a, bar 2 top edge",
+              "x": 1.0,
+              "y": 84.0,
+              "y_err": 5.0
+            },
+            {
+              "reading_uncertainty": 1.5,
+              "source_loc": "panel a, bar 3 top edge",
+              "x": 5.0,
+              "y": 63.0,
+              "y_err": 7.0
+            },
+            {
+              "reading_uncertainty": 1.5,
+              "source_loc": "panel a, bar 4 top edge",
+              "x": 10.0,
+              "y": 42.0,
+              "y_err": 5.0
+            }
+          ]
+        }
+      ],
+      "significance_marks": [
+        {
+          "comparison": "10 µM vs 0",
+          "mark": "**",
+          "test": "one-way ANOVA + Dunnett"
+        }
+      ]
+    },
+    {
+      "axes": {
+        "x": {
+          "label": "Time",
+          "range": [
+            0.0,
+            24.0
+          ],
+          "scale": "linear",
+          "ticks": [
+            {
+              "value": 0.0
+            },
+            {
+              "value": 6.0
+            },
+            {
+              "value": 12.0
+            },
+            {
+              "value": 18.0
+            },
+            {
+              "value": 24.0
+            }
+          ],
+          "unit": "h"
+        },
+        "y": {
+          "baseline": 1.0,
+          "label": "Signal",
+          "range": [
+            1.0,
+            1000.0
+          ],
+          "scale": "log10",
+          "ticks": [
+            {
+              "value": 1.0
+            },
+            {
+              "value": 10.0
+            },
+            {
+              "value": 100.0
+            },
+            {
+              "value": 1000.0
+            }
+          ],
+          "unit": "a.u."
+        }
+      },
+      "chart_type": "scatter",
+      "legend": [
+        {
+          "series": "treated"
+        },
+        {
+          "series": "control"
+        }
+      ],
+      "panel_id": "b",
+      "scale_bar": null,
+      "series": [
+        {
+          "encoding": {
+            "color": "red",
+            "marker": "circle"
+          },
+          "error_definition": "SEM",
+          "n": 3,
+          "name": "treated",
+          "readings": [
+            {
+              "reading_uncertainty": 0.8,
+              "source_loc": "panel b, red circle at 0 h",
+              "x": 0,
+              "y": 12.0,
+              "y_err": 1.0
+            },
+            {
+              "reading_uncertainty": 40.0,
+              "source_loc": "panel b, red circle at 24 h",
+              "x": 24,
+              "y": 850.0,
+              "y_err": 60.0
+            }
+          ]
+        },
+        {
+          "encoding": {
+            "color": "black",
+            "marker": "square"
+          },
+          "error_definition": "SEM",
+          "n": 3,
+          "name": "control",
+          "readings": [
+            {
+              "reading_uncertainty": 0.8,
+              "source_loc": "panel b, black square at 0 h",
+              "x": 0,
+              "y": 11.0,
+              "y_err": 1.0
+            },
+            {
+              "reading_uncertainty": 5.0,
+              "source_loc": "panel b, black square at 24 h",
+              "x": 24,
+              "y": 95.0,
+              "y_err": 8.0
+            }
+          ]
+        }
+      ],
+      "significance_marks": []
+    }
+  ]
+}

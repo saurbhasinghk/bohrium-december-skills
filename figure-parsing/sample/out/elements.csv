@@ -1,0 +1,9 @@
+panel,chart_type,element,label,unit,scale,ticks,baseline,range,series,error_definition,n,significance,scale_bar
+a,bar,axis_x,Dose,µM,category,0.0;1.0;5.0;10.0,,"[0.0, 10.0]",,,,,
+a,bar,axis_y,Viability,% of control,linear,0.0;20.0;40.0;60.0;80.0;100.0;120.0,0.0,"[0.0, 120.0]",,,,,
+a,bar,series,viability,,,,,,viability,SD,4,,
+a,bar,significance_mark,**,,,,,,,,,10 µM vs 0 | test: one-way ANOVA + Dunnett,
+b,scatter,axis_x,Time,h,linear,0.0;6.0;12.0;18.0;24.0,,"[0.0, 24.0]",,,,,
+b,scatter,axis_y,Signal,a.u.,log10,1.0;10.0;100.0;1000.0,1.0,"[1.0, 1000.0]",,,,,
+b,scatter,series,treated,,,,,,treated,SEM,3,,
+b,scatter,series,control,,,,,,control,SEM,3,,

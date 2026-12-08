@@ -1,0 +1,1030 @@
+{
+  "answers": {
+    "How much higher is the treated signal than control at 24 h?": {
+      "answer": "755 ± 73 (1σ) axis units higher (850 vs 95), from chart readings on the log10 y-axis of panel b.",
+      "evidence": [
+        {
+          "panel": "b",
+          "series": "treated",
+          "source_loc": "panel b, red circle at 24 h",
+          "x": 24
+        },
+        {
+          "panel": "b",
+          "series": "control",
+          "source_loc": "panel b, black square at 24 h",
+          "x": 24
+        },
+        {
+          "derived": "signal_difference_24h"
+        }
+      ],
+      "strength": "reasonable_inference"
+    },
+    "What is the viability at 10 µM relative to control?": {
+      "answer": "0.42 ± 0.058 (1σ) of control — about 42% of the control value, from chart readings 42.0 ± 1.5 (reading) with plotted SD 5.0 vs control 100.0 ± 1.5 with plotted SD 6.0.",
+      "evidence": [
+        {
+          "panel": "a",
+          "series": "viability",
+          "source_loc": "panel a, bar 4 top edge",
+          "x": 3
+        },
+        {
+          "panel": "a",
+          "series": "viability",
+          "source_loc": "panel a, bar 1 top edge",
+          "x": 0
+        },
+        {
+          "derived": "viability_ratio_10uM_vs_control"
+        }
+      ],
+      "strength": "reasonable_inference"
+    }
+  },
+  "case_id": "sample-fig2",
+  "change_log": [],
+  "derived_quantities": [
+    {
+      "name": "viability_ratio_10uM_vs_control",
+      "note": "operands are chart readings (estimates), not source data; sigma combines reading uncertainty and plotted error treated as 1-sigma equivalent",
+      "operands": {
+        "a": {
+          "uncertainty_parts": {
+            "plotted_error_1sigma_equiv": 5.0,
+            "reading": 1.5
+          },
+          "value": 42.0
+        },
+        "b": {
+          "uncertainty_parts": {
+            "plotted_error_1sigma_equiv": 6.0,
+            "reading": 1.5
+          },
+          "value": 100.0
+        }
+      },
+      "sigma_1": 0.058307,
+      "type": "ratio",
+      "value": 0.42
+    },
+    {
+      "name": "signal_difference_24h",
+      "note": "operands are chart readings (estimates), not source data; sigma combines reading uncertainty and plotted error treated as 1-sigma equivalent",
+      "operands": {
+        "a": {
+          "uncertainty_parts": {
+            "plotted_error_1sigma_equiv": 60.0,
+            "reading": 40.0
+          },
+          "value": 850.0
+        },
+        "b": {
+          "uncertainty_parts": {
+            "plotted_error_1sigma_equiv": 8.0,
+            "reading": 5.0
+          },
+          "value": 95.0
+        }
+      },
+      "sigma_1": 72.725511,
+      "type": "difference",
+      "value": 755.0
+    }
+  ],
+  "elements": [
+    {
+      "baseline": null,
+      "chart_type": "bar",
+      "element": "axis_x",
+      "error_definition": null,
+      "label": "Dose",
+      "n": null,
+      "panel": "a",
+      "range": [
+        0.0,
+        10.0
+      ],
+      "scale": "category",
+      "scale_bar": null,
+      "series": null,
+      "significance": null,
+      "ticks": "0.0;1.0;5.0;10.0",
+      "unit": "µM"
+    },
+    {
+      "baseline": 0.0,
+      "chart_type": "bar",
+      "element": "axis_y",
+      "error_definition": null,
+      "label": "Viability",
+      "n": null,
+      "panel": "a",
+      "range": [
+        0.0,
+        120.0
+      ],
+      "scale": "linear",
+      "scale_bar": null,
+      "series": null,
+      "significance": null,
+      "ticks": "0.0;20.0;40.0;60.0;80.0;100.0;120.0",
+      "unit": "% of control"
+    },
+    {
+      "baseline": null,
+      "chart_type": "bar",
+      "element": "series",
+      "error_definition": "SD",
+      "label": "viability",
+      "n": 4,
+      "panel": "a",
+      "range": null,
+      "scale": null,
+      "scale_bar": null,
+      "series": "viability",
+      "significance": null,
+      "ticks": null,
+      "unit": null
+    },
+    {
+      "baseline": null,
+      "chart_type": "bar",
+      "element": "significance_mark",
+      "error_definition": null,
+      "label": "**",
+      "n": null,
+      "panel": "a",
+      "range": null,
+      "scale": null,
+      "scale_bar": null,
+      "series": null,
+      "significance": "10 µM vs 0 | test: one-way ANOVA + Dunnett",
+      "ticks": null,
+      "unit": null
+    },
+    {
+      "baseline": null,
+      "chart_type": "scatter",
+      "element": "axis_x",
+      "error_definition": null,
+      "label": "Time",
+      "n": null,
+      "panel": "b",
+      "range": [
+        0.0,
+        24.0
+      ],
+      "scale": "linear",
+      "scale_bar": null,
+      "series": null,
+      "significance": null,
+      "ticks": "0.0;6.0;12.0;18.0;24.0",
+      "unit": "h"
+    },
+    {
+      "baseline": 1.0,
+      "chart_type": "scatter",
+      "element": "axis_y",
+      "error_definition": null,
+      "label": "Signal",
+      "n": null,
+      "panel": "b",
+      "range": [
+        1.0,
+        1000.0
+      ],
+      "scale": "log10",
+      "scale_bar": null,
+      "series": null,
+      "significance": null,
+      "ticks": "1.0;10.0;100.0;1000.0",
+      "unit": "a.u."
+    },
+    {
+      "baseline": null,
+      "chart_type": "scatter",
+      "element": "series",
+      "error_definition": "SEM",
+      "label": "treated",
+      "n": 3,
+      "panel": "b",
+      "range": null,
+      "scale": null,
+      "scale_bar": null,
+      "series": "treated",
+      "significance": null,
+      "ticks": null,
+      "unit": null
+    },
+    {
+      "baseline": null,
+      "chart_type": "scatter",
+      "element": "series",
+      "error_definition": "SEM",
+      "label": "control",
+      "n": 3,
+      "panel": "b",
+      "range": null,
+      "scale": null,
+      "scale_bar": null,
+      "series": "control",
+      "significance": null,
+      "ticks": null,
+      "unit": null
+    }
+  ],
+  "evidence": {
+    "caption_panel_refs": [
+      "a",
+      "b"
+    ],
+    "input_files": [
+      "answers-flat.json",
+      "answers.json",
+      "case.json",
+      "clean-record.json",
+      "clean-report.json",
+      "clean-report.md",
+      "defective-record.json",
+      "defective-report.json",
+      "defective-report.md"
+    ],
+    "reading_anchors": [
+      {
+        "panel": "a",
+        "series": "viability",
+        "source_loc": "panel a, bar 1 top edge"
+      },
+      {
+        "panel": "a",
+        "series": "viability",
+        "source_loc": "panel a, bar 2 top edge"
+      },
+      {
+        "panel": "a",
+        "series": "viability",
+        "source_loc": "panel a, bar 3 top edge"
+      },
+      {
+        "panel": "a",
+        "series": "viability",
+        "source_loc": "panel a, bar 4 top edge"
+      },
+      {
+        "panel": "b",
+        "series": "treated",
+        "source_loc": "panel b, red circle at 0 h"
+      },
+      {
+        "panel": "b",
+        "series": "treated",
+        "source_loc": "panel b, red circle at 24 h"
+      },
+      {
+        "panel": "b",
+        "series": "control",
+        "source_loc": "panel b, black square at 0 h"
+      },
+      {
+        "panel": "b",
+        "series": "control",
+        "source_loc": "panel b, black square at 24 h"
+      }
+    ]
+  },
+  "extracted_values": [
+    {
+      "in_axis_range": true,
+      "panel": "a",
+      "reading_uncertainty": 1.5,
+      "series": "viability",
+      "source_loc": "panel a, bar 1 top edge",
+      "uncertainty_source": "agent_read",
+      "unit": "% of control",
+      "x": 0.0,
+      "y": 100.0,
+      "y_err": 6.0
+    },
+    {
+      "in_axis_range": true,
+      "panel": "a",
+      "reading_uncertainty": 1.5,
+      "series": "viability",
+      "source_loc": "panel a, bar 2 top edge",
+      "uncertainty_source": "agent_read",
+      "unit": "% of control",
+      "x": 1.0,
+      "y": 84.0,
+      "y_err": 5.0
+    },
+    {
+      "in_axis_range": true,
+      "panel": "a",
+      "reading_uncertainty": 1.5,
+      "series": "viability",
+      "source_loc": "panel a, bar 3 top edge",
+      "uncertainty_source": "agent_read",
+      "unit": "% of control",
+      "x": 5.0,
+      "y": 63.0,
+      "y_err": 7.0
+    },
+    {
+      "in_axis_range": true,
+      "panel": "a",
+      "reading_uncertainty": 1.5,
+      "series": "viability",
+      "source_loc": "panel a, bar 4 top edge",
+      "uncertainty_source": "agent_read",
+      "unit": "% of control",
+      "x": 10.0,
+      "y": 42.0,
+      "y_err": 5.0
+    },
+    {
+      "in_axis_range": true,
+      "panel": "b",
+      "reading_uncertainty": 0.8,
+      "series": "treated",
+      "source_loc": "panel b, red circle at 0 h",
+      "uncertainty_source": "agent_read",
+      "unit": "a.u.",
+      "x": 0,
+      "y": 12.0,
+      "y_err": 1.0
+    },
+    {
+      "in_axis_range": true,
+      "panel": "b",
+      "reading_uncertainty": 40.0,
+      "series": "treated",
+      "source_loc": "panel b, red circle at 24 h",
+      "uncertainty_source": "agent_read",
+      "unit": "a.u.",
+      "x": 24,
+      "y": 850.0,
+      "y_err": 60.0
+    },
+    {
+      "in_axis_range": true,
+      "panel": "b",
+      "reading_uncertainty": 0.8,
+      "series": "control",
+      "source_loc": "panel b, black square at 0 h",
+      "uncertainty_source": "agent_read",
+      "unit": "a.u.",
+      "x": 0,
+      "y": 11.0,
+      "y_err": 1.0
+    },
+    {
+      "in_axis_range": true,
+      "panel": "b",
+      "reading_uncertainty": 5.0,
+      "series": "control",
+      "source_loc": "panel b, black square at 24 h",
+      "uncertainty_source": "agent_read",
+      "unit": "a.u.",
+      "x": 24,
+      "y": 95.0,
+      "y_err": 8.0
+    }
+  ],
+  "figure_defects": {
+    "count_major": 0,
+    "major": [],
+    "minor": [],
+    "note": "major findings are defects of the parsing or of the figure itself; see validation_report"
+  },
+  "figure_id": "Fig. 2 (sample, constructed)",
+  "files": [
+    "result.json",
+    "figure_record.json",
+    "readings.csv",
+    "elements.csv",
+    "claim_linkage.json",
+    "validation_report.json",
+    "validation_report.md"
+  ],
+  "method_note": "Values were read by the agent into answers.json and/or auto-extracted by parse_figure.py from the input materials (caption, data tables, SVG text — each marked auto_extracted with its source and verified by the agent against the image before delivery); axis-scale checks, uncertainty floors/anchors, derived quantities, contract filling and the self-check were computed by parse_figure.py + validate_figure_record.py (see change_log).",
+  "missing_items": [],
+  "output_contract": {
+    "answers": {
+      "How much higher is the treated signal than control at 24 h?": {
+        "answer": "755 ± 73 (1σ) axis units higher (850 vs 95), from chart readings on the log10 y-axis of panel b.",
+        "evidence": [
+          {
+            "panel": "b",
+            "series": "treated",
+            "source_loc": "panel b, red circle at 24 h",
+            "x": 24
+          },
+          {
+            "panel": "b",
+            "series": "control",
+            "source_loc": "panel b, black square at 24 h",
+            "x": 24
+          },
+          {
+            "derived": "signal_difference_24h"
+          }
+        ],
+        "strength": "reasonable_inference"
+      },
+      "What is the viability at 10 µM relative to control?": {
+        "answer": "0.42 ± 0.058 (1σ) of control — about 42% of the control value, from chart readings 42.0 ± 1.5 (reading) with plotted SD 5.0 vs control 100.0 ± 1.5 with plotted SD 6.0.",
+        "evidence": [
+          {
+            "panel": "a",
+            "series": "viability",
+            "source_loc": "panel a, bar 4 top edge",
+            "x": 3
+          },
+          {
+            "panel": "a",
+            "series": "viability",
+            "source_loc": "panel a, bar 1 top edge",
+            "x": 0
+          },
+          {
+            "derived": "viability_ratio_10uM_vs_control"
+          }
+        ],
+        "strength": "reasonable_inference"
+      }
+    },
+    "derived_quantities": [
+      {
+        "name": "viability_ratio_10uM_vs_control",
+        "note": "operands are chart readings (estimates), not source data; sigma combines reading uncertainty and plotted error treated as 1-sigma equivalent",
+        "operands": {
+          "a": {
+            "uncertainty_parts": {
+              "plotted_error_1sigma_equiv": 5.0,
+              "reading": 1.5
+            },
+            "value": 42.0
+          },
+          "b": {
+            "uncertainty_parts": {
+              "plotted_error_1sigma_equiv": 6.0,
+              "reading": 1.5
+            },
+            "value": 100.0
+          }
+        },
+        "sigma_1": 0.058307,
+        "type": "ratio",
+        "value": 0.42
+      },
+      {
+        "name": "signal_difference_24h",
+        "note": "operands are chart readings (estimates), not source data; sigma combines reading uncertainty and plotted error treated as 1-sigma equivalent",
+        "operands": {
+          "a": {
+            "uncertainty_parts": {
+              "plotted_error_1sigma_equiv": 60.0,
+              "reading": 40.0
+            },
+            "value": 850.0
+          },
+          "b": {
+            "uncertainty_parts": {
+              "plotted_error_1sigma_equiv": 8.0,
+              "reading": 5.0
+            },
+            "value": 95.0
+          }
+        },
+        "sigma_1": 72.725511,
+        "type": "difference",
+        "value": 755.0
+      }
+    ],
+    "elements": [
+      {
+        "baseline": null,
+        "chart_type": "bar",
+        "element": "axis_x",
+        "error_definition": null,
+        "label": "Dose",
+        "n": null,
+        "panel": "a",
+        "range": [
+          0.0,
+          10.0
+        ],
+        "scale": "category",
+        "scale_bar": null,
+        "series": null,
+        "significance": null,
+        "ticks": "0.0;1.0;5.0;10.0",
+        "unit": "µM"
+      },
+      {
+        "baseline": 0.0,
+        "chart_type": "bar",
+        "element": "axis_y",
+        "error_definition": null,
+        "label": "Viability",
+        "n": null,
+        "panel": "a",
+        "range": [
+          0.0,
+          120.0
+        ],
+        "scale": "linear",
+        "scale_bar": null,
+        "series": null,
+        "significance": null,
+        "ticks": "0.0;20.0;40.0;60.0;80.0;100.0;120.0",
+        "unit": "% of control"
+      },
+      {
+        "baseline": null,
+        "chart_type": "bar",
+        "element": "series",
+        "error_definition": "SD",
+        "label": "viability",
+        "n": 4,
+        "panel": "a",
+        "range": null,
+        "scale": null,
+        "scale_bar": null,
+        "series": "viability",
+        "significance": null,
+        "ticks": null,
+        "unit": null
+      },
+      {
+        "baseline": null,
+        "chart_type": "bar",
+        "element": "significance_mark",
+        "error_definition": null,
+        "label": "**",
+        "n": null,
+        "panel": "a",
+        "range": null,
+        "scale": null,
+        "scale_bar": null,
+        "series": null,
+        "significance": "10 µM vs 0 | test: one-way ANOVA + Dunnett",
+        "ticks": null,
+        "unit": null
+      },
+      {
+        "baseline": null,
+        "chart_type": "scatter",
+        "element": "axis_x",
+        "error_definition": null,
+        "label": "Time",
+        "n": null,
+        "panel": "b",
+        "range": [
+          0.0,
+          24.0
+        ],
+        "scale": "linear",
+        "scale_bar": null,
+        "series": null,
+        "significance": null,
+        "ticks": "0.0;6.0;12.0;18.0;24.0",
+        "unit": "h"
+      },
+      {
+        "baseline": 1.0,
+        "chart_type": "scatter",
+        "element": "axis_y",
+        "error_definition": null,
+        "label": "Signal",
+        "n": null,
+        "panel": "b",
+        "range": [
+          1.0,
+          1000.0
+        ],
+        "scale": "log10",
+        "scale_bar": null,
+        "series": null,
+        "significance": null,
+        "ticks": "1.0;10.0;100.0;1000.0",
+        "unit": "a.u."
+      },
+      {
+        "baseline": null,
+        "chart_type": "scatter",
+        "element": "series",
+        "error_definition": "SEM",
+        "label": "treated",
+        "n": 3,
+        "panel": "b",
+        "range": null,
+        "scale": null,
+        "scale_bar": null,
+        "series": "treated",
+        "significance": null,
+        "ticks": null,
+        "unit": null
+      },
+      {
+        "baseline": null,
+        "chart_type": "scatter",
+        "element": "series",
+        "error_definition": "SEM",
+        "label": "control",
+        "n": 3,
+        "panel": "b",
+        "range": null,
+        "scale": null,
+        "scale_bar": null,
+        "series": "control",
+        "significance": null,
+        "ticks": null,
+        "unit": null
+      }
+    ],
+    "evidence": {
+      "caption_panel_refs": [
+        "a",
+        "b"
+      ],
+      "input_files": [
+        "answers-flat.json",
+        "answers.json",
+        "case.json",
+        "clean-record.json",
+        "clean-report.json",
+        "clean-report.md",
+        "defective-record.json",
+        "defective-report.json",
+        "defective-report.md"
+      ],
+      "reading_anchors": [
+        {
+          "panel": "a",
+          "series": "viability",
+          "source_loc": "panel a, bar 1 top edge"
+        },
+        {
+          "panel": "a",
+          "series": "viability",
+          "source_loc": "panel a, bar 2 top edge"
+        },
+        {
+          "panel": "a",
+          "series": "viability",
+          "source_loc": "panel a, bar 3 top edge"
+        },
+        {
+          "panel": "a",
+          "series": "viability",
+          "source_loc": "panel a, bar 4 top edge"
+        },
+        {
+          "panel": "b",
+          "series": "treated",
+          "source_loc": "panel b, red circle at 0 h"
+        },
+        {
+          "panel": "b",
+          "series": "treated",
+          "source_loc": "panel b, red circle at 24 h"
+        },
+        {
+          "panel": "b",
+          "series": "control",
+          "source_loc": "panel b, black square at 0 h"
+        },
+        {
+          "panel": "b",
+          "series": "control",
+          "source_loc": "panel b, black square at 24 h"
+        }
+      ]
+    },
+    "extracted_values": [
+      {
+        "in_axis_range": true,
+        "panel": "a",
+        "reading_uncertainty": 1.5,
+        "series": "viability",
+        "source_loc": "panel a, bar 1 top edge",
+        "uncertainty_source": "agent_read",
+        "unit": "% of control",
+        "x": 0.0,
+        "y": 100.0,
+        "y_err": 6.0
+      },
+      {
+        "in_axis_range": true,
+        "panel": "a",
+        "reading_uncertainty": 1.5,
+        "series": "viability",
+        "source_loc": "panel a, bar 2 top edge",
+        "uncertainty_source": "agent_read",
+        "unit": "% of control",
+        "x": 1.0,
+        "y": 84.0,
+        "y_err": 5.0
+      },
+      {
+        "in_axis_range": true,
+        "panel": "a",
+        "reading_uncertainty": 1.5,
+        "series": "viability",
+        "source_loc": "panel a, bar 3 top edge",
+        "uncertainty_source": "agent_read",
+        "unit": "% of control",
+        "x": 5.0,
+        "y": 63.0,
+        "y_err": 7.0
+      },
+      {
+        "in_axis_range": true,
+        "panel": "a",
+        "reading_uncertainty": 1.5,
+        "series": "viability",
+        "source_loc": "panel a, bar 4 top edge",
+        "uncertainty_source": "agent_read",
+        "unit": "% of control",
+        "x": 10.0,
+        "y": 42.0,
+        "y_err": 5.0
+      },
+      {
+        "in_axis_range": true,
+        "panel": "b",
+        "reading_uncertainty": 0.8,
+        "series": "treated",
+        "source_loc": "panel b, red circle at 0 h",
+        "uncertainty_source": "agent_read",
+        "unit": "a.u.",
+        "x": 0,
+        "y": 12.0,
+        "y_err": 1.0
+      },
+      {
+        "in_axis_range": true,
+        "panel": "b",
+        "reading_uncertainty": 40.0,
+        "series": "treated",
+        "source_loc": "panel b, red circle at 24 h",
+        "uncertainty_source": "agent_read",
+        "unit": "a.u.",
+        "x": 24,
+        "y": 850.0,
+        "y_err": 60.0
+      },
+      {
+        "in_axis_range": true,
+        "panel": "b",
+        "reading_uncertainty": 0.8,
+        "series": "control",
+        "source_loc": "panel b, black square at 0 h",
+        "uncertainty_source": "agent_read",
+        "unit": "a.u.",
+        "x": 0,
+        "y": 11.0,
+        "y_err": 1.0
+      },
+      {
+        "in_axis_range": true,
+        "panel": "b",
+        "reading_uncertainty": 5.0,
+        "series": "control",
+        "source_loc": "panel b, black square at 24 h",
+        "uncertainty_source": "agent_read",
+        "unit": "a.u.",
+        "x": 24,
+        "y": 95.0,
+        "y_err": 8.0
+      }
+    ],
+    "figure_defects": {
+      "count_major": 0,
+      "major": [],
+      "minor": [],
+      "note": "major findings are defects of the parsing or of the figure itself; see validation_report"
+    },
+    "figure_id": "Fig. 2 (sample, constructed)",
+    "panels": [
+      {
+        "axes": {
+          "x": {
+            "baseline": null,
+            "label": "Dose",
+            "range": [
+              0.0,
+              10.0
+            ],
+            "scale": "category",
+            "ticks": [
+              0.0,
+              1.0,
+              5.0,
+              10.0
+            ],
+            "unit": "µM"
+          },
+          "y": {
+            "baseline": 0.0,
+            "label": "Viability",
+            "range": [
+              0.0,
+              120.0
+            ],
+            "scale": "linear",
+            "ticks": [
+              0.0,
+              20.0,
+              40.0,
+              60.0,
+              80.0,
+              100.0,
+              120.0
+            ],
+            "unit": "% of control"
+          }
+        },
+        "chart_type": "bar",
+        "panel_id": "a",
+        "scale_bar": null,
+        "series": [
+          "viability"
+        ]
+      },
+      {
+        "axes": {
+          "x": {
+            "baseline": null,
+            "label": "Time",
+            "range": [
+              0.0,
+              24.0
+            ],
+            "scale": "linear",
+            "ticks": [
+              0.0,
+              6.0,
+              12.0,
+              18.0,
+              24.0
+            ],
+            "unit": "h"
+          },
+          "y": {
+            "baseline": 1.0,
+            "label": "Signal",
+            "range": [
+              1.0,
+              1000.0
+            ],
+            "scale": "log10",
+            "ticks": [
+              1.0,
+              10.0,
+              100.0,
+              1000.0
+            ],
+            "unit": "a.u."
+          }
+        },
+        "chart_type": "scatter",
+        "panel_id": "b",
+        "scale_bar": null,
+        "series": [
+          "treated",
+          "control"
+        ]
+      }
+    ],
+    "status": "ok",
+    "uncertainty_statement": "All readings are estimates read off the chart image with stated reading uncertainty; they are not the underlying source data. Reading uncertainty floor: half the smallest tick interval (multiplicative on log axes); derived quantities propagate reading + plotted error."
+  },
+  "panels": [
+    {
+      "axes": {
+        "x": {
+          "baseline": null,
+          "label": "Dose",
+          "range": [
+            0.0,
+            10.0
+          ],
+          "scale": "category",
+          "ticks": [
+            0.0,
+            1.0,
+            5.0,
+            10.0
+          ],
+          "unit": "µM"
+        },
+        "y": {
+          "baseline": 0.0,
+          "label": "Viability",
+          "range": [
+            0.0,
+            120.0
+          ],
+          "scale": "linear",
+          "ticks": [
+            0.0,
+            20.0,
+            40.0,
+            60.0,
+            80.0,
+            100.0,
+            120.0
+          ],
+          "unit": "% of control"
+        }
+      },
+      "chart_type": "bar",
+      "panel_id": "a",
+      "scale_bar": null,
+      "series": [
+        "viability"
+      ]
+    },
+    {
+      "axes": {
+        "x": {
+          "baseline": null,
+          "label": "Time",
+          "range": [
+            0.0,
+            24.0
+          ],
+          "scale": "linear",
+          "ticks": [
+            0.0,
+            6.0,
+            12.0,
+            18.0,
+            24.0
+          ],
+          "unit": "h"
+        },
+        "y": {
+          "baseline": 1.0,
+          "label": "Signal",
+          "range": [
+            1.0,
+            1000.0
+          ],
+          "scale": "log10",
+          "ticks": [
+            1.0,
+            10.0,
+            100.0,
+            1000.0
+          ],
+          "unit": "a.u."
+        }
+      },
+      "chart_type": "scatter",
+      "panel_id": "b",
+      "scale_bar": null,
+      "series": [
+        "treated",
+        "control"
+      ]
+    }
+  ],
+  "partial_reasons": [],
+  "provenance_note": "All readings are estimates read off the chart image with stated reading uncertainty; they are not the underlying source data.",
+  "self_check": {
+    "lines": [
+      "PASS file present and non-empty: result.json",
+      "PASS file present and non-empty: figure_record.json",
+      "PASS file present and non-empty: readings.csv",
+      "PASS file present and non-empty: elements.csv",
+      "PASS file present and non-empty: claim_linkage.json",
+      "PASS file present and non-empty: validation_report.json",
+      "PASS file present and non-empty: validation_report.md",
+      "PASS contract field filled: figure_id",
+      "PASS contract field filled: panels",
+      "PASS contract field filled: elements",
+      "PASS contract field filled: extracted_values",
+      "PASS contract field filled: derived_quantities",
+      "PASS contract field filled: figure_defects",
+      "PASS contract field filled: answers",
+      "PASS contract field filled: evidence",
+      "PASS contract field filled: uncertainty_statement",
+      "PASS contract field filled: status",
+      "PASS case_id present",
+      "PASS every reading carries positive reading_uncertainty (8 readings)",
+      "PASS every reading carries a source_loc anchor",
+      "PASS readings within axis range (out-of-range: 0)",
+      "PASS claim linkage rows carry panel/evidence anchors"
+    ],
+    "passed": true
+  },
+  "status": "ok",
+  "summary": "Parsed 2 panel(s), 8 reading(s) with reading uncertainty (0 auto-extracted from input materials, pending agent verification), 2 derived quantit(ies); validation: ok (0 major finding(s)). Status: ok.",
+  "uncertainty_statement": "All readings are estimates read off the chart image with stated reading uncertainty; they are not the underlying source data. Reading uncertainty floor: half the smallest tick interval (multiplicative on log axes); derived quantities propagate reading + plotted error.",
+  "unfilled_contract_fields": []
+}

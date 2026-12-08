@@ -1,0 +1,28 @@
+[
+  {
+    "id": "T001",
+    "zh": "",
+    "en": "",
+    "subfield": "",
+    "definition_zh": "",
+    "definition_en": "",
+    "usage_boundary": "",
+    "aliases": [
+      {
+        "form": "",
+        "lang": "zh|en",
+        "note": "合并理由",
+        "status": "accepted|deprecated|abbreviation"
+      }
+    ],
+    "correspondence": {
+      "verdict": "exact|partial|mismatch|uncertain",
+      "basis": ""
+    },
+    "evidence_ids": [
+      "E001"
+    ],
+    "status": "collected",
+    "review_status": "compiler_checked"
+  }
+]

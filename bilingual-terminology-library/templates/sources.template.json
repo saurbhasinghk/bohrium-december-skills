@@ -1,0 +1,11 @@
+[
+  {
+    "id": "S001",
+    "identifier": "",
+    "doi": "",
+    "title": "",
+    "type": "standard|paper|lexicon",
+    "status": "read|unread|access_failed|missing",
+    "reading_scope": ""
+  }
+]

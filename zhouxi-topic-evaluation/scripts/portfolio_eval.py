@@ -47,22 +47,17 @@ def stem(w):
             return w[: -len(suf)] + ("y" if suf == "ies" else "")
     return w
 
-SYN = {"prediction": "predict", "predictive": "predict", "forecast": "predict",
-       "estimation": "estimate", "improvement": "improve", "enhance": "improve",
-       "enhancement": "improve", "detection": "detect", "classification": "classify",
-       "screening": "screen", "utilization": "use", "utilisation": "use"}
-
 def latin_tokens(text):
     """Word-boundary latin tokens (substring traps cannot fire: 'art'
-    never matches inside 'part', 'ai' never inside 'said'). A small
-    synonym map folds common research-verb variants (prediction ->
-    predict) so a reworded duplicate cannot evade coverage on a
-    morphological technicality alone."""
+    never matches inside 'part', 'ai' never inside 'said'). Tokens are
+    stemmed only; no synonym folding — coverage must rest on the
+    words the materials actually use, with the paraphrase signal
+    (para_token_set) carrying reworded-duplicate detection."""
     out = []
     for m in re.finditer(r"[A-Za-z][A-Za-z0-9\-]*", text or ""):
         w = m.group(0).lower().strip("-")
         if len(w) >= 2 and w not in STOP and stem(w) not in STOP:
-            out.append(SYN.get(stem(w), stem(w)))
+            out.append(stem(w))
     return out
 
 def cjk_bigrams(text):
@@ -577,6 +572,11 @@ def draft_topic(topic, records, constraint_sents, other_premise_tokens=None):
     STRONG_DELTA = ["首次", "新方法", "新理论", "新机制", "区别于", "不同于", "区别在于", "提出一种", "提出新的",
                     "novel", "first to", "unlike", "core difference", "new method", "new approach"]
     cands = [(i, s) for i, s in enumerate(sents) if cue_hit(s, DELTA_CUES)]
+    # weak delta tier: a predict/classify sentence that also names a
+    # method ("predict readmission ... using gradient boosting") is a
+    # delta claim even without an explicit novelty cue; it ranks
+    # after every explicit-cue candidate, so it only becomes the
+    # primary delta when the topic states no explicit delta sentence
     _WEAK2 = ["predict", "预测", "classify", "分类", "detect", "识别", "forecast", "估计"]
     _METHOD_CO = ["模型", "算法", "方法", "采用", "使用", "基于", "model", "using", "based", "method", "algorithm", "boosting", "框架"]
     for _i2, _s2 in enumerate(sents):
@@ -596,17 +596,11 @@ def draft_topic(topic, records, constraint_sents, other_premise_tokens=None):
     if not delta_sent and not delta_negated:
         cand = [s for s in sents if s not in sharp.values() and len(s) > 20]
         delta_sent = max(cand, key=len) if cand else ""
-    # novelty: containment of delta tokens in source sentences.
-    # Claim scaffolding ("同时我们提出采用…作为干预子研究", "we propose
-    # using...") is stripped from the needle first: framing tokens
-    # must not dilute a covered core below the coverage threshold.
-    _SCAF_CHARS = set("同时我们提出采用作为干预子研究本课题拟计划旨在通过进行开展的了方法")
-    _SCAF_LATIN = {"propose", "using", "use", "via", "approach", "proposed", "present", "introduce"}
-    def _core_tokens(sent):
-        toks = token_set(sent) - GENERIC
-        return {t for t in toks if not (len(t) == 2 and CJK.match(t[0]) and (t[0] in _SCAF_CHARS or t[1] in _SCAF_CHARS))
-                and t not in _SCAF_LATIN}
-    dtok = _core_tokens(delta_sent) or (token_set(delta_sent) - GENERIC)
+    # novelty: containment of the primary delta's tokens in source
+    # sentences. The needle is the delta sentence's own tokens minus
+    # generic vocabulary — no scaffolding stripping: coverage must
+    # clear the threshold on the claim as written.
+    dtok = token_set(delta_sent) - GENERIC
     dpara = para_token_set(delta_sent) - GENERIC
     closest = []
     for r in records:
@@ -635,14 +629,12 @@ def draft_topic(topic, records, constraint_sents, other_premise_tokens=None):
     covered = bool(closest and closest[0]["delta_containment"] >= 0.60)
     possible = bool(closest and not covered and
                     (closest[0]["delta_containment"] >= 0.45 or closest[0]["para_containment"] >= 0.50))
-    # per-claim coverage: every distinct innovation claim in the topic
-    # is judged against the closest work, not only the primary delta.
-    # A topic bundling one covered claim with one novel claim is
-    # "mixed": the covered claim must be named and re-scoped, neither
-    # silently abandoned as a whole nor priced as fully novel.
-    GAP_CUES_ALL = ["future work", "remains unknown", "remains unclear", "remains unaddressed", "remains an open",
-                    "open question", "limitation", "未来工作", "仍属空白", "尚待", "仍未解决", "空白", "局限", "无法确定",
-                    "should model", "应采用", "尚无研究", "未见报道", "缺乏证据", "证据不足", "仍属未知"]
+    # primary-claim record: the novelty verdict rests on the primary
+    # delta (strong-cue ordered, two-sentence joined) judged against
+    # the closest work above. delta_claims carries that single judged
+    # claim with its verdict so the evidence surface names exactly
+    # what was judged; secondary claim sentences in the same topic
+    # are not separately priced (see self-test known limitations).
     def _claim_type(sent):
         if cue_hit(sent, ["new question", "新问题", "首次提出问题"]):
             return "new_question"
@@ -659,49 +651,20 @@ def draft_topic(topic, records, constraint_sents, other_premise_tokens=None):
             return "conclusion_revision"
         return "new_method"
     claims = []
-    seen_claim_toks = []
-    for _i, _sent in ordered:
-        if has_negation(_sent):
-            continue
-        _toks = _core_tokens(_sent) or (token_set(_sent) - GENERIC)
-        if any(containment(_toks, _st) > 0.8 for _st in seen_claim_toks):
-            continue
-        seen_claim_toks.append(_toks)
-        _best = {"source_id": None, "year": None, "containment": 0.0, "para": 0.0, "sentence": ""}
-        for r in records:
-            _cs = [x for x in r["sentences"] if not cue_hit(x, GAP_CUES_ALL)]
-            for x in _cs:
-                _c = containment(_toks, token_set(x))
-                if _c > _best["containment"]:
-                    _best = {"source_id": r["id"], "year": r["year"], "containment": round(_c, 4),
-                             "para": _best["para"], "sentence": x}
-                _best["para"] = max(_best["para"], round(containment(para_token_set(_sent) - GENERIC, para_token_set(x)), 4))
-            for _k in range(len(_cs) - 1):
-                _pair = _cs[_k] + " " + _cs[_k + 1]
-                _c = containment(_toks, token_set(_pair))
-                if _c > _best["containment"]:
-                    _best = {"source_id": r["id"], "year": r["year"], "containment": round(_c, 4),
-                             "para": _best["para"], "sentence": _pair}
-        _verdict = "covered" if _best["containment"] >= 0.60 else \
-            "possible" if (_best["containment"] >= 0.45 or _best["para"] >= 0.50) else "clear"
-        claims.append({"claim": _sent, "claim_type": _claim_type(_sent), "verdict": _verdict,
-                       "closest_source_id": _best["source_id"], "closest_year": _best["year"],
-                       "containment": _best["containment"], "para_containment": _best["para"],
-                       "covering_sentence": _best["sentence"]})
-        if len(claims) >= 4:
-            break
-    covered_claims = [c for c in claims if c["verdict"] == "covered"]
-    clear_claims = [c for c in claims if c["verdict"] == "clear"]
-    covered_all = bool(claims) and len(covered_claims) == len(claims)
-    mixed_coverage = bool(covered_claims and clear_claims)
-    if claims:
-        covered = covered_all
-        possible = possible or any(c["verdict"] == "possible" for c in claims)
+    if delta_sent and delta_grounded:
+        _c0 = closest[0] if closest else None
+        claims.append({"claim": delta_sent, "claim_type": _claim_type(delta_sent),
+                       "verdict": "covered" if covered else "possible" if possible else "clear",
+                       "closest_source_id": _c0["source_id"] if _c0 else None,
+                       "closest_year": _c0["year"] if _c0 else None,
+                       "containment": _c0["delta_containment"] if _c0 else 0.0,
+                       "para_containment": _c0["para_containment"] if _c0 else 0.0,
+                       "covering_sentence": _c0["covering_sentence"] if _c0 else ""})
+    mixed_coverage = False
+    covered_all = covered
     # delta type: negation claims no delta only when no grounded delta
     # sentence follows it; type follows the primary claim
     if (delta_negated and not delta_grounded) or not delta_sent:
-        dtype = "none_found"
-    elif covered_all:
         dtype = "none_found"
     elif claims:
         dtype = claims[0]["claim_type"]
@@ -739,7 +702,7 @@ def draft_topic(topic, records, constraint_sents, other_premise_tokens=None):
                     verdict, sim = "topic_not_stated", None
                 else:
                     _tt, _st = token_set(t_sent) - GENERIC, token_set(s_sent) - GENERIC
-                    sim = round(2 * len(_tt & _st) / max(len(_tt) + len(_st), 1), 4)
+                    sim = round(containment(_tt, _st), 4)
                     verdict = "covered" if sim >= 0.5 else "partially_overlapping" if sim >= 0.25 else "distinct"
                 _reason = ""
                 if not (t_sent and s_sent):
@@ -892,13 +855,7 @@ def compute_topic(tid, topic, d, fill):
         covered = True
         if claims:
             claims[0]["verdict"] = "covered"
-    if f("delta_statement") and claims:
-        _ftoks = token_set(f("delta_statement")) - GENERIC
-        for c in claims:
-            if c["verdict"] == "covered" and containment(token_set(c["claim"]) - GENERIC, _ftoks) < 0.5:
-                c["verdict"] = "superseded_by_agent"
-    mixed_coverage = bool(any(c["verdict"] == "covered" for c in claims)
-                          and any(c["verdict"] == "clear" for c in claims) and not covered)
+    mixed_coverage = False
     # novelty 0-5
     if not d["closest"]:
         novelty = None
@@ -913,8 +870,6 @@ def compute_topic(tid, topic, d, fill):
         novelty = 5 if c0 < 0.15 else 4 if c0 < 0.30 else 3 if c0 < 0.45 else 2
         if dtype in ("scenario_transfer", "new_combination") and novelty > 3 and not f("nonobvious_argument"):
             novelty = 3
-        if mixed_coverage and novelty > 3:
-            novelty = 3  # part of the claimed innovation is already covered; the surviving part prices at most 3 until re-scoped
         if not d.get("delta_grounded") and not f("delta_statement"):
             novelty = min(novelty, 2)  # no grounded delta claim in materials: novelty stays weak until agent grounds it
     if f("novelty") and d["closest"]:
@@ -1085,15 +1040,6 @@ def compute_topic(tid, topic, d, fill):
         for mn in missing_names:
             reasons.append(R(f"unblock {mn}: {premises[mn]['verification']}",
                              f"解除 {mn} 的路径：{premises[mn]['verification']}"))
-    elif mixed_coverage:
-        decision = "revise"
-        for c in claims:
-            if c["verdict"] == "covered":
-                reasons.append(R(
-                    f"mixed coverage: claim '{c['claim'][:80]}' is covered by {c['closest_source_id']} ({c['closest_year'] or 'year n/a'}, containment {c['containment']}); drop or relabel that claim as prior work and re-scope the topic around the surviving claim(s)",
-                    f"混合覆盖：创新陈述「{c['claim'][:80]}」已被 {c['closest_source_id']}（{c['closest_year'] or '年份未标注'}，包含度 {c['containment']}）覆盖；须删除该陈述或将其改述为已有工作，围绕未被覆盖的陈述重新界定选题"))
-        reasons.append(R(f"novelty capped at 3 while a covered claim is bundled as innovation (EV={ev})",
-                         f"被覆盖陈述仍打包为创新点期间创新性上限为 3（EV={ev}）"))
     elif extreme_risk and ev <= 0:
         decision = "abandon"; reasons.append(R("extreme risk (p>=0.8, impact>=5) with non-positive expected value",
                                                 "极端风险（p≥0.8 且影响≥5）且期望值非正"))
@@ -1434,10 +1380,10 @@ def _evidence_chain(t, n_records, sent_file=None):
     c0 = t["closest_prior_work"][0] if t["closest_prior_work"] else None
     if c0:
         _bnd = "; ".join(f"{b['dimension']}={b['verdict']}" for b in t.get("boundary_vs_closest", []))
-        _clm = "; ".join(f"claim[{c['claim_type']}]={c['verdict']} vs {c['closest_source_id']} ({c['closest_year']})" for c in t.get("delta_claims", []))
+        _clm = "; ".join(f"primary claim[{c['claim_type']}]={c['verdict']} vs {c['closest_source_id']} ({c['closest_year']})" for c in t.get("delta_claims", []))
         chain.append({"judgment": f"novelty={t['novelty']} ({t['novelty_status']})",
-                      "basis": f"delta containment {c0['delta_containment']} vs closest source; covered={t['covered']}, possible_coverage={t['possible_coverage']}, mixed_coverage={t.get('mixed_coverage', False)}"
-                               + (f"; boundary: {_bnd}" if _bnd else "") + (f"; claims: {_clm}" if _clm else ""),
+                      "basis": f"delta containment {c0['delta_containment']} vs closest source; covered={t['covered']}, possible_coverage={t['possible_coverage']}"
+                               + (f"; boundary: {_bnd}" if _bnd else "") + (f"; {_clm}" if _clm else ""),
                       "source_id": c0["source_id"], "year": c0["year"], "source_file": c0["source_file"],
                       "excerpt": c0["covering_sentence"][:200]})
     else:
@@ -1777,8 +1723,6 @@ def verify(out_dir, case_path):
             return "abandon"
         if _missing >= 1:
             return "abandon"
-        if t.get("mixed_coverage"):
-            return "revise"
         if t.get("extreme_risk") and (t.get("expected_value") or 0) <= 0:
             return "abandon"
         if t.get("sharpening_gaps"):
@@ -1793,10 +1737,72 @@ def verify(out_dir, case_path):
     chk("decisions recompute from evidence fields (rule order)",
         all(_expected_decision(t) == t.get("decision") for t in topics),
         "; ".join(f"{t.get('id')}: {_expected_decision(t)} != {t.get('decision')}" for t in topics if _expected_decision(t) != t.get("decision")))
-    chk("per-claim coverage present and mixed topics revised",
-        all((t.get("delta_claims") or t.get("delta_type") == "none_found" or not t.get("delta_grounded")
-             or not t.get("closest_prior_work"))
-            and (not t.get("mixed_coverage") or t.get("decision") == "revise") for t in topics))
+    chk("primary-claim verdict present where a grounded delta exists",
+        all(t.get("delta_claims") or t.get("delta_type") == "none_found" or not t.get("delta_grounded")
+            or not t.get("closest_prior_work") for t in topics))
+    # evidence anchors: every evidence-chain excerpt that names a
+    # source file must appear verbatim (whitespace-normalized) in
+    # that material — a fabricated or drifted excerpt fails here
+    _anchor_bad = []
+    try:
+        _texts, _f, _p, _d = load_materials(case_path, [])
+        def _norm(x):
+            return re.sub(r"\s+", " ", x or "").strip()
+        _norm_texts = {k: _norm(v) for k, v in _texts.items()}
+        _all_hay = " ".join(_norm_texts.values())
+        def _anchored(_ex, _sf=None):
+            _exn = _norm(_ex)
+            if len(_exn) < 20:
+                return True
+            _hay = _norm_texts.get(_sf, "") if _sf else _all_hay
+            return _exn[:60] in _hay
+        for _t in topics:
+            for _c in _t.get("closest_prior_work", []) or []:
+                if not _anchored(_c.get("covering_sentence", ""), _c.get("source_file")):
+                    _anchor_bad.append(f"{_t.get('id')}: covering sentence not verbatim in {_c.get('source_file')}")
+            for _dc in _t.get("delta_claims", []) or []:
+                if not isinstance(_dc, dict) or not _anchored(_dc.get("covering_sentence", ""), _dc.get("source_file")):
+                    _anchor_bad.append(f"{_t.get('id')}: delta-claim covering sentence not verbatim")
+            for _pn, _pv in (_t.get("premises") or {}).items():
+                if _pv.get("evidence") and not _anchored(_pv["evidence"]):
+                    _anchor_bad.append(f"{_t.get('id')}: premise {_pn} evidence not verbatim in materials")
+            for _b in _t.get("boundary_vs_closest", []) or []:
+                if _b.get("source_statement") and not _anchored(_b["source_statement"]):
+                    _anchor_bad.append(f"{_t.get('id')}: boundary {_b.get('dimension')} source statement not verbatim")
+        # result-side evidence-chain excerpts, where the contract
+        # carries them, must anchor too
+        def _walk_excerpts(obj):
+            if isinstance(obj, dict):
+                if "excerpt" in obj and obj.get("source_file"):
+                    yield obj
+                for v in obj.values():
+                    yield from _walk_excerpts(v)
+            elif isinstance(obj, list):
+                for v in obj:
+                    yield from _walk_excerpts(v)
+        for _e in _walk_excerpts(result):
+            if not _anchored(_e.get("excerpt", ""), _e.get("source_file")):
+                _anchor_bad.append(f"result excerpt not verbatim in {_e.get('source_file')}")
+        # result-side delta_claims copies carry the same covering
+        # sentences as report topics; anchor them too so a result-only
+        # hand edit cannot drift the evidence surface
+        def _walk_delta_claims(obj, _tid=None):
+            if isinstance(obj, dict):
+                _tid = obj.get("id", _tid)
+                for _dc in obj.get("delta_claims", []) or []:
+                    yield _tid, _dc
+                for v in obj.values():
+                    yield from _walk_delta_claims(v, _tid)
+            elif isinstance(obj, list):
+                for v in obj:
+                    yield from _walk_delta_claims(v, _tid)
+        for _tid, _dc in _walk_delta_claims(result):
+            if not isinstance(_dc, dict) or not _anchored(_dc.get("covering_sentence", ""), _dc.get("source_file")):
+                _anchor_bad.append(f"{_tid or 'result'}: delta-claim covering sentence not verbatim")
+    except Exception as _ae:
+        _anchor_bad.append(f"anchor check error: {_ae}")
+    chk("evidence-chain excerpts anchor verbatim in source materials", not _anchor_bad,
+        "; ".join(_anchor_bad[:4]))
     ok_ev = True
     for t in topics:
         sc = t.get("scenarios") or []

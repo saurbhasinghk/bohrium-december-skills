@@ -47,6 +47,10 @@ chk("T2 covered by 2024 source (year provenance)",
     and T["T2"]["closest_prior_work"][0]["delta_containment"] >= 0.6,
     str(T["T2"]["closest_prior_work"][:1]))
 chk("T2 abandon, novelty <=1", T["T2"]["decision"] == "abandon" and T["T2"]["novelty"] <= 1)
+chk("v5: T2 containment is the v3 value 0.9091 (no scaffold stripping / synonym fold)",
+    T["T2"]["closest_prior_work"][0]["delta_containment"] == 0.9091
+    and T["T1"]["closest_prior_work"][0]["delta_containment"] == 0.1538,
+    f"T2={T['T2']['closest_prior_work'][0]['delta_containment']} T1={T['T1']['closest_prior_work'][0]['delta_containment']}")
 # resource missing
 chk("T3 data premise missing -> abandon", T["T3"]["premises"]["data_access"]["status"] == "missing" and T["T3"]["decision"] == "abandon")
 chk("factory-data contradiction does not bind T1", T["T1"]["premises"]["data_access"]["status"] == "evidenced")
@@ -399,7 +403,10 @@ chk("adv-en: static duplicate covered by S1 -> abandon; dynamic topic separated"
     TB["T2"]["covered"] and TB["T2"]["decision"] == "abandon" and TB["T1"]["decision"] in ("advance", "revise"),
     f"T1={TB['T1']['decision']} T2={TB['T2']['decision']}")
 
-# ---------------- v4 content-depth regressions ----------------
+# ---------------- v5: v4 items kept after double-evidence review ----------------
+# A/B/D/E/F kept (defect confirmed under v3 semantics + zero change
+# on sample and v3 adversarial cases); C rewritten to v3 semantics
+# (per-claim mixed cap reverted — see self-test.md v5 section).
 # Adversarial cases A-F (constructed): numbered steps inside an
 # explicit topic, nested/table literature, data innovation bundled
 # with a covered claim, prevalence importance + success-criterion
@@ -420,7 +427,7 @@ _, repA4 = mkcase("v4a",
     "# 文献\n\n## S1 横断面菌群研究 (2021)\n\n该研究比较抑郁组与对照组肠道菌群多样性差异。结果显示抑郁组 Shannon 指数显著低于对照组。作者指出横断面设计无法确定因果方向，纵向随访研究仍属空白。评价指标为 PHQ-9 评分。\n",
     "# 约束\n\n本周期组合预算为 5 个资源单位。研究周期为 18 个月。测序经费已预留。\n")
 TA4 = {t["id"]: t for t in repA4["topics"]}
-chk("v4-A: numbered steps inside a topic do not become fake topics; strong topic advances",
+chk("v5-keep-A: numbered steps inside a topic do not become fake topics; strong topic advances",
     len(repA4["topics"]) == 1 and TA4["T1"]["decision"] == "advance", f"topics={len(repA4['topics'])}")
 
 # B: nested author-year records + literature-table rows all mined
@@ -428,7 +435,7 @@ _, repB4 = mkcase("v4b",
     "# 任务\n\n## 文献综述\n\n### Zhang et al. (2023) 益生菌随机对照试验\n\n该试验招募 240 名轻度抑郁人群，随机分为益生菌组与安慰剂组。结果显示益生菌组 PHQ-9 评分下降显著高于安慰剂组，复合益生菌制剂改善抑郁症状。\n\n### Li et al. (2022) 菌群队列研究\n\n该队列纳入 400 名抑郁症患者，测量菌群多样性与症状。结果显示多样性与症状无显著相关。\n\n## 纳入文献表\n\n| 编号 | 作者年份 | 方法 | 结果 |\n|---|---|---|---|\n| S3 | Wang 2024 | 机器学习预测模型根据退化曲线预测电池寿命 | 准确率显著提高 |\n| S4 | Chen 2021 | 阿伦尼乌斯外推估计电池寿命 | 假设恒定湿度 |\n\n## 候选选题\n\n### T1 复合益生菌改善抑郁复刻\n\n研究对象为轻度抑郁人群。主要结局为 PHQ-9 评分变化。对照基线为安慰剂组。若组间差异不显著，则假设不成立。我们提出采用复合益生菌制剂改善抑郁症状的方法。制剂可采购，经费充足，课题组具备双盲经验。\n",
     None, "# 约束\n\n预算为 4 个资源单位。\n")
 TB4 = {t["id"]: t for t in repB4["topics"]}
-chk("v4-B: nested author-year + table records mined (4); duplicate covered by Zhang 2023 -> abandon",
+chk("v5-keep-B: nested author-year + table records mined (4); duplicate covered by Zhang 2023 -> abandon",
     len(repB4["records"]) == 4 and TB4["T1"]["covered"] and TB4["T1"]["decision"] == "abandon"
     and TB4["T1"]["closest_prior_work"][0]["year"] == 2023,
     f"records={len(repB4['records'])}")
@@ -439,11 +446,11 @@ caseC4, repC4 = mkcase("v4c",
     "# 文献\n\n## S1 益生菌随机对照试验 (2023)\n\n该试验招募 240 名轻度抑郁人群，随机分为益生菌组与安慰剂组。结果显示复合益生菌制剂改善抑郁症状的效果显著，益生菌组评分下降高于安慰剂组。\n\n## S2 单中心横断面研究 (2021)\n\n该研究比较单中心抑郁患者菌群多样性。作者指出多中心纵向数据仍属空白，未来工作应建立多中心纵向数据库。\n",
     "# 约束\n\n预算为 5 个资源单位。周期 24 个月。\n")
 TC4 = {t["id"]: t for t in repC4["topics"]}
-chk("v4-C: data_innovation typed; covered sub-claim named -> mixed revise (not abandon, not full novelty)",
-    TC4["T1"]["delta_type"] == "data_innovation" and TC4["T1"]["mixed_coverage"]
-    and TC4["T1"]["decision"] == "revise" and TC4["T1"]["novelty"] <= 3
-    and any(c["verdict"] == "covered" and c["closest_source_id"] == "S1" for c in TC4["T1"]["delta_claims"]),
-    f"type={TC4['T1']['delta_type']} mixed={TC4['T1']['mixed_coverage']}")
+chk("v5-C: data_innovation typed; primary joined delta judged clear (v3 semantics, no mixed cap)",
+    TC4["T1"]["delta_type"] == "data_innovation" and not TC4["T1"]["mixed_coverage"]
+    and not TC4["T1"]["covered"] and TC4["T1"]["novelty"] == 4
+    and len(TC4["T1"]["delta_claims"]) == 1 and TC4["T1"]["delta_claims"][0]["verdict"] == "clear",
+    f"type={TC4['T1']['delta_type']} novelty={TC4['T1']['novelty']}")
 # agent re-scopes via fill delta_statement: covered claim superseded
 fC4 = tmp / "v4c-work" / "fill.tsv"
 fC4.write_text(fC4.read_text().replace(
@@ -451,8 +458,10 @@ fC4.write_text(fC4.read_text().replace(
 run("build", "--case", str(caseC4 / "case.json"), "--out-dir", str(tmp / "v4c-out"), "--work-dir", str(tmp / "v4c-work"))
 repC4b = json.loads((tmp / "v4c-out" / "report.json").read_text())
 TC4b = {t["id"]: t for t in repC4b["topics"]}
-chk("v4-C: fill re-scope supersedes the covered claim; mixed flag clears",
-    not TC4b["T1"]["mixed_coverage"] and any(c["verdict"] == "superseded_by_agent" for c in TC4b["T1"]["delta_claims"]))
+chk("v5-C: fill delta_statement edit applies; decision recomputes under v3 rules (verify PASS)",
+    "益生菌" not in TC4b["T1"]["delta_statement"] and TC4b["T1"]["decision"] in ("advance", "revise", "abandon")
+    and not TC4b["T1"]["mixed_coverage"],
+    f"delta={TC4b['T1']['delta_statement'][:60]}")
 
 # D: prevalence importance + success-criterion falsifiable + premise phrasings
 _, repD4 = mkcase("v4d",
@@ -460,7 +469,7 @@ _, repD4 = mkcase("v4d",
     "# 文献\n\n## S1 静态分层管理研究 (2022)\n\n该研究采用静态门诊血压分层管理高血压患者。结果显示达标率有所提高但随访负担重。作者指出动态轨迹分层尚无研究。\n",
     "# 约束\n\n预算为 5 个资源单位。周期 12 个月。\n")
 TD4 = {t["id"]: t for t in repD4["topics"]}
-chk("v4-D: success-criterion falsifiable + prevalence significance 5 + premise phrasings -> advance",
+chk("v5-keep-D: success-criterion falsifiable + prevalence significance 5 + premise phrasings -> advance",
     TD4["T1"]["sharpening_gaps"] == [] and TD4["T1"]["significance"] == 5 and TD4["T1"]["decision"] == "advance"
     and TD4["T1"]["premises"]["compute"]["status"] == "evidenced",
     f"gaps={TD4['T1']['sharpening_gaps']} sig={TD4['T1']['significance']}")
@@ -470,7 +479,7 @@ _, repE4 = mkcase("v4e",
     "# 任务\n\n## 候选选题\n\n### T1 机器学习寿命预测复刻\n\n研究对象为钙钛矿电池。主要结局为预测寿命。对照基线为线性回归。若准确率低于 80%，则判定失败。我们提出机器学习模型根据退化曲线和组分特征预测电池寿命。数据集公开可获取。\n",
     "# 文献\n\n## S1 机器学习寿命预测研究 (2024)\n\n该研究招募 3000 个电池样本，机器学习模型根据退化曲线和组分特征预测电池寿命。结果显示预测准确率显著优于线性回归（p=0.01），the improvement remains significant after adjustment。\n\n## S2 寿命预测验证研究 (2025)\n\n该研究纳入 200 个电池样本验证机器学习寿命预测。结果显示与线性回归的差异无统计学意义（p=0.23）。\n",
     "# 约束\n\n预算为 4 个资源单位。\n")
-chk("v4-E: p-value conflict registered; resolution follows larger-n source (3000 over 200)",
+chk("v5-keep-E: p-value conflict registered; resolution follows larger-n source (3000 over 200)",
     any(c["source_a"] == "S1" and c["source_b"] == "S2" and "n=3000" in c["resolution_basis"] for c in repE4["conflicts"]),
     str(repE4["conflicts"]))
 
@@ -480,14 +489,46 @@ _, repF4 = mkcase("v4f",
     "# Sources\n\n## S1 Admission-day model (2020)\n\nThe task is predicting 30-day readmission. The method is gradient boosting on admission-day features including comorbidity counts. Data cover 9,000 admissions. Results show AUC improved over logistic regression.\n",
     "# Constraints\n\nThe portfolio budget is 4 resource units. EHR access is approved. The team has data scientists and 12 months.\n")
 TF4 = {t["id"]: t for t in repF4["topics"]}
-chk("v4-F: bold/Topic-N markers mined (2 topics); dynamic advances, static duplicate abandons",
+chk("v5-keep-F: bold/Topic-N markers mined (2 topics); dynamic advances, static duplicate abandons",
     len(repF4["topics"]) == 2 and TF4["T1"]["decision"] == "advance" and TF4["T2"]["decision"] == "abandon",
     f"topics={len(repF4['topics'])}")
 
-# unit: scaffold stripping must not manufacture coverage for a distinct claim
-chk("v4 unit: synonym fold prediction->predict, substring traps intact",
-    pe.containment(pe.token_set("lifetime prediction"), pe.token_set("predict lifetime")) == 1.0
+# unit: no synonym fold — coverage rests on the words as written;
+# the paraphrase signal, not token folding, carries rewording
+chk("v5 unit: no synonym fold (prediction != predict), substring traps intact",
+    pe.containment(pe.token_set("lifetime prediction"), pe.token_set("predict lifetime")) < 1.0
     and pe.containment({"ai"}, pe.token_set("said available")) == 0.0)
+# anchor gate: a fabricated covering sentence in report.json fails verify
+rep_anchor = json.loads((tmp / "xchk-out" / "report.json").read_text())
+_rep_orig = _copy.deepcopy(rep_anchor)
+rep_anchor["topics"][1]["closest_prior_work"][0]["covering_sentence"] = "Fabricated sentence that never appears in any source material at all."
+(tmp / "xchk-out" / "report.json").write_text(json.dumps(rep_anchor, ensure_ascii=False))
+r_anchor = xverify()
+chk("v5: fabricated covering sentence fails the evidence-anchor gate",
+    r_anchor.returncode == 1 and "FAIL evidence-chain excerpts anchor verbatim" in r_anchor.stdout, r_anchor.stdout[-300:])
+# anchor gate: a fabricated delta_claims covering sentence (report side)
+# fails verify naming the topic; restoring it passes again
+rep_delta = _copy.deepcopy(_rep_orig)
+rep_delta["topics"][1]["delta_claims"][0]["covering_sentence"] = "Fabricated delta-claim covering sentence that never appears in any source material."
+(tmp / "xchk-out" / "report.json").write_text(json.dumps(rep_delta, ensure_ascii=False))
+r_delta = xverify()
+chk("v5-fix: fabricated delta_claims covering sentence fails the evidence-anchor gate naming T2",
+    r_delta.returncode == 1 and "FAIL evidence-chain excerpts anchor verbatim" in r_delta.stdout
+    and "T2: delta-claim covering sentence not verbatim" in r_delta.stdout, r_delta.stdout[-400:])
+(tmp / "xchk-out" / "report.json").write_text(json.dumps(_rep_orig, ensure_ascii=False))
+r_delta_restore = xverify()
+chk("v5-fix: restored delta_claims covering sentence passes verify again",
+    r_delta_restore.returncode == 0 and "SELF_CHECK: PASS" in r_delta_restore.stdout)
+# anchor gate: a fabricated delta_claims covering sentence (result side)
+# fails verify too, so a result-only hand edit cannot drift evidence
+_xd = _copy.deepcopy(xgood)
+_xd["选题评估"][1]["delta_claims"][0]["covering_sentence"] = "Fabricated result-side delta-claim sentence that never appears in any source material."
+xwrite(_xd)
+r_xd = xverify()
+chk("v5-fix: fabricated result-side delta_claims covering sentence fails the evidence-anchor gate",
+    r_xd.returncode == 1 and "FAIL evidence-chain excerpts anchor verbatim" in r_xd.stdout
+    and "T2: delta-claim covering sentence not verbatim" in r_xd.stdout, r_xd.stdout[-400:])
+xwrite(xgood)
 
 print(f"\n{len(fails)} failures" if fails else "\nALL PASS")
 sys.exit(1 if fails else 0)

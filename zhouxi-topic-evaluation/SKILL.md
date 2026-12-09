@@ -48,10 +48,11 @@ python3 /skills/weekly-skill/scripts/portfolio_eval.py build --case /input/case.
 
 Step 3 (`build`) recomputes EV, decisions, ranking and portfolio
 from your fill, reprints any remaining `MISSING`, and runs the
-verify gate (22 gates: contract completeness, disposition
+verify gate (23 gates: contract completeness, disposition
 conservation advance+revise+abandon = topics, EV recomputation,
 budget compliance, decision-rule recomputation from the evidence
-fields, per-claim coverage presence, and a result↔report
+fields, primary-claim verdict presence, evidence excerpts
+anchoring verbatim in the source materials, and a result↔report
 cross-check: every derived field
 of `result.json` — per-topic EV, ranking order, selected
 portfolio, disposition counts, per-topic decisions, `case_id` —
@@ -71,42 +72,35 @@ cannot_assess / revise decision.
   text. A field with no grounding sentence stays empty, is printed
   as `MISSING`, and the topic is decided `revise` with the exact
   sharpening actions named — never scored as-is, never left pending.
-- **Novelty with provenance**: every distinct innovation claim in
-  the topic is judged separately (`delta_claims`: claim, type,
-  verdict covered/possible/clear, closest source id + year +
-  containment + covering sentence). Claim scaffolding
-  （同时我们提出采用…作为干预子研究 / "we propose using…") is stripped
-  before containment so framing tokens cannot dilute a covered
-  core below threshold; a small synonym fold (prediction→predict)
-  keeps morphological rewording from evading coverage. Types
-  distinguish new_question / new_method / **data_innovation**
-  （首次建立…数据库/队列） / scenario_transfer / new_combination /
-  conclusion_revision. All claims covered → abandon; **mixed
-  coverage** (one claim covered, another clear) → revise with the
-  covered claim named and novelty capped at 3 until the agent
-  re-scopes via `fill.tsv` `delta_statement` (a covered claim the
-  re-scoped statement no longer carries is marked
-  `superseded_by_agent`). The primary delta's tokens are checked
-  by exact-token containment against every source sentence and
+- **Novelty with provenance**: the topic's primary delta claim
+  (strong-cue ordered — 首次/新理论/区别于 beat bare 移植/应用 — with
+  a following cue-bearing sentence joined, so a two-sentence claim
+  is judged whole) is typed new_question / new_method /
+  **data_innovation** （首次建立…数据库/队列） / scenario_transfer /
+  new_combination / conclusion_revision, and judged against the
+  closest provided prior work. Its tokens are checked by
+  exact-token containment against every source sentence and
   adjacent sentence pair (Latin word-boundary tokens + CJK
   bigrams; substrings never match, so "art" cannot fire inside
-  "particular" and 创新 cannot fire inside 新颖性不足）.
-  Containment ≥ 0.60 = covered (the covering sentence and the
-  source's **year** are recorded — a 2024 paper covering your
-  "new" delta kills the novelty claim); 0.45–0.60 or a paraphrase
-  signal (stemmed Latin + CJK unigrams/bigrams ≥ 0.50) = possible
-  coverage, novelty capped at 2 pending your `covers_delta`
-  verdict. Source sentences that state a gap or future work
-  （纵向研究仍属空白 / "future work should…") are evidence *for*
-  novelty and are never used as covering sentences; record title
-  lines are labels, not coverage evidence. A negated delta
-  sentence （不采用新方法 / "does not propose a new method")
-  claims no delta at all: type `none_found`. Scenario transfers
-  （首次将 X 应用于 Y / "apply X to Y") are classified as
-  transfers even when dressed as a "new theory" — the
-  reclassification is stated in the decision reasons — and cap at
-  novelty 3 without a `nonobvious_argument`. No source records →
-  novelty is `cannot_assess` (null), never 0 and never invented.
+  "particular" and 创新 cannot fire inside 新颖性不足） — coverage
+  must clear the threshold on the claim as written, with no token
+  folding or scaffolding removal. Containment ≥ 0.60 = covered
+  (the covering sentence and the source's **year** are recorded —
+  a 2024 paper covering your "new" delta kills the novelty
+  claim); 0.45–0.60 or a paraphrase signal (stemmed Latin + CJK
+  unigrams/bigrams ≥ 0.50) = possible coverage, novelty capped
+  at 2 pending your `covers_delta` verdict. Source sentences
+  that state a gap or future work （纵向研究仍属空白 / "future work
+  should…") are evidence *for* novelty and are never used as
+  covering sentences; record title lines are labels, not coverage
+  evidence. A negated delta sentence （不采用新方法 / "does not
+  propose a new method") claims no delta at all: type
+  `none_found`. Scenario transfers （首次将 X 应用于 Y / "apply X to
+  Y") are classified as transfers even when dressed as a "new
+  theory" — the reclassification is stated in the decision
+  reasons — and cap at novelty 3 without a
+  `nonobvious_argument`. No source records → novelty is
+  `cannot_assess` (null), never 0 and never invented.
 - **Boundary vs the closest work, line by line**: for each topic,
   the five comparison dimensions (task / method / data /
   evaluation / conclusion) are set against the closest source's
@@ -154,9 +148,8 @@ cannot_assess / revise decision.
   stop, never silent extension). Every gate names its metric,
   threshold, kill criterion and action.
 - **Decision**: exactly one of `advance` / `revise` / `abandon`
-  per topic. Covered (all claims) or unclaimed delta → abandon;
-  mixed coverage → revise (re-scope around the surviving claim). A missing
-  premise → abandon as stated. Extreme risk (p ≥ 0.8 and
+  per topic. Covered or unclaimed delta → abandon.
+  A missing premise → abandon as stated. Extreme risk (p ≥ 0.8 and
   impact ≥ 5) with non-positive EV → abandon. Incomplete
   sharpening, non-positive EV, ≥3 assumed premises, or weak /
   unassessable novelty → revise. Otherwise advance, under the
@@ -229,14 +222,13 @@ MISSING T4.falsifiable: sharpen from materials in fill.tsv
 Hand check of T1: significance 5 (named beneficiaries + quantified
 12% cost), novelty 4 → value 9.0; cost 3.0; risk loss 1.95 →
 p_success 0.5225; EV = 0.209×10.2 + 0.3135×6.0 − 0.4775×1.8 =
-3.1533. T2's delta containment vs the 2024 source is 1.0
-(scaffold-stripped core) →
+3.1533. T2's delta containment vs the 2024 source is 0.9091 →
 covered → abandon. T3's factory-data premise is missing → abandon
 (the same contradiction does not bind T1, whose open dataset is
 evidenced). T5's compute premise is missing and its dead-end risk
 is extreme → abandon. T6 claims no delta (negation) → abandon.
 Only the planted unfillable contract field stays null. The
-assertion suite is `sample/selftest.py` (105 assertions; see
+assertion suite is `sample/selftest.py` (113 assertions; see
 `self-test.md`).
 
 ## Failure handling

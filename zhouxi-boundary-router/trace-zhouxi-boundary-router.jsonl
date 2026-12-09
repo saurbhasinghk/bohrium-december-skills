@@ -1,4 +1,4 @@
-{"type":"design","title":"证据加权+风险分层+反例探针框架定版","body":"与二号线六步清单路由区隔：信号加权计分、R0-R3定级、探针放行","duration_s":420}
-{"type":"build","title":"四模块管线 probe/tier/guard/run 落地","body":"--auto 编排、MISSING 自检、partial 兜底、子串陷阱安全否定计数","duration_s":900}
-{"type":"test","title":"四案例真跑与专项检查","body":"临床忠实译、材料混合交付、生态模糊澄清、判断防夹带；guard 全 pass","duration_s":600}
-{"type":"verify","title":"干净临时目录按主路径复跑","body":"契约字段齐全、case_id 正确、MISSING none","duration_s":180}
+{"type": "thought", "title": "证据加权+风险分层+反例探针框架定版", "body": "与二号线六步清单路由区隔：信号加权计分、R0-R3定级、探针放行", "duration_s": 420}
+{"type": "tool_call", "title": "四模块管线 probe/tier/guard/run 落地", "body": "--auto 编排、MISSING 自检、partial 兜底、子串陷阱安全否定计数", "duration_s": 900}
+{"type": "tool_call", "title": "四案例真跑与专项检查", "body": "临床忠实译、材料混合交付、生态模糊澄清、判断防夹带；guard 全 pass", "duration_s": 600}
+{"type": "tool_call", "title": "干净临时目录按主路径复跑", "body": "契约字段齐全、case_id 正确、MISSING none", "duration_s": 180}

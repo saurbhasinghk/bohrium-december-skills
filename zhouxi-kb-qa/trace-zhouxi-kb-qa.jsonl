@@ -1,5 +1,5 @@
-{"type": "plan", "title": "取题面与对照二号线", "body": "challenge-80dd5ddc 题面确认：多文件检索、带引用问答、证据回链、不确定性提示；output_contract 以 case.json 字段为准。读二号线 kb-qa SKILL/self-test 定三处不同。", "duration_s": 120}
-{"type": "build", "title": "三路证据图管线", "body": "run.py/ledger.py/mine.py/graph.py 四模块：六维盘点、命题拆分、三路候选、四类边判型、概念感知极性绑定、反证搜索、凭据裁决、扁平文件编辑面、契约填充与自检。", "duration_s": 900}
-{"type": "test", "title": "陷阱自测首轮 26/32", "body": "失败定位：PDF 无过滤器流被推测式 ASCII85 解码污染、饱和被单字停用词切分、反证搜索纳入已取代版本、版本纪律误裁非版本冲突、数值邻接关系缺失。逐项修复。", "duration_s": 600}
-{"type": "test", "title": "自测 35/35", "body": "四类陷阱（极性双向、CJK长概念、TJ数组、ASCII85+Flate）+子串/年份/标题/XLSX/暂定回退全过；主路径原样复跑 SELF_CHECK PASS，基线误答3问 vs 管线0。", "duration_s": 300}
-{"type": "package", "title": "组装提交包", "body": "源包与提交包文件清单、UTF-8 与文件数校验、干净临时目录复跑确认契约字段与 case_id。", "duration_s": 180}
+{"type": "thought", "title": "取题面与对照二号线", "body": "challenge-80dd5ddc 题面确认：多文件检索、带引用问答、证据回链、不确定性提示；output_contract 以 case.json 字段为准。读二号线 kb-qa SKILL/self-test 定三处不同。", "duration_s": 120}
+{"type": "tool_call", "title": "三路证据图管线", "body": "run.py/ledger.py/mine.py/graph.py 四模块：六维盘点、命题拆分、三路候选、四类边判型、概念感知极性绑定、反证搜索、凭据裁决、扁平文件编辑面、契约填充与自检。", "duration_s": 900}
+{"type": "tool_call", "title": "陷阱自测首轮 26/32", "body": "失败定位：PDF 无过滤器流被推测式 ASCII85 解码污染、饱和被单字停用词切分、反证搜索纳入已取代版本、版本纪律误裁非版本冲突、数值邻接关系缺失。逐项修复。", "duration_s": 600}
+{"type": "tool_call", "title": "自测 35/35", "body": "四类陷阱（极性双向、CJK长概念、TJ数组、ASCII85+Flate）+子串/年份/标题/XLSX/暂定回退全过；主路径原样复跑 SELF_CHECK PASS，基线误答3问 vs 管线0。", "duration_s": 300}
+{"type": "tool_call", "title": "组装提交包", "body": "源包与提交包文件清单、UTF-8 与文件数校验、干净临时目录复跑确认契约字段与 case_id。", "duration_s": 180}

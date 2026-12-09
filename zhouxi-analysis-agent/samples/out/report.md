@@ -2,19 +2,19 @@
 
 ## 0. 任务问题逐条回答（直接答案）
 - **[answered] 清洗数据：处理缺失、重复与异常，账目可复核**
-  - 回答：清洗按声明规则执行：共 49 行入、48 行保留，排除 1 行（精确重复）；IQR 异常与字典范围违规只标记不删除，缺失值保留并在各分析步用完整案例。
+  - 回答：清洗按声明规则执行：共 49 行入、48 行保留，排除 1 行（精确重复）；IQR 异常与字典范围违规只标记不删除，缺失值保留并在各分析步用完整案例。标记明细（原始行号/列/值，前 5 条）：行 48 整行=exact duplicate of row 5（DUP_EXACT）；行 30 yield_kg=28.5（OUTLIER_IQR_FLAG）；行 30 yield_kg=28.5（RANGE_VIOLATION）。
   - 证据：C01
 - **[answered] 比较三种 irrigation 的 yield_kg 是否有差异，给出效应量与不确定度**
-  - 回答：yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。两两事后比较（Holm 校正）显著对：drip vs sprinkler（p=3.318e-05，rank-biserial r=0.875）；drip vs flood（p=4.47e-06，rank-biserial r=1.0）；sprinkler vs flood（p=4.47e-06，Cohen d=2.261791）。差异大小以效应量与 CI 为准，不等同于因果效应。
+  - 回答：yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。各组（n/均值/中位数）：drip（n=16，均值 9.515，中位数 8.43）；sprinkler（n=15，均值 6.992，中位数 6.89）；flood（n=15，均值 5.701333，中位数 5.71）。两两事后比较（Holm 校正）显著对：drip vs sprinkler（p=3.318e-05，rank-biserial r=0.875）；drip vs flood（p=4.47e-06，rank-biserial r=1.0）；sprinkler vs flood（p=4.47e-06，Cohen d=2.261791）。差异大小以效应量与 CI 为准，不等同于因果效应。
   - 证据：C05, C06, C07, C08, C09
 - **[answered] 分析 yield_kg 与 brix、fertilizer_kg 的相关性**
-  - 回答：yield_kg 与 brix：Spearman ρ=0.815742（95% CI [0.68848, 0.894271]，n=46），BH 校正后仍显著（q=0.0）。相关不等于因果。
+  - 回答：yield_kg 与 brix：Spearman ρ=0.815742（95% CI [0.68848, 0.894271]，完整配对 n=46，缺失配对 2），Pearson r=0.418209，BH 校正后仍显著（q=0.0）。相关不等于因果。
   - 证据：C10, C11, C12, C13, C14, C15, C16, C17
 - **[answered] 预测 yield_kg：建立回归模型并报告诊断**
   - 回答：以 yield_kg 为因变量的 ridge_1 回归：R²=0.265167（调整 R²=0.193476，CV RMSE=3.203248，n=46）；最强标准化系数 humidity_pct：β=-0.64292（95% CI [-1.422924, 0.137083]，p=0.10361506，标准化 β=-0.588253）；VIF 最大 7.548（temp_c），>10 标记：无；Cook 影响点 1 个；Breusch-Pagan p=0.25406037。
   - 证据：C18, report.md
 - **[answered] 按 harvest_date 分析 yield_kg 的时间趋势**
-  - 回答：yield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051，Spearman 趋势 ρ=0.142857（p=0.78717201）。
+  - 回答：yield_kg 按月（harvest_date，2026-03 至 2026-08，共 6 期，每期 n=7–8）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051，Spearman 趋势 ρ=0.142857（p=0.78717201）；首期均值 7.0175、末期均值 7.1025（口径：期均值 OLS，非逐行拟合）。
   - 证据：C20
 - **[answered] 画出合适的图表并说明选型理由**
   - 回答：已生成 13 张图（SVG+PNG 预览），选型理由见 chart_specs.json。
@@ -52,87 +52,87 @@
 
 ## 4. 结论（含解读与强度档）
 ### C01 [cleaning] 强度：moderate
-清洗按声明规则执行：共 49 行入、48 行保留，排除 1 行（精确重复）；IQR 异常与字典范围违规只标记不删除，缺失值保留并在各分析步用完整案例。
+清洗按声明规则执行：共 49 行入、48 行保留，排除 1 行（精确重复）；IQR 异常与字典范围违规只标记不删除，缺失值保留并在各分析步用完整案例。标记明细（原始行号/列/值，前 5 条）：行 48 整行=exact duplicate of row 5（DUP_EXACT）；行 30 yield_kg=28.5（OUTLIER_IQR_FLAG）；行 30 yield_kg=28.5（RANGE_VIOLATION）。
 - 方法：DUP_EXACT removal + IQR/range flagging；理由：精确重复删除、异常标记保留，避免静默丢数据；守恒 rows_in = rows_cleaned + excluded 逐表成立。
 - 量级：None；支撑图：无；背景图：无
 - 溯源：事件序号 [9]；原始记录复核可改变描述性结论的细节。
 ### C02 [descriptive] 强度：moderate
-fertilizer_kg：n=48，均值 98.90625（95% CI [93.957408, 103.855092]），中位数 96.95，SD 17.043242，IQR 异常 0 个（缺失 0）。
+fertilizer_kg：n=48，均值 98.90625（95% CI [93.957408, 103.855092]），中位数 96.95，SD 17.043242，范围 [75.1, 124.2]，IQR [82.525, 117.8]，IQR 异常 0 个（缺失 0，口径：清洗后完整案例）。
 - 方法：descriptive statistics；理由：分布形状（偏度/Jarque-Bera）决定后续检验族选择，见 assumptions；均值 CI 为 t 区间。
 - 量级：None；支撑图：['box_asked', 'heatmap_corr', 'class_scatter']；背景图：['hist_fertilizer_kg']
 - 溯源：事件序号 [13]；原始记录复核可改变描述性结论的细节。
 ### C03 [descriptive] 强度：moderate
-temp_c：n=48，均值 24.428125（95% CI [23.886391, 24.969859]），中位数 24.37，SD 1.86567，IQR 异常 0 个（缺失 0）。
+temp_c：n=48，均值 24.428125（95% CI [23.886391, 24.969859]），中位数 24.37，SD 1.86567，范围 [21.04, 27.71]，IQR [22.9925, 25.735]，IQR 异常 0 个（缺失 0，口径：清洗后完整案例）。
 - 方法：descriptive statistics；理由：分布形状（偏度/Jarque-Bera）决定后续检验族选择，见 assumptions；均值 CI 为 t 区间。
 - 量级：None；支撑图：['scatter_top_pair', 'heatmap_corr']；背景图：['hist_temp_c']
 - 溯源：事件序号 [13]；原始记录复核可改变描述性结论的细节。
 ### C04 [descriptive] 强度：moderate
-humidity_pct：n=48，均值 55.950208（95% CI [55.02887, 56.871547]），中位数 55.825，SD 3.172983，IQR 异常 0 个（缺失 0）。
+humidity_pct：n=48，均值 55.950208（95% CI [55.02887, 56.871547]），中位数 55.825，SD 3.172983，范围 [51.07, 63.24]，IQR [53.53, 57.8125]，IQR 异常 0 个（缺失 0，口径：清洗后完整案例）。
 - 方法：descriptive statistics；理由：分布形状（偏度/Jarque-Bera）决定后续检验族选择，见 assumptions；均值 CI 为 t 区间。
 - 量级：None；支撑图：['scatter_top_pair', 'heatmap_corr']；背景图：['hist_humidity_pct']
 - 溯源：事件序号 [13]；原始记录复核可改变描述性结论的细节。
 ### C05 [group_comparison] 强度：weak
-未检测到 fertilizer_kg 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.02032）。两两事后比较经 Holm 校正后无显著对（整体检验与两两定位口径不同，均已披露）。这是“未检测到”，不是“无效应”的证明。
+未检测到 fertilizer_kg 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.02032）。各组（n/均值/中位数）：drip（n=16，均值 101.4375，中位数 97.65）；sprinkler（n=16，均值 99.60625，中位数 96.95）；flood（n=16，均值 95.675，中位数 84.2）。两两事后比较经 Holm 校正后无显著对（整体检验与两两定位口径不同，均已披露）。这是“未检测到”，不是“无效应”的证明。
 - 方法：One-way ANOVA；理由：分布启发式通过，用单因素 ANOVA，并做两两事后比较（Holm 校正）定位差异对；方差齐性 Brown-Forsythe p=0.42192521。
 - 量级：small；支撑图：['box_asked', 'heatmap_corr', 'class_scatter']；背景图：['hist_fertilizer_kg']
 - 溯源：事件序号 [17]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
 ### C06 [group_comparison] 强度：weak
-未检测到 temp_c 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.000704）。两两事后比较经 Holm 校正后无显著对（整体检验与两两定位口径不同，均已披露）。这是“未检测到”，不是“无效应”的证明。
+未检测到 temp_c 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.000704）。各组（n/均值/中位数）：drip（n=16，均值 24.368125，中位数 24.405）；sprinkler（n=16，均值 24.488125，中位数 24.525）；flood（n=16，均值 24.428125，中位数 24.37）。两两事后比较经 Holm 校正后无显著对（整体检验与两两定位口径不同，均已披露）。这是“未检测到”，不是“无效应”的证明。
 - 方法：One-way ANOVA；理由：分布启发式通过，用单因素 ANOVA，并做两两事后比较（Holm 校正）定位差异对；方差齐性 Brown-Forsythe p=0.98110149。
 - 量级：negligible；支撑图：['scatter_top_pair', 'heatmap_corr']；背景图：['hist_temp_c']
 - 溯源：事件序号 [17]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
 ### C07 [group_comparison] 强度：weak
-未检测到 humidity_pct 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.003513）。两两事后比较经 Holm 校正后无显著对（整体检验与两两定位口径不同，均已披露）。这是“未检测到”，不是“无效应”的证明。
+未检测到 humidity_pct 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.003513）。各组（n/均值/中位数）：drip（n=16，均值 55.893125，中位数 55.815）；sprinkler（n=16，均值 56.20125，中位数 55.875）；flood（n=16，均值 55.75625，中位数 56.03）。两两事后比较经 Holm 校正后无显著对（整体检验与两两定位口径不同，均已披露）。这是“未检测到”，不是“无效应”的证明。
 - 方法：One-way ANOVA；理由：分布启发式通过，用单因素 ANOVA，并做两两事后比较（Holm 校正）定位差异对；方差齐性 Brown-Forsythe p=0.86098241。
 - 量级：negligible；支撑图：['scatter_top_pair', 'heatmap_corr']；背景图：['hist_humidity_pct']
 - 溯源：事件序号 [17]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
 ### C08 [group_comparison] 强度：strong
-yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。两两事后比较（Holm 校正）显著对：drip vs sprinkler（p=3.318e-05，rank-biserial r=0.875）；drip vs flood（p=4.47e-06，rank-biserial r=1.0）；sprinkler vs flood（p=4.47e-06，Cohen d=2.261791）。差异大小以效应量与 CI 为准，不等同于因果效应。
+yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。各组（n/均值/中位数）：drip（n=16，均值 9.515，中位数 8.43）；sprinkler（n=15，均值 6.992，中位数 6.89）；flood（n=15，均值 5.701333，中位数 5.71）。两两事后比较（Holm 校正）显著对：drip vs sprinkler（p=3.318e-05，rank-biserial r=0.875）；drip vs flood（p=4.47e-06，rank-biserial r=1.0）；sprinkler vs flood（p=4.47e-06，Cohen d=2.261791）。差异大小以效应量与 CI 为准，不等同于因果效应。
 - 方法：Kruskal-Wallis；理由：分布启发式未通过，用 Kruskal-Wallis 秩检验，并做两两 Mann-Whitney 事后比较（Holm 校正）定位差异对；方差齐性 Brown-Forsythe p=0.43084719。
 - 量级：large；支撑图：['box_group', 'errorbar_group', 'scatter_asked_pair', 'heatmap_corr', 'residuals', 'trend_line']；背景图：['hist_yield_kg']
 - 溯源：事件序号 [17]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
 ### C09 [group_comparison] 强度：strong
-brix 在 irrigation 各组间存在统计学差异（One-way ANOVA，Holm 校正 p=5e-08，eta-squared=0.551717）。两两事后比较（Holm 校正）显著对：drip vs flood（p=7.2e-07，Cohen d=2.382109）；sprinkler vs flood（p=3.434e-05，Cohen d=1.835915）。差异大小以效应量与 CI 为准，不等同于因果效应。
+brix 在 irrigation 各组间存在统计学差异（One-way ANOVA，Holm 校正 p=5e-08，eta-squared=0.551717）。各组（n/均值/中位数）：drip（n=16，均值 4.739375，中位数 4.77）；sprinkler（n=16，均值 4.588125，中位数 4.62）；flood（n=16，均值 4.130625，中位数 4.075）。两两事后比较（Holm 校正）显著对：drip vs flood（p=7.2e-07，Cohen d=2.382109）；sprinkler vs flood（p=3.434e-05，Cohen d=1.835915）。差异大小以效应量与 CI 为准，不等同于因果效应。
 - 方法：One-way ANOVA；理由：分布启发式通过，用单因素 ANOVA，并做两两事后比较（Holm 校正）定位差异对；方差齐性 Brown-Forsythe p=0.77304803。
 - 量级：large；支撑图：['scatter_asked_pair', 'heatmap_corr', 'class_scatter']；背景图：无
 - 溯源：事件序号 [17]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
 ### C10 [correlation] 强度：strong
-yield_kg 与 brix：Spearman ρ=0.815742（95% CI [0.68848, 0.894271]，n=46），BH 校正后仍显著（q=0.0）。相关不等于因果。
+yield_kg 与 brix：Spearman ρ=0.815742（95% CI [0.68848, 0.894271]，完整配对 n=46，缺失配对 2），Pearson r=0.418209，BH 校正后仍显著（q=0.0）。相关不等于因果。
 - 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。
 - 量级：strong；支撑图：['box_group', 'errorbar_group', 'scatter_asked_pair', 'heatmap_corr', 'residuals', 'class_scatter', 'trend_line']；背景图：['hist_yield_kg']
 - 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
 ### C11 [correlation] 强度：weak
-fertilizer_kg 与 yield_kg：Spearman ρ=0.328604（95% CI [0.04234, 0.565009]，n=46），仅原始 p 显著、BH 校正后不显著（q=0.0858934）。相关不等于因果。
+fertilizer_kg 与 yield_kg：Spearman ρ=0.328604（95% CI [0.04234, 0.565009]，完整配对 n=46，缺失配对 2），Pearson r=0.272373，仅原始 p 显著、BH 校正后不显著（q=0.0858934）。相关不等于因果。
 - 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。
 - 量级：weak；支撑图：['box_group', 'errorbar_group', 'box_asked', 'scatter_asked_pair', 'heatmap_corr', 'residuals', 'class_scatter', 'trend_line']；背景图：['hist_fertilizer_kg', 'hist_yield_kg']
 - 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
 ### C12 [correlation] 强度：weak
-fertilizer_kg 与 brix：Spearman ρ=0.20607（95% CI [-0.082925, 0.463094]，n=48），未检测到显著相关（q=0.26660573）。相关不等于因果。
+fertilizer_kg 与 brix：Spearman ρ=0.20607（95% CI [-0.082925, 0.463094]，完整配对 n=48，缺失配对 0），Pearson r=0.177169，未检测到显著相关（q=0.26660573）。相关不等于因果。
 - 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。
 - 量级：weak；支撑图：['box_asked', 'scatter_asked_pair', 'heatmap_corr', 'class_scatter']；背景图：['hist_fertilizer_kg']
 - 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
 ### C13 [correlation] 强度：strong
-temp_c 与 humidity_pct：Spearman ρ=-0.938662（95% CI [-0.965336, -0.892584]，n=48），BH 校正后仍显著（q=0.0）。相关不等于因果。
+temp_c 与 humidity_pct：Spearman ρ=-0.938662（95% CI [-0.965336, -0.892584]，完整配对 n=48，缺失配对 0），Pearson r=-0.930276，BH 校正后仍显著（q=0.0）。相关不等于因果。
 - 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。
 - 量级：strong；支撑图：['scatter_top_pair', 'heatmap_corr']；背景图：['hist_temp_c', 'hist_humidity_pct']
 - 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
 ### C14 [correlation] 强度：weak
-fertilizer_kg 与 temp_c：Spearman ρ=-0.264962（95% CI [-0.510656, 0.020739]，n=48），未检测到显著相关（q=0.17189598）。相关不等于因果。
+fertilizer_kg 与 temp_c：Spearman ρ=-0.264962（95% CI [-0.510656, 0.020739]，完整配对 n=48，缺失配对 0），Pearson r=-0.211385，未检测到显著相关（q=0.17189598）。相关不等于因果。
 - 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。
 - 量级：weak；支撑图：['box_asked', 'scatter_top_pair', 'heatmap_corr', 'class_scatter']；背景图：['hist_fertilizer_kg', 'hist_temp_c']
 - 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
 ### C15 [correlation] 强度：weak
-fertilizer_kg 与 humidity_pct：Spearman ρ=0.214646（95% CI [-0.074007, 0.470114]，n=48），未检测到显著相关（q=0.26660573）。相关不等于因果。
+fertilizer_kg 与 humidity_pct：Spearman ρ=0.214646（95% CI [-0.074007, 0.470114]，完整配对 n=48，缺失配对 0），Pearson r=0.184652，未检测到显著相关（q=0.26660573）。相关不等于因果。
 - 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。
 - 量级：weak；支撑图：['box_asked', 'scatter_top_pair', 'heatmap_corr', 'class_scatter']；背景图：['hist_fertilizer_kg', 'hist_humidity_pct']
 - 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
 ### C16 [correlation] 强度：weak
-temp_c 与 yield_kg：Spearman ρ=0.133091（95% CI [-0.163531, 0.407644]，n=46），未检测到显著相关（q=0.49927029）。相关不等于因果。
+temp_c 与 yield_kg：Spearman ρ=0.133091（95% CI [-0.163531, 0.407644]，完整配对 n=46，缺失配对 2），Pearson r=0.029263，未检测到显著相关（q=0.49927029）。相关不等于因果。
 - 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。
 - 量级：negligible；支撑图：['box_group', 'errorbar_group', 'scatter_top_pair', 'scatter_asked_pair', 'heatmap_corr', 'residuals', 'trend_line']；背景图：['hist_temp_c', 'hist_yield_kg']
 - 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
 ### C17 [correlation] 强度：weak
-humidity_pct 与 yield_kg：Spearman ρ=-0.12724（95% CI [-0.402669, 0.169318]，n=46），未检测到显著相关（q=0.49927029）。相关不等于因果。
+humidity_pct 与 yield_kg：Spearman ρ=-0.12724（95% CI [-0.402669, 0.169318]，完整配对 n=46，缺失配对 2），Pearson r=-0.088273，未检测到显著相关（q=0.49927029）。相关不等于因果。
 - 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。
 - 量级：negligible；支撑图：['box_group', 'errorbar_group', 'scatter_top_pair', 'scatter_asked_pair', 'heatmap_corr', 'residuals', 'trend_line']；背景图：['hist_humidity_pct', 'hist_yield_kg']
 - 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
@@ -147,7 +147,7 @@ irrigation 分类（centroid，分层 5 折 CV）：平衡准确率 0.541667，�
 - 量级：poor；支撑图：['box_group', 'errorbar_group', 'box_asked', 'class_scatter']；背景图：无
 - 溯源：事件序号 [23]；独立测试集或更多少数类样本可改变可信档位。
 ### C20 [time_trend] 强度：weak
-yield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051，Spearman 趋势 ρ=0.142857（p=0.78717201）。
+yield_kg 按月（harvest_date，2026-03 至 2026-08，共 6 期，每期 n=7–8）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051，Spearman 趋势 ρ=0.142857（p=0.78717201）；首期均值 7.0175、末期均值 7.1025（口径：期均值 OLS，非逐行拟合）。
 - 方法：OLS trend on period means + Spearman monotonic check；理由：先按期聚合再拟合，避免逐行日期噪声主导趋势；秩相关佐证单调性。
 - 量级：None；支撑图：['box_group', 'errorbar_group', 'scatter_asked_pair', 'heatmap_corr', 'residuals', 'trend_line']；背景图：['hist_yield_kg']
 - 溯源：事件序号 [25]；更长的时间跨度或季节调整可改变趋势结论。

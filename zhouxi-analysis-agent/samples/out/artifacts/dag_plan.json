@@ -294,7 +294,7 @@
       "status": "passed",
       "has_recovery_branch": false,
       "detail": {
-        "report_chars": 13908,
+        "report_chars": 15422,
         "sections": 9
       }
     }

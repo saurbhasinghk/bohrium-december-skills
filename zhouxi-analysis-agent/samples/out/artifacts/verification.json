@@ -18,7 +18,7 @@
     {
       "check": "event_hash_chain",
       "pass": true,
-      "detail": "chain ok, 36 events, head=3ea86565f2ed2fc9"
+      "detail": "chain ok, 36 events, head=90cdaa44d84ff541"
     },
     {
       "check": "event_log_matches_result",
@@ -83,7 +83,7 @@
     {
       "check": "report_contains_conclusions",
       "pass": true,
-      "detail": "report_chars=13908"
+      "detail": "report_chars=15422"
     },
     {
       "check": "multiplicity_consistency",

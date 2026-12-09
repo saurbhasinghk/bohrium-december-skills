@@ -45,7 +45,7 @@ Real console output:
 PASS case_id_present: zhouxi-greenhouse-sample case_problems=[]
 PASS contract_fields_present: missing=[]
 PASS contract_fields_derived: derived=20/21 unfilled=['sponsor_notes']
-PASS event_hash_chain: chain ok, 36 events, head=3ea86565f2ed2fc9
+PASS event_hash_chain: chain ok, 36 events, head=90cdaa44d84ff541
 PASS event_log_matches_result: result n_events=36 chain n_events=36
 PASS conservation_accounting: {'greenhouse': {'rows_in': 49, 'rows_cleaned': 48, 'excluded': {'DUP_EXACT': 1}, 'n_flags': 3, 'conservation': '49 = 48 + 1'}}
 PASS headline_stats_recompute: means/n match cleaned tables
@@ -58,7 +58,7 @@ PASS correlations_recompute_from_cleaned: pairs=10 r/p/q recompute from cleaned 
 PASS group_tests_recompute_from_cleaned: tests=5 p/effect/Holm/pairwise recompute from cleaned table (tol 1e-3)
 PASS conclusions_graded: graded=20/20
 PASS charts_valid: charts=13 node=passed
-PASS report_contains_conclusions: report_chars=13963
+PASS report_contains_conclusions: report_chars=15422
 PASS multiplicity_consistency: adjusted p >= raw p everywhere
 PASS headline_answers_present: asks=7
 VERIFY: PASS
@@ -75,7 +75,7 @@ RUN: status=partial conclusions=20 charts=13 nodes={'passed': 17, 'recovered': 0
 失败时含 `node_failed`/`node_recovered`）写入运行目录的
 `work/events.jsonl`，摘要（事件数、head hash、文件清单）在
 `samples/out/result.json` 的 `event_log` 字段中（n_events=36，
-head=3ea86565f2ed2fc9）；上文控制台输出中的
+head=90cdaa44d84ff541）；上文控制台输出中的
 `PASS event_hash_chain: chain ok, 36 events` 即 verify 对该运行时
 事件链的复算结果。样本事件链证据以 `result.json` 的 `event_log`
 为准，建包 trace 不冒充运行时日志。
@@ -429,3 +429,74 @@ deliverables/任意 contract/required 键与 field_name 等字段名
   VERIFY PASS、字典不被旧报告污染（T25）。
 - samples/selftest.py：T1–T32 全部 PASS（新增 T25–T32 共
   17 条断言），末行 SELFTEST: ALL PASS。
+
+## v4 复盘与迭代记录（2026-12-09，版本对照：v1=67.0 → v2=63.3333 → v3=60.3333）
+
+### 归因审计：v2/v3 口径改动逐项对抗验证（v3 代码实测）
+
+纯健壮性改动（复测确认无害，全部保留）：误指目录 guard（exit 3、
+md5 不变）、空输入诚实 partial、case 缺失诚实 partial、build 状态
+持久化与 override 重跑、XLSX 稀疏列位+序列日期、同名表唯一化、
+单列文本不作主表、「无」移出缺失词、中文日期、点名相关对优先
+结论、verify 抓篡改与交叉核对（埋错三类均 FAIL）、
+not_computable 产物填充、O(n²) 预计算与 kNN 子样本、全图 PNG、
+ragged 披露、原始行号、task 文件变体、verify FAIL 必 partial、
+两两事后比较与 CI 进结论、敏感性头条相关检查、分类阈值 ≤30、
+预测变量按点名+|Spearman| 排序、契约键发现扩围、methods 内嵌
+code 段。verify 重算误报面逐项排查（组标签逗号/大小写/空格、
+科学计数法数值、单位后缀值、001/1/2 数字组编码、清洗表回读）
+均未复现误报，verify 口径不动。
+
+口径改动逐项对抗结果（改动 → 对抗证据 → 去留）：
+
+| 改动 | 对抗证据（v3 实测） | v4 去留 |
+|---|---|---|
+| fact 评分「测量列→点名列→行数」 | 6 行站点维度表（5 测量列）胜过 120 行试验表，试验表被当维度嫁接每站首行，status 仍 complete、VERIFY PASS | **回退重构**：多列资格→有测量列→点名门（≥2 列，含字典别名）→行数→点名数→测量列数 |
+| 连接键数值规范化（经测量解析） | 维度键 5mg/5g 双双规范化为 5，5g 行被嫁接 low 标签；缺失键嫁接维度空白行（blankrow） | **回退收窄**：仅纯数字键规范化（001=1 保留），装饰键精确比较；缺失键永不连接；重复键取值不一致占比>0.2 拒连披露 |
+| prior_product 隔离签名 | 合法 QC JSON（checks+verdict 键）被误隔离；隔离文件为唯一数据源时靠恢复分支兜底 | **收紧+兜底**：签名须指纹本 Skill 输出（verdict∈PASS/FAIL 且 checks 为含 check 键的 dict 列表；result 须 skill_version 或三元组+event_log/analysis_plan）；零表时隔离文件与扁平 JSON 兜底读入并披露 |
+| JSON「配置对象不作表」 | dict-of-dicts（subj→记录）与 {"measurements":[...]} wrapper 被吞，整案 partial 仅 1 条结论 | **扩围**：任意键名 record-list wrapper、嵌套列式、dict-of-dicts（加 _key 列）、标量列表均入库；扁平对象仍作 document（零表时兜底单行表） |
+| 单位后缀数值解析 | 剂量列 5mg/10mg/20mg 变 measurement 后 grouping=None、组间检验为空、status 仍 complete | **双角色**：保留 measurement（剂量-反应建模可用），分组候选纳入单位后缀低基数列与低基数整数编码列（001/1/2 分组且互不合并）；分组列不自测 |
+| 分号小数逗号 | 引号小数逗号（逗号 CSV 中 "12,5"）被读成 125，均值 1407（真值约 14） | **扩围**：1–2 位小数位的单逗号按小数点解析（千分位三位组保留），非分号文件亦披露转换数 |
+| 问句切分跳过 Markdown 标题 | 三个问句全写成 ## 标题时 asks 只剩文档标题、状态 not_computable | **修正**：标题行带强任务关键词（是否/差异/相关/趋势/预测…）即作问句，裸标题（# 数据分析任务）仍跳过 |
+| 相关列上限 24 | 30 列宽表中任务以字典中文名「含水率」点名的低方差列被方差排序挤出，结论全是噪声对 | **保留上限、修点名识别**：mentioned 识别扩至数据字典中文别名（全词+首尾双字、停用词过滤），点名列优先保留 |
+| 契约别名扩围 | 分类模型→回归、异常处理→失败分支、意图说明→图表（单字「图」子串）、验证集结果→自检、清洗步骤→DAG 计划 | **纠偏**：分类模型/验证集/交叉验证→分类；异常处理→异常；清洗步骤/预处理→方法；移除裸「验证/核验」；单字别名须锚定字段首尾 |
+| status 口径 | 核心问句未答（grouping=None）时 status 仍 complete | **加严诚实**：coverage 有未答问句即 partial 并在 limitations 点名 |
+| 趋势变量取问句点名列 / headline 按列名重合选证据 / 连接键同义词 / 相关结论补至 8 条 / 问句按。；切分 | 对抗未复现变差（中文别名点名经 alias 识别后趋势与 headline 均正确命中） | 保留 |
+
+### v4 增量（只增不改，对 v1 已正确结论零数值变化）
+
+- 组间结论注脚带每组 n/均值/中位数真值（原 groups 字典数值逐字
+  进 claim）；清洗结论点名标记行（原始行号/列/值，前 5 条）；
+  相关结论带 Pearson r、完整配对 n 与缺失配对数；描述结论带
+  min/max 与 Q1/Q3 及口径注脚；趋势结论带期数、每期 n 范围、
+  首末期均值与聚合口径。全部在既有结论/产物内，未新增产物类型。
+
+### v4 复测结果（全部实测）
+
+- 干净目录主路径：VERIFY PASS（19 项全 PASS），20 结论、13 图、
+  7 问全 answered，status partial 仅 sponsor_notes，事件链
+  head=90cdaa44d84ff541。
+- 与 v1 样本基线逐项对照：守恒 49=48+1；yield Kruskal-Wallis
+  Holm p=8e-08、ε²=0.792056；brix ANOVA p=5e-08、η²=0.551717；
+  fertilizer/temp/humidity Holm p=1.0 未检测到；yield~brix
+  ρ=0.815742（q=0.0）；fertilizer~yield ρ=0.328604（q=0.0859）；
+  temp~humidity ρ=-0.938662（q=0.0）；回归 R²=0.265167（n=46）、
+  humidity β=-0.64292（CI [-1.422924, 0.137083]）、VIF max 7.548、
+  Cook 影响点 1、BP p=0.254；趋势斜率 +0.090087/期、R²=0.022、
+  Spearman ρ=0.142857（p=0.787）。差异面仅为结论注脚增量与
+  v3 已有两两比较/CI（头条数字零变化）。
+- 误指 guard：exit 3，result.json md5 不变。
+- 脏输入目录：旧 artifacts/cleaned_data.csv、旧 result.json、旧
+  report.md 隔离后 fact=data、字典未被旧报告污染、合法
+  data.json（measurements wrapper）正常入库、VERIFY PASS。
+- 埋错三类：改 result 内嵌 p_holm → FAIL
+  result_group_comparisons_match_artifact；改 artifact
+  pearson.r → FAIL correlations_recompute_from_cleaned；改清洗表
+  数值 → headline/组间/相关重算 FAIL；恢复后 PASS。
+- verify 误报形态：组标签含逗号/大小写（"B,1"/a/A）、科学计数
+  数值、单位后缀值、001/1/2 数字组编码，均 VERIFY PASS（含
+  独立 verify 命令）。
+- samples/selftest.py：T1–T42 全部 PASS（新增 T33–T42 共 12 条
+  断言：fact 评分、键不合并/缺失键不连、JSON 两形态、QC 签名、
+  剂量分组、小数逗号、标题问句、别名点名对、契约纠偏、整数
+  编码分组），末行 SELFTEST: ALL PASS。

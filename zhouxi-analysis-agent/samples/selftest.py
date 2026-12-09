@@ -538,6 +538,152 @@ check("T32 tampered pairwise p fails verify", "FAIL group_tests_recompute_from_c
 gc32["tests"][0]["pairwise"][0]["p_holm"] = orig_pw
 json.dump(gc32, open(gp28, "w"), ensure_ascii=False)
 
+# --- T33 fact scoring: wide short dimension must not outrank observations ---
+random.seed(7)
+sites33 = [[f"S{i}", 30 + i * 0.1, 120 + i * 0.2, 100 + i * 10, 5 + i, 1000 + i * 100] for i in range(1, 7)]
+trials33 = []
+for i in range(120):
+    g33 = ["A", "B"][i % 2]; y33 = 10 + (5 if g33 == "B" else 0) + random.gauss(0, 1)
+    trials33.append([f"S{1 + i % 6}", g33, round(y33, 3), round(y33 * 0.5 + random.gauss(0, 0.5), 3)])
+d33, out33, work33, r33, res33 = run_case(
+    {"sites.csv": csv_text(["site", "lat", "lon", "altitude_m", "area_ha", "capacity"], sites33),
+     "trials.csv": csv_text(["site", "group", "yield_kg", "brix"], trials33)},
+    {"case_id": "t33-fact", "output_contract": CONTRACT},
+    task="- 比较 group 的 yield_kg 是否有差异。\n- 分析 yield_kg 与 brix 的相关性。\n- 预测 yield_kg。\n")
+fa33 = json.load(open(os.path.join(out33, "artifacts/field_alignment.json")))
+check("T33 observation table is fact, dimension joined onto it",
+      fa33["fact_table"] == "trials" and fa33["joins"] and fa33["joins"][0]["dim_table"] == "sites"
+      and fa33["joins"][0]["matched"] == 120, str(fa33)[:240])
+
+# --- T34 join keys: unit-decorated keys stay distinct; missing keys never join ---
+random.seed(7)
+rows34 = []
+for i in range(30):
+    code34 = ["5mg", "5g", ""][i % 3]
+    resp34 = 10 + (8 if code34 == "5g" else 0) + random.gauss(0, 0.5)
+    rows34.append([code34, round(resp34, 3), round(resp34 * 2, 3)])
+d34, out34, work34, r34, res34 = run_case(
+    {"dim.csv": "code,treatment_label\n5mg,low\n5g,high\n,blankrow\n",
+     "fact.csv": csv_text(["code", "response", "aux"], rows34)},
+    {"case_id": "t34-key", "output_contract": CONTRACT},
+    task="- 比较 treatment_label 的 response 是否有差异。\n")
+clean34 = open(os.path.join(out34, "artifacts/cleaned_fact.csv")).read()
+check("T34 5mg/5g keys not merged and blank key not grafted",
+      "5g" in clean34 and ",high" in clean34 and "blankrow" not in clean34, clean34[:200])
+
+# --- T35 JSON data shapes: dict-of-dicts and arbitrary wrapper keys ---
+random.seed(7)
+obj35 = {f"subj{i}": {"group": ["A", "B"][i % 2], "score": round(50 + (10 if i % 2 else 0) + random.gauss(0, 2), 3),
+                       "aux": round(i * 1.3, 3)} for i in range(40)}
+d35, out35, work35, r35, res35 = run_case({"data.json": json.dumps(obj35)},
+                                          {"case_id": "t35-jsondict", "output_contract": CONTRACT},
+                                          task="- 比较 group 的 score 是否有差异。\n")
+check("T35 dict-of-dicts JSON ingested as table",
+      res35.get("status") == "complete" and len(res35.get("conclusions", [])) >= 5, str(res35.get("status")))
+obj35b = {"measurements": [{"group": ["A", "B"][i % 2], "score": round(50 + (10 if i % 2 else 0) + random.gauss(0, 2), 3),
+                            "aux": round(i * 1.3, 3)} for i in range(40)], "instrument": "X1"}
+d35b, out35b, work35b, r35b, res35b = run_case({"data.json": json.dumps(obj35b)},
+                                                {"case_id": "t35-jsonwrap", "output_contract": CONTRACT},
+                                                task="- 比较 group 的 score 是否有差异。\n")
+check("T35 measurements-wrapper JSON ingested as table",
+      res35b.get("status") == "complete" and len(res35b.get("conclusions", [])) >= 5, str(res35b.get("status")))
+
+# --- T36 prior-product signatures do not isolate legitimate QC JSON ---
+random.seed(7)
+rows36 = [[["A", "B"][i % 2], round(50 + (10 if i % 2 else 0) + random.gauss(0, 2), 3), round(i * 1.1, 2)] for i in range(40)]
+d36, out36, work36, r36, res36 = run_case(
+    {"data.csv": csv_text(["group", "score", "aux"], rows36),
+     "qc.json": json.dumps({"checks": ["calibration", "blank"], "verdict": "pass", "values": [1.2, 3.4, 5.6]})},
+    {"case_id": "t36-qc", "output_contract": CONTRACT}, task="- 比较 group 的 score 是否有差异。\n")
+inv36 = {e["path"]: e["kind"] for e in res36.get("sources", [])}
+check("T36 QC json with checks/verdict not isolated as prior product",
+      inv36.get("qc.json") != "prior_product", str(inv36))
+
+# --- T37 dose grouping: unit-suffixed dose levels group, weight stays outcome ---
+random.seed(7)
+rows37 = []
+for i in range(60):
+    resp37 = 10 + [0, 5, 12][i % 3] + random.gauss(0, 1)
+    rows37.append([["5mg", "10mg", "20mg"][i % 3], round(resp37, 3), round(resp37 * 0.3, 3)])
+d37, out37, work37, r37, res37 = run_case({"trial.csv": csv_text(["dose", "response", "aux"], rows37)},
+                                          {"case_id": "t37-dose", "output_contract": CONTRACT},
+                                          task="- 比较三组 dose 的 response 是否有差异。\n")
+gc37 = json.load(open(os.path.join(out37, "artifacts/group_comparisons.json")))
+check("T37 dose levels form the grouping factor",
+      gc37["grouping"] == "dose" and any(t["variable"] == "response" and t.get("significant_holm") for t in gc37["tests"]),
+      str(gc37.get("grouping")))
+
+# --- T38 quoted decimal commas in a comma CSV parse as decimals ---
+random.seed(7)
+buf38 = ["group,val,aux"]
+for i in range(40):
+    v38 = 12.5 + (3 if i % 2 else 0) + random.gauss(0, 0.3)
+    buf38.append(f'{"A" if i % 2 == 0 else "B"},"{format(v38, ".2f").replace(".", ",")}",{v38 * 2:.2f}')
+d38, out38, work38, r38, res38 = run_case({"data.csv": "\n".join(buf38) + "\n"},
+                                          {"case_id": "t38-deccomma", "output_contract": CONTRACT},
+                                          task="- 比较 group 的 val 是否有差异。\n")
+desc38 = json.load(open(os.path.join(out38, "artifacts/describe.json")))
+check("T38 quoted decimal comma mean near 14 not 1400",
+      abs(desc38["val"]["mean"] - 14) < 1.0, str(desc38["val"]["mean"]))
+
+# --- T39 heading-form asks are extracted; bare titles are not ---
+random.seed(7)
+rows39 = [[["A", "B"][i % 2], round(50 + (10 if i % 2 else 0) + random.gauss(0, 2), 3), round(i * 1.1, 2)] for i in range(40)]
+task39 = "# 数据分析任务\n\n## 1. 两组 score 是否有差异？\n\n## 2. score 与 aux 的相关性如何？\n\n## 3. 预测 score 需要哪些变量？\n"
+d39, out39, work39, r39, res39 = run_case({"data.csv": csv_text(["group", "score", "aux"], rows39)},
+                                          {"case_id": "t39-headings", "output_contract": CONTRACT}, task=task39)
+cov39 = res39.get("task_coverage", [])
+check("T39 heading asks extracted and answered, title not an ask",
+      len(cov39) == 3 and all(c["status"] == "answered" for c in cov39), str([(c["ask"], c["status"]) for c in cov39]))
+
+# --- T40 wide table: dictionary-alias asked pair survives the 24-column cap ---
+random.seed(7)
+cols40 = [f"x{i}" for i in range(28)] + ["moisture_pct", "yield_kg"]
+buf40 = [",".join(cols40)]
+for i in range(80):
+    vals40 = [random.gauss(0, 10) for _ in range(28)]
+    m40 = 20 + random.gauss(0, 0.05); y40 = 5 + (m40 - 20) * 40 + random.gauss(0, 0.3)
+    buf40.append(",".join(f"{v:.4f}" for v in vals40) + f",{m40:.4f},{y40:.4f}")
+d40, out40, work40, r40, res40 = run_case(
+    {"wide.csv": "\n".join(buf40) + "\n",
+     "dictionary.md": "moisture_pct 含水率，单位 %，范围 0-100。\nyield_kg 产量，单位 kg。\n"},
+    {"case_id": "t40-wide", "output_contract": CONTRACT},
+    task="- 分析含水率与产量的相关性。\n- 预测产量。\n")
+pairs40 = {(p.get("x"), p.get("y")) for p in res40.get("correlations", []) if isinstance(p, dict)}
+check("T40 alias-named pair computed and leads correlation conclusions",
+      ("moisture_pct", "yield_kg") in pairs40
+      and any(c["kind"] == "correlation" and "moisture_pct" in c["claim"] for c in res40.get("conclusions", [])),
+      str(sorted(pairs40)[:3]))
+
+# --- T41 contract aliases: no substring misfills ---
+random.seed(7)
+rows41 = [[["A", "B"][i % 2], round(50 + (10 if i % 2 else 0) + random.gauss(0, 2), 3), round(i * 1.1, 2)] for i in range(40)]
+contract41 = ["分类模型", "异常处理", "意图说明", "验证集结果", "清洗步骤", "conclusions"]
+d41, out41, work41, r41, res41 = run_case({"data.csv": csv_text(["group", "score", "aux"], rows41)},
+                                          {"case_id": "t41-alias", "output_contract": contract41},
+                                          task="- 比较 group 的 score 是否有差异。\n")
+check("T41 分类模型 maps to classification, 异常处理 to anomalies",
+      isinstance(res41.get("分类模型"), dict) and "models" in res41["分类模型"]
+      and isinstance(res41.get("异常处理"), list), str(res41.get("分类模型"))[:80])
+check("T41 意图说明 is honest null, not charts",
+      res41.get("意图说明") is None and "意图说明" in res41.get("unfilled_contract_fields", []),
+      str(res41.get("意图说明"))[:80])
+
+# --- T42 integer-coded grouping factor (001/1/2 stay distinct groups) ---
+random.seed(5)
+rows42 = []
+for i in range(60):
+    g42 = ["001", "1", "2"][i % 3]; v42 = 10 + [0, 5, 9][i % 3] + random.gauss(0, 1)
+    rows42.append([g42, round(v42, 3), round(v42 * 2, 3)])
+d42, out42, work42, r42, res42 = run_case({"data.csv": csv_text(["grp", "val", "aux"], rows42)},
+                                          {"case_id": "t42-intcode", "output_contract": CONTRACT},
+                                          task="- 比较 grp 的 val 差异。\n")
+gc42 = json.load(open(os.path.join(out42, "artifacts/group_comparisons.json")))
+check("T42 integer-coded grp groups with 001/1/2 distinct",
+      gc42["grouping"] == "grp" and gc42["tests"]
+      and set(gc42["tests"][0]["groups"].keys()) == {"001", "1", "2"}
+      and "VERIFY: PASS" in r42.stdout, str(gc42.get("grouping")))
+
 print()
 if FAIL:
     print(f"SELFTEST: FAIL ({len(FAIL)}): {FAIL}"); sys.exit(1)

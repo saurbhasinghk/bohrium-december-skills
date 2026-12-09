@@ -16,7 +16,7 @@ from dag_engine import Dag, Node
 import stats_core as S
 import report_builder as R
 
-VERSION = "zhouxi-event-notebook-1.2"
+VERSION = "zhouxi-event-notebook-1.3"
 # NOTE: "无" is deliberately NOT a missing token: in Chinese research tables
 # 有/无 is a legitimate binary category; numeric parsing already maps any
 # non-numeric cell to None, so numeric missing handling is unaffected.
@@ -53,6 +53,15 @@ def parse_number(v):
         return float(v) if not (isinstance(v, float) and math.isnan(v)) else None
     s = str(v).strip()
     if s.lower() in MISS_TOKENS: return None
+    # decimal comma ("12,5" = 12.5) vs thousands separator ("1,000" = 1000):
+    # a single comma followed by 1-2 digits is a decimal comma (quoted CSV /
+    # TSV cells carry these too, not only semicolon files); comma groups of
+    # exactly three digits are thousands separators. Stripping every comma
+    # would silently read 12,5 as 125.
+    s_nopct = s[:-1].strip() if s.endswith("%") else s
+    if re.fullmatch(r"[+-]?\d+,\d{1,2}", s_nopct):
+        try: return float(s_nopct.replace(",", "."))
+        except Exception: pass
     s2 = s.replace(",", "").replace("%", "")
     try: return float(s2)
     except Exception: pass
@@ -61,7 +70,11 @@ def parse_number(v):
     # and prose from ever parsing as numbers
     m = _NUM_UNIT_RE.match(s)
     if m:
-        try: return float(m.group(1).replace(",", ""))
+        g = m.group(1)
+        if re.fullmatch(r"[+-]?\d+,\d{1,2}", g):
+            try: return float(g.replace(",", "."))
+            except Exception: return None
+        try: return float(g.replace(",", ""))
         except Exception: return None
     return None
 
@@ -314,8 +327,11 @@ def column_roles(cols, rows):
             role = "categorical"
         else:
             role = "text"
+        unit_hits = sum(1 for v in nonmiss
+                        if (m := _NUM_UNIT_RE.match(str(v).strip())) and m.group(2))
         roles[c] = {"role": role, "n_nonmissing": len(nonmiss), "n_missing": n - len(nonmiss),
-                    "n_unique": uniq, "numeric_rate": round(len(num_ok) / max(len(nonmiss), 1), 4)}
+                    "n_unique": uniq, "numeric_rate": round(len(num_ok) / max(len(nonmiss), 1), 4),
+                    "unit_suffixed_rate": round(unit_hits / max(len(nonmiss), 1), 4)}
     return roles
 
 def numeric_col(rows, c):
@@ -333,20 +349,49 @@ def exact_col_match(name, cols):
         if toks(c) == nt: return c
     return None
 
-def mentioned_cols(task_text, cols):
-    """Columns mentioned in task text by exact name or token-boundary match."""
+_ALIAS_STOPWORDS = {"单位", "范围", "取值", "说明", "字段", "变量", "数据", "类型",
+                    "备注", "含义", "定义", "名称", "描述", "编号", "方式",
+                    "中文", "英文", "列名", "表头", "内容", "信息"}
+def _dictionary_alias_tokens(dictionary, col):
+    """Chinese alias tokens for a column from its data-dictionary line.
+
+    Tasks often name a column by its Chinese label ("含水率") while the
+    table header is latin ("moisture_pct"); without alias matching the
+    asked column is invisible to mention-based selection (correlation
+    cap, asked pairs, target/grouping picks) and can be dropped."""
+    ent = (dictionary or {}).get(col)
+    if not ent: return []
+    text = ent.get("text", "") if isinstance(ent, dict) else str(ent)
+    toks = []
+    for run in re.findall(r"[\u4e00-\u9fff]{2,}", text):
+        cands = [run]
+        if len(run) >= 3:
+            cands += [run[:2], run[-2:]]
+        for t in cands:
+            if t not in _ALIAS_STOPWORDS and t not in toks:
+                toks.append(t)
+    return toks
+
+def mentioned_cols(task_text, cols, dictionary=None):
+    """Columns mentioned in task text by exact name, token-boundary match,
+    or data-dictionary Chinese alias."""
     hits = []
     low = task_text.lower()
     for c in sorted(cols, key=len, reverse=True):
         cl = c.lower()
+        hit = False
         if cl in low:
             # boundary check for latin names to avoid substring traps
             idx = low.find(cl)
             before = low[idx-1] if idx > 0 else " "
             after = low[idx+len(cl)] if idx+len(cl) < len(low) else " "
             if re.search(r"[a-z0-9_]", cl):
-                if (before.isalnum() or before == "_") or (after.isalnum() or after == "_"):
-                    continue
+                hit = not ((before.isalnum() or before == "_") or (after.isalnum() or after == "_"))
+            else:
+                hit = True
+        if not hit and dictionary:
+            hit = any(t in task_text for t in _dictionary_alias_tokens(dictionary, c))
+        if hit:
             hits.append(c)
     return hits
 
@@ -426,6 +471,43 @@ _ARTIFACT_JSON = {"verification.json", "dag_plan.json", "step_ledger.json", "lin
                   "data_dictionary.json", "field_alignment.json", "chart_specs.json",
                   "chart_conclusion_map.json", "task_coverage.json", "headline_answers.json",
                   "uncertainty_summary.json", "sql_reconciliation.json", "chart_data_fallback.json"}
+def _json_records(obj):
+    """Records from a JSON payload, or None if it is not data-shaped.
+
+    Data shapes: a list of records; columnar {"col": [v, ...]}; a wrapper
+    object holding a record list under any key ({"measurements": [...]} —
+    key names vary by instrument, a fixed key list silently swallows
+    legitimate tables); a wrapper holding a columnar object; and a
+    dict-of-dicts ({"subj1": {...}, "subj2": {...}}), keyed by record id.
+    A flat scalar object stays a document/config (None)."""
+    if isinstance(obj, list):
+        return obj
+    if not isinstance(obj, dict) or not obj:
+        return None
+    if all(isinstance(v, list) for v in obj.values()):
+        nmax = max(len(v) for v in obj.values())
+        return [{k: (v[i] if i < len(v) else None) for k, v in obj.items()} for i in range(nmax)]
+    # wrapper: prefer known keys, else the longest list-of-dicts value
+    best = None
+    for kk in ("data", "records", "rows", "items", "results", "measurements", "observations"):
+        if isinstance(obj.get(kk), list) and obj[kk] and isinstance(obj[kk][0], dict):
+            return obj[kk]
+    for v in obj.values():
+        if isinstance(v, list) and v and isinstance(v[0], dict):
+            if best is None or len(v) > len(best): best = v
+        elif isinstance(v, dict) and v and all(isinstance(x, list) for x in v.values()):
+            nmax = max(len(x) for x in v.values())
+            return [{k: (x[i] if i < len(x) else None) for k, x in v.items()} for i in range(nmax)]
+    if best is not None:
+        return best
+    if len(obj) >= 2 and all(isinstance(v, dict) for v in obj.values()):
+        return [{"_key": k, **v} for k, v in obj.items()]
+    scalar_lists = [v for v in obj.values() if isinstance(v, list) and len(v) >= 3
+                    and all(not isinstance(x, (dict, list)) for x in v)]
+    if scalar_lists:
+        return [{"value": v} for v in max(scalar_lists, key=len)]
+    return None
+
 def _prior_product(rel, ext, data):
     """Detect this skill's own earlier outputs sitting in the input dir.
 
@@ -445,9 +527,18 @@ def _prior_product(rel, ext, data):
         except Exception:
             obj = None
         if isinstance(obj, dict):
-            if "skill_version" in obj or {"case_id", "conclusions", "unfilled_contract_fields"} <= set(obj):
+            # signatures must fingerprint THIS skill's outputs, not merely
+            # resemble them: a legitimate QC/data JSON may carry "checks"
+            # and "verdict" keys, and a data file may carry case_id +
+            # conclusions; isolating current-case inputs is worse than
+            # ingesting a stale product (the zero-table fallback below
+            # still protects the stale case)
+            if "skill_version" in obj or ({"case_id", "conclusions", "unfilled_contract_fields"} <= set(obj)
+                                          and ({"event_log", "analysis_plan", "contract_fields"} & set(obj))):
                 return "prior result.json (skill output signature)"
-            if {"checks", "verdict"} <= set(obj):
+            if ({"checks", "verdict"} <= set(obj) and obj.get("verdict") in ("PASS", "FAIL")
+                    and isinstance(obj.get("checks"), list)
+                    and all(isinstance(c, dict) and "check" in c for c in obj["checks"])):
                 return "prior verification.json (skill output signature)"
     if ext == ".md":
         first = data.decode("utf-8", "ignore").lstrip().splitlines()[:1]
@@ -466,6 +557,8 @@ def n_ingest(ctx):
             if ap.startswith(os.path.abspath(ctx.work)): continue
             files.append(p)
     ntab = 0
+    deferred_json = []   # flat JSON objects held as documents (fallback source)
+    prior_paths = []     # isolated prior products (fallback source)
     case_abs = os.path.abspath(ctx.args.case) if ctx.args.case else None
     for p in files:
         if case_abs and os.path.abspath(p) == case_abs:
@@ -483,6 +576,7 @@ def n_ingest(ctx):
         pp = _prior_product(rel, ext, data)
         if pp:
             entry.update(kind="prior_product", note=pp + "; excluded from data tables and dictionary sources")
+            prior_paths.append((p, rel, ext))
             ctx.inventory.append(entry); continue
         try:
             if ext in (".csv", ".tsv", ".txt", ".dat", ".ssv", ".tab"):
@@ -496,6 +590,12 @@ def n_ingest(ctx):
                 if ragged:
                     entry["ragged_rows"] = ragged
                     ctx.limitations.append(f"表 {rel} 有 {ragged} 行字段数与表头不一致，缺字段按空、超字段已截断并在此披露。")
+                if delim != ";" and hdr and rows:
+                    n_dc = sum(1 for r in rows for v in r.values()
+                               if re.fullmatch(r"[+-]?\d+,\d{1,2}%?", str(v).strip()))
+                    if n_dc:
+                        entry["decimal_comma_cells"] = n_dc
+                        ctx.limitations.append(f"表 {rel} 有 {n_dc} 个小数逗号数值（如 12,5），已按小数点解析（12.5）并在此披露；千分位逗号组（1,000）仍按千分位解析。")
                 if hdr and rows and ext in (".txt", ".dat") and len(hdr) < 2:
                     # a single-column text file is prose notes, not a data table
                     entry.update(kind="document", note="single-column text treated as document, not a table")
@@ -546,20 +646,13 @@ def n_ingest(ctx):
                     recs = [json.loads(line) for line in txt.splitlines() if line.strip()]
                 else:
                     obj = json.loads(txt)
-                    if isinstance(obj, list):
-                        recs = obj
-                    elif isinstance(obj, dict) and obj and all(isinstance(v, list) for v in obj.values()):
-                        # columnar JSON {"col": [v, ...]} transposes to rows
-                        nmax = max(len(v) for v in obj.values())
-                        recs = [{k: (v[i] if i < len(v) else None) for k, v in obj.items()} for i in range(nmax)]
-                    elif isinstance(obj, dict):
-                        for kk in ("data", "records", "rows", "items", "results"):
-                            if isinstance(obj.get(kk), list):
-                                recs = obj[kk]; break
+                    recs = _json_records(obj)
                     if recs is None:
                         # a lone JSON object (config/metadata) is a document,
-                        # not a one-row data table
+                        # not a one-row data table; it is reconsidered only
+                        # if no real table exists anywhere (see fallback)
                         entry.update(kind="document", note="JSON object treated as document/config, not a data table")
+                        deferred_json.append((p, rel, obj))
                 if recs is not None:
                     flat = [flatten_json(r) if isinstance(r, dict) else {"value": r} for r in recs]
                     cols = []
@@ -577,6 +670,50 @@ def n_ingest(ctx):
             entry.update(kind="load_error", error=f"{type(e).__name__}: {e}")
             ctx.limitations.append(f"文件 {rel} 读取失败（{type(e).__name__}），已跳过并记录。")
         ctx.inventory.append(entry)
+    if not ctx.tables:
+        # zero-table fallback: isolation/document classification must never
+        # leave a case with data but no table. Reconsider deferred flat
+        # JSON objects as single-row tables, then isolated prior products
+        # (an organizer-shipped artifacts/cleaned_*.csv can be the real
+        # input); every fallback ingest is disclosed in limitations.
+        for p, rel, obj in deferred_json:
+            if isinstance(obj, dict) and len(obj) >= 2:
+                flat = flatten_json(obj)
+                cols = list(flat.keys())
+                rows = [{c: ("" if flat.get(c) is None else str(flat.get(c)).strip()) for c in cols}]
+                name = uniq_table_name(ctx, re.sub(r"[^0-9A-Za-z_\u4e00-\u9fff]", "_", os.path.splitext(os.path.basename(p))[0]))
+                ctx.tables[name] = {"columns": cols, "rows": rows, "source": rel, "encoding": "json"}
+                ctx.limitations.append(f"文件 {rel} 为扁平 JSON 对象且输入中无其他数据表，已按单行数据表读入并在此披露。")
+                ntab += 1
+        if not ctx.tables:
+            for p, rel, ext in prior_paths:
+                try:
+                    data = read_bytes(p)
+                    if ext in (".csv", ".tsv", ".txt", ".dat"):
+                        txt, enc, bad = decode_text(data)
+                        hdr, rows = rows_from_delimited(txt, sniff_delim(txt))
+                        if hdr and rows:
+                            name = uniq_table_name(ctx, re.sub(r"[^0-9A-Za-z_\u4e00-\u9fff]", "_", os.path.splitext(os.path.basename(p))[0]))
+                            ctx.tables[name] = {"columns": hdr, "rows": rows, "source": rel, "encoding": enc, "corrupt_chars": bad}
+                            ctx.limitations.append(f"文件 {rel} 带旧产物签名但输入中无其他数据表，已按当前案例数据表读入并在此披露。")
+                            ntab += 1
+                    elif ext in (".json", ".jsonl"):
+                        txt, enc, bad = decode_text(data)
+                        recs = _json_records(json.loads(txt)) if ext == ".json" else [json.loads(l) for l in txt.splitlines() if l.strip()]
+                        if recs:
+                            flat = [flatten_json(r) if isinstance(r, dict) else {"value": r} for r in recs]
+                            cols = []
+                            for r in flat:
+                                for k in r:
+                                    if k not in cols: cols.append(k)
+                            rows = [{c: ("" if r.get(c) is None else str(r.get(c)).strip()) for c in cols} for r in flat]
+                            if rows and cols:
+                                name = uniq_table_name(ctx, re.sub(r"[^0-9A-Za-z_\u4e00-\u9fff]", "_", os.path.splitext(os.path.basename(p))[0]))
+                                ctx.tables[name] = {"columns": cols, "rows": rows, "source": rel, "encoding": enc}
+                                ctx.limitations.append(f"文件 {rel} 带旧产物签名但输入中无其他数据表，已按当前案例数据表读入并在此披露。")
+                                ntab += 1
+                except Exception:
+                    continue
     if not ctx.tables:
         raise ValueError("no parseable tables found in input")
     return {"files_inventoried": len(ctx.inventory), "tables": {k: len(v["rows"]) for k, v in ctx.tables.items()},
@@ -655,10 +792,16 @@ def _key_canon(name):
     n = re.sub(r"[_\-\s]", "", str(name).lower())
     return "KEY" if n in _KEY_SYNONYMS else n
 def _key_value(v):
-    """Canonical join-key value: numeric keys compare numerically (001 == 1)."""
+    """Canonical join-key value: PURE numeric keys compare numerically
+    (001 == 1 == 1.0). Unit-suffixed or otherwise decorated keys compare
+    as exact strings — "5mg", "5g" and "5" are different dose keys, and
+    canonicalizing them through the measurement parser would merge
+    distinct dimension rows and graft the wrong attributes."""
     s = str(v).strip()
-    num = parse_number(s)
-    if num is not None:
+    if re.fullmatch(r"[+-]?\d{1,3}(,\d{3})+(\.\d+)?", s):
+        s = s.replace(",", "")
+    if re.fullmatch(r"[+-]?\d+(\.\d+)?", s):
+        num = float(s)
         return str(int(num)) if abs(num - round(num)) < 1e-9 else repr(num)
     return s
 
@@ -669,20 +812,31 @@ def n_align_join(ctx):
         wjson(ctx, "artifacts/field_alignment.json", {"fact_table": "", "joins": [],
               "status": "not_computable", "reason": "no parseable tables"})
         return {"_status": "not_computable", "reason": "no parseable tables"}
-    # fact table: the analyzable table wins — measurement columns first, then
-    # task-mentioned columns, then rows (a dimension/lookup table or a
-    # 1-column notes table must never become the analysis fact, and a row
-    # count tie must not be decided by filename order)
+    # fact table: the analyzable observation table wins. Scoring order:
+    # multi-column eligibility, having measurement columns, a task-mention
+    # gate (>=2 mentioned columns — tasks name the fact's outcome/group/
+    # predictors, rarely two dimension columns), then ROW COUNT, then
+    # mentioned/measurement counts. Measurement-count-first (v3) let a
+    # wide-but-short dimension table (6 sites x 5 numeric attributes)
+    # outrank the 120-row observation table and graft one arbitrary
+    # observation row per site onto it; rows are the strongest generic
+    # fact signal once eligibility and the mention gate are applied.
     def fact_score(k):
         t = ctx.tables[k]; roles = t.get("roles", {})
         n_meas = sum(1 for c in t["columns"] if roles.get(c, {}).get("role") == "measurement")
-        n_mentioned = len(mentioned_cols(ctx.task_text, t["columns"]))
-        return (n_meas, n_mentioned, len(t["rows"]), len(t["columns"]))
+        n_mentioned = len(mentioned_cols(ctx.task_text, t["columns"], getattr(ctx, "dictionary", None)))
+        eligible = 1 if len(t["columns"]) >= 2 else 0
+        has_meas = 1 if n_meas >= 1 else 0
+        mention_gate = 1 if n_mentioned >= 2 else 0
+        return (eligible, has_meas, mention_gate, len(t["rows"]), n_mentioned, n_meas, len(t["columns"]))
     names = sorted(ctx.tables, key=fact_score, reverse=True)
     ctx.fact = names[0]
-    fact_selection = {k: {"measurement_columns": fact_score(k)[0],
-                          "task_mentioned_columns": fact_score(k)[1],
-                          "rows": fact_score(k)[2]} for k in names}
+    fact_selection = {k: {"eligible_multicolumn": fact_score(k)[0],
+                          "has_measurement": fact_score(k)[1],
+                          "mention_gate_ge2": fact_score(k)[2],
+                          "rows": fact_score(k)[3],
+                          "task_mentioned_columns": fact_score(k)[4],
+                          "measurement_columns": fact_score(k)[5]} for k in names}
     joins = []; rejected = []
     if len(names) > 1:
         fact = ctx.tables[ctx.fact]
@@ -699,28 +853,46 @@ def n_align_join(ctx):
                     ovals = set(_key_value(r.get(oc)) for r in ot["rows"] if not is_missing(r.get(oc)))
                     if not fvals or not ovals: continue
                     contain = len(fvals & ovals) / max(len(ovals), 1)
-                    dup = len(ot["rows"]) - len(ovals)
+                    dup = sum(1 for r in ot["rows"] if not is_missing(r.get(oc))) - len(ovals)
                     cand = {"fact_col": fc, "dim_col": oc, "containment": round(contain, 4),
                             "dim_duplicate_keys": dup, "match_basis": basis}
                     if best is None or contain > best["containment"]: best = cand
             if best and best["containment"] >= 0.5:
-                idx = {}
-                for r in ot["rows"]:
-                    k = _key_value(r.get(best["dim_col"]))
-                    if k not in idx: idx[k] = r
                 add_cols = [c for c in ot["columns"] if c != best["dim_col"] and c not in fact["columns"]]
+                # missing keys never join: a blank fact key must not graft
+                # the dimension's blank-key row. Duplicate dimension keys
+                # whose added-column values disagree make a first-match
+                # join arbitrary (the classic fact/dimension swap); join
+                # only when inconsistency is rare, and disclose it either way.
+                idx = {}; inconsistent = set()
+                for r in ot["rows"]:
+                    if is_missing(r.get(best["dim_col"])): continue
+                    k = _key_value(r.get(best["dim_col"]))
+                    if k not in idx:
+                        idx[k] = r
+                    elif tuple(str(r.get(c, "")) for c in add_cols) != tuple(str(idx[k].get(c, "")) for c in add_cols):
+                        inconsistent.add(k)
+                incons_ratio = len(inconsistent) / max(len(idx), 1)
+                if incons_ratio > 0.2:
+                    rejected.append({"dim_table": other, **best,
+                                     "inconsistent_duplicate_keys": len(inconsistent),
+                                     "reason": "dimension key is not unique and duplicate keys disagree on joined values; first-match join would graft arbitrary rows"})
+                    continue
                 matched = 0
                 for r in fact["rows"]:
-                    m = idx.get(_key_value(r.get(best["fact_col"])))
+                    m = None if is_missing(r.get(best["fact_col"])) else idx.get(_key_value(r.get(best["fact_col"])))
                     if m:
                         matched += 1
                         for c in add_cols: r[c] = m.get(c, "")
                     else:
                         for c in add_cols: r[c] = ""
                 fact["columns"] += add_cols
+                if inconsistent:
+                    ctx.limitations.append(f"维度表 {other} 有 {len(inconsistent)} 个重复键在连接列上取值不一致，已按首行连接并在此披露。")
                 joins.append({"dim_table": other, **best, "matched": matched,
                               "unmatched": len(fact["rows"]) - matched, "added_columns": add_cols,
-                              "key_normalization": "numeric keys canonicalized (001==1), names normalized/synonym-matched"})
+                              "inconsistent_duplicate_keys": len(inconsistent),
+                              "key_normalization": "pure numeric keys canonicalized (001==1); decorated keys (5mg) compare exactly; names normalized/synonym-matched"})
             elif best:
                 rejected.append({"dim_table": other, **best,
                                  "reason": "key containment below 0.5 threshold; join not performed"})
@@ -801,10 +973,21 @@ def n_clean(ctx):
     ev = ctx.store.events[-1]["seq"] if ctx.store.events else 0
     total_in = sum(v["rows_in"] for v in ctx.cleaning.values())
     total_cl = sum(v["rows_cleaned"] for v in ctx.cleaning.values())
+    # name the actual flagged rows (original source row_index + column +
+    # value) so the cleaning claim points at checkable records, not counts
+    named = [a for a in anomalies if a.get("code") in ("OUTLIER_IQR_FLAG", "RANGE_VIOLATION", "DUP_EXACT")]
+    named_text = ""
+    if named:
+        named_text = "标记明细（原始行号/列/值，前 5 条）：" + "；".join(
+            (f"行 {a['row_index']} {a.get('column', '整行')}={a.get('value', a.get('detail', ''))}（{a['code']}）")
+            for a in named[:5]) + (f"；共 {len(named)} 条，全部见 anomalies.json。" if len(named) > 5 else "。")
     add_conclusion(ctx, "cleaning",
-        f"清洗按声明规则执行：共 {total_in} 行入、{total_cl} 行保留，排除 {total_in-total_cl} 行（精确重复）；IQR 异常与字典范围违规只标记不删除，缺失值保留并在各分析步用完整案例。",
+        f"清洗按声明规则执行：共 {total_in} 行入、{total_cl} 行保留，排除 {total_in-total_cl} 行（精确重复）；IQR 异常与字典范围违规只标记不删除，缺失值保留并在各分析步用完整案例。{named_text}",
         {"rows_in": total_in, "rows_cleaned": total_cl, "excluded": total_in-total_cl,
-         "n_anomaly_records": len(anomalies)}, "DUP_EXACT removal + IQR/range flagging",
+         "n_anomaly_records": len(anomalies),
+         "flagged_rows": [{"row_index": a.get("row_index"), "column": a.get("column"),
+                           "value": a.get("value"), "code": a.get("code")} for a in named[:10]]},
+        "DUP_EXACT removal + IQR/range flagging",
         "精确重复删除、异常标记保留，避免静默丢数据；守恒 rows_in = rows_cleaned + excluded 逐表成立。",
         [ev], {"conservation_ok": True})
     return {"tables": ctx.cleaning}
@@ -819,14 +1002,41 @@ def pick_grouping(ctx):
     if override:
         m = exact_col_match(str(override), fact_cols(ctx))
         if m: return m
-    mentioned = mentioned_cols(ctx.task_text, fact_cols(ctx))
-    # among task-mentioned categoricals prefer the one named earliest in the
-    # task text (the comparison subject is usually named first)
+    mentioned = mentioned_cols(ctx.task_text, fact_cols(ctx), getattr(ctx, "dictionary", None))
+    # unit-suffixed low-cardinality measurements ("5mg"/"10mg"/"20mg") are
+    # dual-role: dose-response regression/correlation want them numeric,
+    # but a task asking to compare dose groups needs them as the grouping
+    # factor. They join the grouping candidates (mentioned ones compete
+    # by task position like categoricals; unmentioned ones only when no
+    # categorical candidate exists, so an outcome like "12 kg" weight
+    # never hijacks grouping from a real categorical factor).
+    def dose_like(c):
+        r = roles[c]
+        if r["role"] != "measurement" or r.get("unit_suffixed_rate", 0) < 0.5 or r["n_unique"] > 12:
+            return False
+        cnt = Counter(str(x.get(c)) for x in rows if not is_missing(x.get(c)))
+        return bool(cnt) and min(cnt.values()) >= 3
+    def int_code_like(c):
+        # low-cardinality integer-coded factors (treatment codes 1/2/3,
+        # site codes "001"/"1"/"2") are grouping factors coded as numbers;
+        # float measurements never qualify
+        r = roles[c]
+        if r["role"] != "measurement" or r["n_unique"] > 12 or r["n_unique"] < 2:
+            return False
+        vals = [parse_number(x.get(c)) for x in rows if not is_missing(x.get(c))]
+        if not vals or any(v is None or abs(v - round(v)) > 1e-9 for v in vals):
+            return False
+        cnt = Counter(str(x.get(c)) for x in rows if not is_missing(x.get(c)))
+        return bool(cnt) and min(cnt.values()) >= 3
+    # among task-mentioned grouping candidates prefer the one named
+    # earliest in the task text (the comparison subject is usually first)
     low = ctx.task_text.lower()
-    mentioned_cat = [c for c in mentioned if roles[c]["role"] == "categorical"]
+    mentioned_cat = [c for c in mentioned if roles[c]["role"] == "categorical" or dose_like(c) or int_code_like(c)]
     if mentioned_cat:
         return min(mentioned_cat, key=lambda c: low.find(c.lower()))
     cands = [c for c in fact_cols(ctx) if roles[c]["role"] == "categorical"]
+    if not cands:
+        cands = [c for c in fact_cols(ctx) if dose_like(c) or int_code_like(c)]
     if not cands: return None
     # prefer low-cardinality balanced grouping
     def score(c):
@@ -852,7 +1062,7 @@ def pick_target(ctx, meas):
     if best: return best
     for c in meas:
         if TARGET_HINT.search(c): return c
-    mentioned = [c for c in mentioned_cols(ctx.task_text, fact_cols(ctx)) if c in meas]
+    mentioned = [c for c in mentioned_cols(ctx.task_text, fact_cols(ctx), getattr(ctx, "dictionary", None)) if c in meas]
     if mentioned: return mentioned[0]
     # highest-variance measurement as declared fallback
     if meas:
@@ -899,8 +1109,8 @@ def n_describe(ctx):
     for c, d in list(desc.items())[:3]:
         if d.get("n"):
             add_conclusion(ctx, "descriptive",
-                f"{c}：n={d['n']}，均值 {d['mean']}（95% CI {d.get('mean_ci95')}），中位数 {d['median']}，SD {d['sd']}，IQR 异常 {d['n_iqr_outliers']} 个（缺失 {d['n_missing']}）。",
-                {"column": c, **{k: d[k] for k in ("n", "mean", "mean_ci95", "median", "sd", "n_iqr_outliers", "n_missing")}},
+                f"{c}：n={d['n']}，均值 {d['mean']}（95% CI {d.get('mean_ci95')}），中位数 {d['median']}，SD {d['sd']}，范围 [{d.get('min')}, {d.get('max')}]，IQR [{d.get('q1')}, {d.get('q3')}]，IQR 异常 {d['n_iqr_outliers']} 个（缺失 {d['n_missing']}，口径：清洗后完整案例）。",
+                {"column": c, **{k: d[k] for k in ("n", "mean", "mean_ci95", "median", "sd", "min", "max", "q1", "q3", "n_iqr_outliers", "n_missing")}},
                 "descriptive statistics", "分布形状（偏度/Jarque-Bera）决定后续检验族选择，见 assumptions；均值 CI 为 t 区间。",
                 [ev], {"n": d["n"]})
     return {"columns_described": list(desc.keys())}
@@ -994,6 +1204,7 @@ def n_group_tests(ctx):
     results = []
     if gcol:
         for vcol in meas:
+            if vcol == gcol: continue  # a dose-like grouping is not tested against itself
             groups = group_data(ctx, gcol, vcol)
             if len(groups) < 2: continue
             try:
@@ -1026,12 +1237,20 @@ def n_group_tests(ctx):
                     f"{p['a']} vs {p['b']}（p={p['p_holm']}，{p['effect_size_name']}={p['effect_size']}）" for p in pw_sig) + "。"
             else:
                 pw_text = "两两事后比较经 Holm 校正后无显著对（整体检验与两两定位口径不同，均已披露）。"
+        # per-group raw-unit footnote: the test verdict must travel with
+        # each group's actual n/mean/median so the claim is checkable
+        # without opening the artifact
+        gfoot = ""
+        if isinstance(r.get("groups"), dict) and r["groups"]:
+            gfoot = "各组（n/均值/中位数）：" + "；".join(
+                f"{g}（n={gv.get('n')}，均值 {gv.get('mean')}，中位数 {gv.get('median')}）"
+                for g, gv in r["groups"].items()) + "。"
         if sig:
             claim = (f"{r['variable']} 在 {gcol} 各组间存在统计学差异（{r['test']}，Holm 校正 p={r['p_holm']}，"
-                     f"{r['effect_size_name']}={r['effect_size']}）。{pw_text}差异大小以效应量与 CI 为准，不等同于因果效应。")
+                     f"{r['effect_size_name']}={r['effect_size']}）。{gfoot}{pw_text}差异大小以效应量与 CI 为准，不等同于因果效应。")
         else:
             claim = (f"未检测到 {r['variable']} 在 {gcol} 各组间的统计学差异（{r['test']}，Holm 校正 p={r['p_holm']}，"
-                     f"{r['effect_size_name']}={r['effect_size']}）。{pw_text}这是“未检测到”，不是“无效应”的证明。")
+                     f"{r['effect_size_name']}={r['effect_size']}）。{gfoot}{pw_text}这是“未检测到”，不是“无效应”的证明。")
         add_conclusion(ctx, "group_comparison", claim,
             {"variable": r["variable"], "grouping": gcol, "test": r["test"], "p_value": r["p_value"],
              "p_holm": r["p_holm"], "effect_size_name": r["effect_size_name"], "effect_size": r["effect_size"],
@@ -1059,7 +1278,7 @@ def n_correlations(ctx):
     if len(meas) > 24:
         # pair count grows quadratically; keep task-mentioned columns plus
         # the highest-variance remainder and disclose the truncation
-        mentioned = [c for c in mentioned_cols(ctx.task_text, fact_cols(ctx)) if c in meas]
+        mentioned = [c for c in mentioned_cols(ctx.task_text, fact_cols(ctx), getattr(ctx, "dictionary", None)) if c in meas]
         rest = sorted((c for c in meas if c not in mentioned),
                       key=lambda c: -S.var([v for v in numeric_col(rows, c) if v is not None]))
         kept = mentioned + rest[:max(0, 24 - len(mentioned))]
@@ -1104,16 +1323,18 @@ def n_correlations(ctx):
     ev = ctx.store.events[-1]["seq"]
     # conclusions: task-mentioned pairs first (the asked pair must be answered
     # even when it is weak), then strongest pairs fill up to 8
-    mentioned = set(mentioned_cols(ctx.task_text, fact_cols(ctx)))
+    mentioned = set(mentioned_cols(ctx.task_text, fact_cols(ctx), getattr(ctx, "dictionary", None)))
     ranked = sorted(ok, key=lambda d: -abs(d["spearman"]["r"]))
     asked_pairs = [p for p in ranked if p["x"] in mentioned and p["y"] in mentioned]
     chosen = asked_pairs + [p for p in ranked if p not in asked_pairs]
     for p in chosen[:8]:
         sp = p["spearman"]
         verdict = "BH 校正后仍显著" if p["significant_bh"] else ("仅原始 p 显著、BH 校正后不显著" if p["significant_raw"] else "未检测到显著相关")
+        n_missing_pairs = len(rows) - sp["n"]
         add_conclusion(ctx, "correlation",
-            f"{p['x']} 与 {p['y']}：Spearman ρ={sp['r']}（95% CI {sp['ci95']}，n={sp['n']}），{verdict}（q={p['spearman_q_bh']}）。相关不等于因果。",
+            f"{p['x']} 与 {p['y']}：Spearman ρ={sp['r']}（95% CI {sp['ci95']}，完整配对 n={sp['n']}，缺失配对 {n_missing_pairs}），Pearson r={p['pearson']['r']}，{verdict}（q={p['spearman_q_bh']}）。相关不等于因果。",
             {"x": p["x"], "y": p["y"], "spearman_rho": sp["r"], "ci95": sp["ci95"], "n": sp["n"],
+             "n_rows_total": len(rows), "n_pairs_missing": n_missing_pairs,
              "p_value": sp["p_value"], "q_bh": p["spearman_q_bh"], "pearson_r": p["pearson"]["r"],
              "significant_bh": p["significant_bh"]},
             "Spearman (BH-adjusted family)", "秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。",
@@ -1143,7 +1364,7 @@ def n_regression(ctx):
     predictors = [c for c in meas if c != target]
     # cap predictors for stability: task-mentioned first, then strongest
     # |Spearman| with the target (column order must not drop the true driver)
-    mentioned = [c for c in mentioned_cols(ctx.task_text, fact_cols(ctx)) if c in predictors]
+    mentioned = [c for c in mentioned_cols(ctx.task_text, fact_cols(ctx), getattr(ctx, "dictionary", None)) if c in predictors]
     rest = [c for c in predictors if c not in mentioned]
     def _strength(c):
         xs, ys = [], []
@@ -1234,7 +1455,7 @@ def n_classification(ctx):
         ctx.classification = {"status": "not_computable", "reason": "no classification target with >=3 rows/class or <2 features"}
         wjson(ctx, "artifacts/classification.json", ctx.classification)
         return {"_status": "not_computable", "reason": "no classification target with >=3 rows/class or <2 features"}
-    mentioned = [c for c in mentioned_cols(ctx.task_text, fact_cols(ctx)) if c in cands]
+    mentioned = [c for c in mentioned_cols(ctx.task_text, fact_cols(ctx), getattr(ctx, "dictionary", None)) if c in cands]
     label_like = [c for c in cands if TARGET_HINT.search(c)]
     target = (mentioned + label_like + cands)[0]
     # leakage guard: drop outcome-like measurement columns that define the label
@@ -1282,7 +1503,7 @@ def n_timeseries(ctx):
     vc = None
     for line in ctx.task_text.splitlines():
         if any(k in line.lower() for k in ("趋势", "trend", "时间", "time")):
-            in_line = [c for c in mentioned_cols(line, fact_cols(ctx)) if c in meas]
+            in_line = [c for c in mentioned_cols(line, fact_cols(ctx), getattr(ctx, "dictionary", None)) if c in meas]
             if in_line: vc = in_line[0]; break
     if vc is None:
         vc = getattr(ctx, "target", None) or meas[0]
@@ -1317,10 +1538,10 @@ def n_timeseries(ctx):
     wjson(ctx, "artifacts/timeseries.json", rep)
     ev = ctx.store.events[-1]["seq"]
     add_conclusion(ctx, "time_trend",
-        f"{vc} 按月（{dc}，{periods[0]} 至 {periods[-1]}）呈{direction}趋势：斜率 {rep['trend_slope_per_period']}/期，趋势 R²={rep['trend_r2']}，Spearman 趋势 ρ={sp_trend.get('r')}（p={sp_trend.get('p_value')}）。",
+        f"{vc} 按月（{dc}，{periods[0]} 至 {periods[-1]}，共 {len(periods)} 期，每期 n={min(rep['period_n'].values())}–{max(rep['period_n'].values())}）呈{direction}趋势：斜率 {rep['trend_slope_per_period']}/期，趋势 R²={rep['trend_r2']}，Spearman 趋势 ρ={sp_trend.get('r')}（p={sp_trend.get('p_value')}）；首期均值 {rep['period_means'][0]}、末期均值 {rep['period_means'][-1]}（口径：期均值 OLS，非逐行拟合）。",
         {"value_column": vc, "date_column": dc, "slope_per_period": rep["trend_slope_per_period"],
          "trend_r2": rep["trend_r2"], "spearman_rho": sp_trend.get("r"), "spearman_p": sp_trend.get("p_value"),
-         "periods": periods},
+         "periods": periods, "period_means": rep["period_means"], "period_n": rep["period_n"]},
         "OLS trend on period means + Spearman monotonic check", "先按期聚合再拟合，避免逐行日期噪声主导趋势；秩相关佐证单调性。",
         [ev], {"trend_r2": rep["trend_r2"]})
     return {"periods": len(periods), "direction": direction, "slope": rep["trend_slope_per_period"]}
@@ -1352,7 +1573,7 @@ def n_charts(ctx):
             svg, data = R.errorbar_svg(groups, f"{vcol} 组均值 ±95% CI")
             add("errorbar_group", svg, "mean_ci_errorbar", "效应精度用均值±95%CI 误差棒，与组间检验同源", [vcol, gcol], ("errorbar", groups), data)
         # boxplot for a task-asked measurement when it is not the target
-        asked_meas = [c for c in mentioned_cols(ctx.task_text, fact_cols(ctx)) if c in meas and c != vcol]
+        asked_meas = [c for c in mentioned_cols(ctx.task_text, fact_cols(ctx), getattr(ctx, "dictionary", None)) if c in meas and c != vcol]
         if asked_meas:
             ag = group_data(ctx, gcol, asked_meas[0])
             if len(ag) >= 2:
@@ -1368,7 +1589,7 @@ def n_charts(ctx):
             if x is not None and y is not None: xs.append(x); ys.append(y)
         svg, data = R.scatter_svg(xs, ys, f"{p['x']} vs {p['y']}", p["x"], p["y"])
         add("scatter_top_pair", svg, "scatter", "最强相关对用散点核查单调性与异常点影响", [p["x"], p["y"]], ("scatter", tuple(data["png_points"])), data)
-        mentioned = set(mentioned_cols(ctx.task_text, fact_cols(ctx)))
+        mentioned = set(mentioned_cols(ctx.task_text, fact_cols(ctx), getattr(ctx, "dictionary", None)))
         asked = [q for q in ok if q["x"] in mentioned and q["y"] in mentioned
                  and {q["x"], q["y"]} != {p["x"], p["y"]}]
         if asked:
@@ -1628,10 +1849,23 @@ def extract_asks(task_text):
         # one physical line can carry several asks ("比较A差异。预测B。")
         for seg in re.split(r"[。；;]", line):
             segments.append(seg)
+    _ASK_KW = ("？", "?", "比较", "分析", "清洗", "画", "图", "预测", "回归", "分类", "趋势", "相关", "报告", "说明", "差异", "compare", "analy", "clean", "chart", "predict", "regress", "classif", "trend", "correlat", "report")
     for line in segments:
-        if line.strip().startswith("#"): continue  # markdown title, not an ask
-        s = line.strip().lstrip("-*0123456789.、) ").strip()
-        if len(s) >= 4 and any(k in s for k in ("？", "?", "比较", "分析", "清洗", "画", "图", "预测", "回归", "分类", "趋势", "相关", "报告", "说明", "差异", "compare", "analy", "clean", "chart", "predict", "regress", "classif", "trend", "correlat", "report")):
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            # a markdown heading that itself poses a task ("## 1. 两组
+            # score 是否有差异？") IS an ask; bare titles ("# 数据分析任务")
+            # are not — headings need a strong task keyword, not 分析/报告
+            _HEAD_KW = ("？", "?", "是否", "差异", "相关", "趋势", "预测", "比较", "关系",
+                        "影响", "分布", "异常", "清洗", "分组", "显著", "建模", "回归",
+                        "分类", "compare", "difference", "correlat", "trend", "predict",
+                        "regress", "classif", "group")
+            s = stripped.lstrip("#").strip().lstrip("-*0123456789.、) ").strip()
+            if len(s) >= 4 and any(k in s.lower() for k in _HEAD_KW):
+                if s not in asks: asks.append(s)
+            continue
+        s = stripped.lstrip("-*0123456789.、) ").strip()
+        if len(s) >= 4 and any(k in s for k in _ASK_KW):
             if s not in asks: asks.append(s)
     if not asks and task_text.strip():
         asks = [task_text.strip().splitlines()[0][:200]]
@@ -1671,7 +1905,7 @@ def n_coverage(ctx):
         ans = ""
         # prefer the evidence conclusion that actually addresses the columns
         # named in this ask, not merely the first of the right kind
-        ask_cols = set(mentioned_cols(item["ask"], fact_cols(ctx)))
+        ask_cols = set(mentioned_cols(item["ask"], fact_cols(ctx), getattr(ctx, "dictionary", None)))
         best_id, best_score = None, -1
         for e in item["evidence"]:
             if e in by_id:
@@ -1771,12 +2005,12 @@ ALIASES = {
     "group_comparisons": ["group_comparisons", "group_comparison", "组间比较", "分组比较", "组间差异", "假设检验", "组间检验", "差异分析"],
     "correlations": ["correlations", "correlation", "相关分析", "相关性"],
     "regression": ["regression", "model", "回归", "模型", "预测模型"],
-    "classification": ["classification", "分类", "分类结果"],
+    "classification": ["classification", "分类模型", "分类器", "分类", "分类结果", "验证集", "交叉验证"],
     "charts": ["visualizations", "visualization", "charts", "chart", "figures", "图表", "图表说明", "图表选型", "可视化说明", "可视化", "图形", "图"],
     "report": ["report", "报告", "分析报告"],
     "quality_checks": ["quality_checks", "quality", "checks", "质量检查", "质量与复现", "复现证据", "复现", "校验结果", "质检"],
-    "anomalies": ["anomalies", "anomaly", "异常", "异常说明", "异常值", "缺失值处理", "缺失处理", "缺失值", "重复记录", "重复处理"],
-    "methods": ["methods", "method", "方法", "分析方法", "统计方法", "口径", "清洗规则", "清洗方法", "处理规则", "分析流程", "代码", "code", "analysis_code", "复现命令", "运行命令"],
+    "anomalies": ["anomalies", "anomaly", "异常处理", "异常值处理", "异常", "异常说明", "异常值", "缺失值处理", "缺失处理", "缺失值", "重复记录", "重复处理", "数据清洗", "清洗处理"],
+    "methods": ["methods", "method", "方法", "分析方法", "统计方法", "口径", "清洗规则", "清洗方法", "清洗步骤", "处理步骤", "处理规则", "数据处理", "预处理", "分析流程", "代码", "code", "analysis_code", "复现命令", "运行命令"],
     "conclusions": ["conclusions", "conclusion", "结论", "结论解读", "主要结论", "关键发现"],
     "limitations": ["limitations", "limitation", "限制", "局限", "不确定性说明", "注意事项"],
     "analysis_plan": ["analysis_plan", "plan", "分析计划", "分析步骤", "步骤", "dag", "执行计划"],
@@ -1786,11 +2020,11 @@ ALIASES = {
     "task_coverage": ["task_coverage", "coverage", "任务覆盖", "逐条回答", "直接答案", "headline_answers"],
     "uncertainty": ["uncertainty", "uncertainty_summary", "不确定性汇总", "结论强度", "不确定性"],
     "chart_conclusion_map": ["chart_conclusion_map", "图表结论对应", "图表与结论对应", "图表结论"],
-    "failure_branches": ["failure_branches", "failures", "失败分支", "恢复分支", "异常处理"],
+    "failure_branches": ["failure_branches", "failures", "失败分支", "恢复分支", "失败处理"],
     "dictionary": ["data_dictionary", "dictionary", "数据字典", "字段字典", "字段映射", "field_alignment", "字段说明", "字段定义", "变量说明"],
     "profile": ["profile", "数据概况", "数据画像", "字段语义", "数据结构"],
     "timeseries": ["timeseries", "time_series", "趋势", "时间趋势"],
-    "verification": ["verification", "复算", "验证", "核验"],
+    "verification": ["verification", "复算", "复核", "自检", "verify", "self_check"],
 }
 def semantic_values(ctx):
     dag_sum = getattr(ctx, "dag_summary", {})
@@ -1853,6 +2087,10 @@ def match_field(field, sem):
                 if re.fullmatch(r"[a-z_]+", a) and len(a) <= 4:
                     if not re.search(r"(?<![a-z])" + re.escape(a) + r"(?![a-z])", f):
                         continue
+                # single-character aliases (e.g. 图) must anchor the field:
+                # "意图说明" contains 图 but is not a charts field
+                if len(a) == 1 and not (f.startswith(a) or f.endswith(a)):
+                    continue
                 if len(a) > best_len:
                     best_len = len(a); best = sem_key
     return best
@@ -1893,7 +2131,16 @@ def build_result(ctx):
     hard_fail = any(n["status"] == "failed" for n in getattr(ctx, "dag_summary", {}).get("nodes", {}).values())
     fact_n = len(ctx.cleaned.get(ctx.fact, [])) if getattr(ctx, "fact", "") else 0
     verify_failed = getattr(ctx, "verification", {}).get("verdict") == "FAIL"
-    if result["unfilled_contract_fields"] or hard_fail or getattr(ctx, "case_problems", []) or fact_n == 0 or verify_failed:
+    # honest status: a deliverable whose own task-coverage ledger leaves
+    # asks unanswered must not claim "complete"
+    unanswered = [c for c in getattr(ctx, "coverage", []) if c.get("status") != "answered"]
+    if unanswered:
+        note = ("任务问句未全部回答：" + "；".join(
+            f"「{c.get('ask', '')[:40]}」状态 {c.get('status')}" for c in unanswered[:4]) + "，状态记为 partial。")
+        if note not in ctx.limitations:
+            ctx.limitations.append(note)
+        result["limitations"] = ctx.limitations
+    if result["unfilled_contract_fields"] or hard_fail or getattr(ctx, "case_problems", []) or fact_n == 0 or verify_failed or unanswered:
         result["status"] = "partial"
     wjson(ctx, "result.json", result)
     return result

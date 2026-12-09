@@ -2,7 +2,7 @@
   {
     "ask": "清洗数据：处理缺失、重复与异常，账目可复核",
     "status": "answered",
-    "direct_answer": "清洗按声明规则执行：共 49 行入、48 行保留，排除 1 行（精确重复）；IQR 异常与字典范围违规只标记不删除，缺失值保留并在各分析步用完整案例。",
+    "direct_answer": "清洗按声明规则执行：共 49 行入、48 行保留，排除 1 行（精确重复）；IQR 异常与字典范围违规只标记不删除，缺失值保留并在各分析步用完整案例。标记明细（原始行号/列/值，前 5 条）：行 48 整行=exact duplicate of row 5（DUP_EXACT）；行 30 yield_kg=28.5（OUTLIER_IQR_FLAG）；行 30 yield_kg=28.5（RANGE_VIOLATION）。",
     "evidence": [
       "C01"
     ]
@@ -10,7 +10,7 @@
   {
     "ask": "比较三种 irrigation 的 yield_kg 是否有差异，给出效应量与不确定度",
     "status": "answered",
-    "direct_answer": "yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。两两事后比较（Holm 校正）显著对：drip vs sprinkler（p=3.318e-05，rank-biserial r=0.875）；drip vs flood（p=4.47e-06，rank-biserial r=1.0）；sprinkler vs flood（p=4.47e-06，Cohen d=2.261791）。差异大小以效应量与 CI 为准，不等同于因果效应。",
+    "direct_answer": "yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。各组（n/均值/中位数）：drip（n=16，均值 9.515，中位数 8.43）；sprinkler（n=15，均值 6.992，中位数 6.89）；flood（n=15，均值 5.701333，中位数 5.71）。两两事后比较（Holm 校正）显著对：drip vs sprinkler（p=3.318e-05，rank-biserial r=0.875）；drip vs flood（p=4.47e-06，rank-biserial r=1.0）；sprinkler vs flood（p=4.47e-06，Cohen d=2.261791）。差异大小以效应量与 CI 为准，不等同于因果效应。",
     "evidence": [
       "C05",
       "C06",
@@ -22,7 +22,7 @@
   {
     "ask": "分析 yield_kg 与 brix、fertilizer_kg 的相关性",
     "status": "answered",
-    "direct_answer": "yield_kg 与 brix：Spearman ρ=0.815742（95% CI [0.68848, 0.894271]，n=46），BH 校正后仍显著（q=0.0）。相关不等于因果。",
+    "direct_answer": "yield_kg 与 brix：Spearman ρ=0.815742（95% CI [0.68848, 0.894271]，完整配对 n=46，缺失配对 2），Pearson r=0.418209，BH 校正后仍显著（q=0.0）。相关不等于因果。",
     "evidence": [
       "C10",
       "C11",
@@ -46,7 +46,7 @@
   {
     "ask": "按 harvest_date 分析 yield_kg 的时间趋势",
     "status": "answered",
-    "direct_answer": "yield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051，Spearman 趋势 ρ=0.142857（p=0.78717201）。",
+    "direct_answer": "yield_kg 按月（harvest_date，2026-03 至 2026-08，共 6 期，每期 n=7–8）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051，Spearman 趋势 ρ=0.142857（p=0.78717201）；首期均值 7.0175、末期均值 7.1025（口径：期均值 OLS，非逐行拟合）。",
     "evidence": [
       "C20"
     ]

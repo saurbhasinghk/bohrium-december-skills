@@ -35,9 +35,14 @@ with every gap named in `limitations`.
 
 **Input isolation**: the input dir may carry this skill's own earlier
 outputs (a stale `result.json`, `artifacts/cleaned_*.csv`, a previous
-`report.md`). Ingest inventories them as `prior_product` and never
-parses them as data tables or dictionary sources, so a stale cleaned
-table can never outrank the real input as the fact table. Rerunning
+`report.md`). Ingest inventories files matching this skill's own
+output signatures as `prior_product` and never parses them as data
+tables or dictionary sources, so a stale cleaned table can never
+outrank the real input as the fact table; signatures fingerprint the
+skill's outputs specifically, so legitimate current-case files (a QC
+JSON with `checks`/`verdict` keys, a data file named `result.json`)
+are still ingested, and if isolation would leave zero tables the
+isolated files are reconsidered as data with disclosure. Rerunning
 into the same `--out` also purges stale `cleaned_*.csv`/chart files
 from the previous run before writing new ones.
 
@@ -139,10 +144,17 @@ never matches `response_time`).
 - **Ingest**: recursive inventory with SHA-256 per file; CSV/TSV/TXT/
   DAT/SSV with delimiter sniffing and UTF-8 → GB18030 → latin-1
   decoding (encoding and corrupt-char count recorded); semicolon
-  files parse decimal commas as decimals; XLSX all sheets; SQLite
+  files parse decimal commas as decimals, and quoted decimal-comma
+  cells (`"12,5"`) in comma/TSV files parse as decimals too
+  (thousands groups `1,000` stay thousands; conversions disclosed);
+  XLSX all sheets; SQLite
   tables+views read-only with schema and a `SELECT` reconciliation
-  log; JSON records/columnar JSON/JSONL flattened (a lone JSON
-  config object is a document, not a table). Unit-suffixed numbers
+  log; JSON records/columnar JSON/JSONL flattened, including wrapper
+  objects holding a record list under any key
+  (`{"measurements": [...]}`) and dict-of-dicts keyed by record id
+  (a lone flat JSON config object is a document, not a table, and is
+  reconsidered as a single-row table only if no real table exists).
+  Unit-suffixed numbers
   (`12.3 kg`, `5%`) parse as measurements. `case.json` itself is the
   contract carrier, never ingested as a data table; prior skill
   outputs in the input dir are isolated as `prior_product`.
@@ -153,12 +165,23 @@ never matches `response_time`).
   measurement / text) keep IDs and dates out of measurement
   statistics; identifier-named columns stay identifiers even when
   keys repeat (repeated measures). The fact table is scored by
-  measurement columns, then task-mentioned columns, then rows.
-  Cross-table joins match keys by exact, normalized, or synonym
-  names (`sample_id` = `SampleID` = `样本编号`) with numeric key
-  canonicalization (`001` = `1`), require ≥50% value containment,
-  left-join onto the fact table, and report matched/unmatched/
-  duplicate-key counts plus rejected join candidates.
+  multi-column eligibility, having measurement columns, a
+  task-mention gate (≥2 columns named in the task, counting
+  data-dictionary Chinese aliases such as 含水率 → `moisture_pct`),
+  then row count — so a wide-but-short dimension/lookup table never
+  outranks the observation table. The grouping factor may be a
+  categorical column, a unit-suffixed dose column (`5mg`/`10mg`/
+  `20mg`, kept numeric for dose-response modeling), or a
+  low-cardinality integer-coded factor (`001`/`1`/`2` stay distinct
+  groups). Cross-table joins match keys by exact, normalized, or
+  synonym names (`sample_id` = `SampleID` = `样本编号`) with pure
+  numeric key canonicalization (`001` = `1`; decorated keys like
+  `5mg` vs `5g` compare exactly and never merge), require ≥50%
+  value containment, never join on missing keys, reject joins whose
+  duplicate dimension keys disagree on the joined values (a
+  first-match graft would be arbitrary), left-join onto the fact
+  table, and report matched/unmatched/duplicate-key counts plus
+  rejected join candidates.
 - **Cleaning**: exact duplicates removed (`DUP_EXACT`); IQR outliers
   and dictionary range violations flagged and kept; missing values
   kept and handled per-step by complete cases, with counts disclosed.
@@ -231,7 +254,8 @@ never matches `response_time`).
   `case_id_present` so a wrong `--case` path cannot pass silently);
   `status` is `partial` when a contract field is honestly unfillable,
   a DAG node failed without recovery, the case file is broken, no
-  table was analyzable, or the self-verification gate failed (the
+  table was analyzable, any task ask in the coverage ledger is not
+  fully answered, or the self-verification gate failed (the
   failed checks are named in `limitations` — a deliverable never
   claims `complete` while its own verify says FAIL). The only
   nonzero `--auto` exit is the misdirect guard (exit 3, nothing

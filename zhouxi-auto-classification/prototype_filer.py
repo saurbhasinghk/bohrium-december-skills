@@ -55,9 +55,9 @@ STOP = set("the a an and or of for with in on to from by at is are was were be b
 
 def stem(t):
     """Light Latin stemming (batteries->battery, studies->study,
-    vehicles->vehicle). v4: used ONLY for tag canonicalization and
-    evidence-sentence retrieval — scoring tokens are unstemmed (v1口径).
-    CJK bigrams and short tokens pass through unchanged."""
+    vehicles->vehicle). Used ONLY for tag canonicalization and tag-quote
+    carrying checks — scoring tokens are unstemmed. CJK bigrams and
+    short tokens pass through unchanged."""
     if len(t) <= 3 or re.search(r"[\u4e00-\u9fff]", t): return t
     if t in ("diabetes", "analysis", "thesis", "status", "series", "species"): return t
     if t.endswith("ies") and len(t) > 4: return t[:-3] + "y"
@@ -66,78 +66,8 @@ def stem(t):
     return t
 
 def content_tokens(s):
-    # v4: scoring tokens are unstemmed (v1口径 restored). The v3 light
-    # stemming merged morphological variants inside every TF-IDF vector,
-    # which changed scores/margins batch-wide; v4 keeps stem() only for
-    # tag canonicalization and evidence-sentence retrieval, never scoring.
+    # Scoring tokens are unstemmed; stem() serves tag canonicalization only.
     return [t for t in tokens(s) if t not in STOP]
-
-# Generic research-paraphrase synonyms. v4: this layer is ANNOTATION ONLY.
-# It records which inclusion phrases an item reaches only through a
-# paraphrase/abbreviation (synonym_support_phrases) as review evidence;
-# it never expands scoring vectors and never adds score (v3 did both,
-# which changed the classification口径; v4 restores the v1口径).
-SYNONYMS = {
-    "submersible": ["underwater", "vehicle"],
-    "auv": ["autonomous", "underwater", "vehicle"],
-    "uuv": ["autonomous", "underwater", "vehicle"],
-    "unmanned": ["autonomous"],
-    "driverless": ["autonomous"],
-    "robotic": ["autonomous"],
-    "ocean floor": ["seabed"],
-    "sea floor": ["seabed"],
-    "seafloor": ["seabed"],
-    "ocean bottom": ["seabed"],
-    "bottom topography": ["bathymetry", "seabed"],
-    "acoustic imaging": ["sonar"],
-    "acoustic sensor": ["sonar"],
-    "acoustic sensors": ["sonar"],
-    "echo sounder": ["sonar"],
-    "energy storage": ["battery"],
-    "accumulator": ["battery"],
-    "dietary": ["diet", "nutrition"],
-    "clinical trial": ["randomized", "trial"],
-    "larvae": ["larval"],
-    "dispersion": ["dispersal"],
-    "seabed terrain": ["seabed", "bathymetry"],
-}
-
-def synonym_expansion(normed_text):
-    """Canonical tokens for synonym phrases present in normalized text.
-    Annotation-layer helper only (v4): used to detect synonym-reached
-    inclusion phrases for the review record, never for scoring."""
-    out = []
-    for phrase, canon in SYNONYMS.items():
-        if re.search(r"(?<![\w])" + re.escape(phrase) + r"(?![\w])", normed_text):
-            out += list(canon)
-    return out
-
-def abbreviation_map(texts):
-    """Batch-derived abbreviation expansions: 'autonomous underwater
-    vehicle (AUV)' in any item lets an AUV-only item reach the prototype."""
-    amap = {}
-    for t in texts:
-        for m in re.finditer(r"([A-Za-z][A-Za-z\- ]{4,60}?)\s*\(([A-Z]{2,6})\)", t or ""):
-            abbr = m.group(2).casefold()
-            expansion = content_tokens(m.group(1))
-            if expansion and abbr not in amap: amap[abbr] = expansion
-    return amap
-
-def abbreviation_expansion(normed_text, amap):
-    """Annotation-layer helper only (v4): abbreviation-reached tokens for
-    the synonym-support record, never for scoring."""
-    out = []
-    toks = set(normed_text.split())
-    for abbr, expansion in amap.items():
-        if abbr in toks: out += list(expansion)
-    return out
-
-def annotation_token_set(blob, amap):
-    """Tokens reachable through the synonym/abbreviation annotation layer
-    (direct content tokens plus paraphrase expansions). Used ONLY to
-    record synonym_support_phrases; classification scores never see it."""
-    nt = norm(blob)
-    return set(content_tokens(blob)) | set(synonym_expansion(nt)) | set(abbreviation_expansion(nt, amap))
 
 def slug(s, maxw=8):
     t = unicodedata.normalize("NFKC", str(s or ""))
@@ -408,7 +338,7 @@ def parse_fields(text):
         if m: f[k] = m.group(1).strip()
     if "abstract" not in f and text:
         paras = [p.strip() for p in re.split(r"\n\s*\n", text) if len(p.strip()) > 80]
-        if paras: f["abstract"] = paras[0][:1200]; f["_abstract_source"] = "first_paragraph"
+        if paras: f["abstract"] = paras[0][:1200]
     if "title" not in f and text:
         lines = [l.strip() for l in text.splitlines() if l.strip()]
         if lines and len(lines[0]) < 200 and not lines[0].startswith("["):
@@ -501,17 +431,6 @@ def extract_file(path, rel):
         ym = re.search(r"(\d{4})", info["CreationDate"])
         if ym: fields["year"] = ym.group(1); fields["_src_year"] = "pdf_creation_date_fallback"
     year, ysrc, yevents = extract_year(text, fields)
-    # v4: a year-like token in the filename (li2021_survey.txt) is recorded
-    # as a candidate only and is NOT adopted as the publication year. v3
-    # adopted it, which changed the placement year axis and filename year
-    # segment on inference alone (a filename year may be a download or
-    # project year); v4 restores the v1 honest degradation (unknown-year)
-    # and surfaces the candidate in metadata/naming_basis so a reviewer
-    # can adopt it through metadata_corrections with a cited source.
-    filename_year_candidate = None
-    if year is None:
-        fm = re.search(r"(?<![0-9])(19|20)\d{2}(?![0-9])", Path(rel).stem)
-        if fm: filename_year_candidate = int(fm.group(0))
     version, vsrc = detect_version(text, fields)
     doi = clean_doi(fields.get("doi") or (DOI_RE.search(text).group(0) if text and DOI_RE.search(text) else None))
     rec.update({
@@ -519,7 +438,6 @@ def extract_file(path, rel):
         "encoding": enc, "damaged_ratio": round(damaged, 4), "extraction_note": note,
         "title": fields.get("title"), "authors": fields.get("authors"),
         "year": year, "year_source": ysrc, "year_events": yevents,
-        "filename_year_candidate": filename_year_candidate,
         "venue": fields.get("venue"), "keywords": fields.get("keywords"),
         "abstract": fields.get("abstract"), "doi": doi,
         "doi_valid": bool(doi and re.match(r"^10\.\d{4,9}/\S+$", doi)),
@@ -578,37 +496,19 @@ def centroid(vecs):
         for t, w in v.items(): acc[t] += w
     return {t: w / len(vecs) for t, w in acc.items()}
 
-def _phrase_regex(p):
-    """Word-boundary regex for a normalized phrase, with English plural
-    variants on the last word (battery -> battery/batteries, class ->
-    class/classes) so support/veto matching does not miss plurals."""
-    words = p.split(" ")
-    last = words[-1]
-    if len(last) > 1 and last.endswith("y") and last[-2] not in "aeiou":
-        last_pat = re.escape(last[:-1]) + r"(?:y|ies)"
-    elif re.search(r"(s|x|z|ch|sh)$", last):
-        last_pat = re.escape(last) + r"(?:es)?"
-    else:
-        last_pat = re.escape(last) + r"s?"
-    return r"(?<![\w])" + r"\s+".join([re.escape(w) for w in words[:-1]] + [last_pat]) + r"(?![\w])"
-
 def phrase_present(phrase, normed_text):
     """Word-boundary phrase match (anti-substring). CJK: substring on spaceless."""
     p = norm(phrase)
     if not p: return False
     if re.search(r"[\u4e00-\u9fff]", p):
         return p.replace(" ", "") in normed_text.replace(" ", "")
-    return re.search(_phrase_regex(p), normed_text) is not None
+    return re.search(r"(?<![\w])" + re.escape(p) + r"s?(?![\w])", normed_text) is not None
 
 NEG_CUES = re.compile(r"(?i)\b(not|no|never|without|excluding|exclude|excluded|non|isn't|doesn't|does not|is not|rather than|instead of)\b|不是|不含|排除|非|无")
 def negated_occurrence(phrase, text):
     """True if every occurrence of phrase sits in a negation window."""
     p = norm(phrase); t = norm(text)
-    if not p: return False
-    if re.search(r"[\u4e00-\u9fff]", p):
-        occ = [m.start() for m in re.finditer(re.escape(p.replace(" ", "")), t.replace(" ", ""))]
-    else:
-        occ = [m.start() for m in re.finditer(_phrase_regex(p), t)]
+    occ = [m.start() for m in re.finditer(re.escape(p), t)] if p else []
     if not occ: return False
     for pos in occ:
         window = t[max(0, pos-60):pos]
@@ -618,17 +518,10 @@ def negated_occurrence(phrase, text):
 
 def quote_around(text, term, width=90):
     t = text or ""
-    # Sentence-level evidence first: the sentence that actually carries the
-    # term (plural/stem aware), so the anchor can be checked verbatim
-    # against the source instead of a window around an approximate offset.
-    first = norm(term).split()[0] if norm(term) else ""
-    if first:
-        pat = re.compile(r"(?<![\w])" + re.escape(stem(first)) + r"\w*", re.I)
-        for sent in re.split(r"(?<=[.!?。！？])\s+|\n+", t):
-            s = re.sub(r"\s+", " ", sent).strip()
-            if s and pat.search(norm(s)):
-                return s[:180]
-    raw_m = re.search(re.escape(term.split()[0]), t, re.I) if term.split() else None
+    m = re.search(re.escape(norm(term).split()[0]) if norm(term) else r"$^", norm(t))
+    if not m: return t[:width].strip()
+    # map normalized offset approximately back to raw text by search on raw lower
+    raw_m = re.search(re.escape(term.split()[0]), t, re.I)
     pos = raw_m.start() if raw_m else 0
     s = max(0, pos - width // 2); e = min(len(t), pos + width // 2)
     return re.sub(r"\s+", " ", t[s:e]).strip()
@@ -741,31 +634,20 @@ def build_prototypes(taxonomy, items, tfidf, item_vecs):
             if any(phrase_present(p, head) for p in incl): seeds.append(it["id"])
         id2idx = {it["id"]: i for i, it in enumerate(items)}
         seed_vecs = [item_vecs[id2idx[s]] for s in seeds if s in id2idx]
-        # v4: prototype phrase vector uses direct phrase tokens only (v1
-        # 口径). v3 blended synonym-expansion tokens into the prototype,
-        # shifting every centroid; that scoring change is reverted.
         phrase_vec = tfidf.vec([t for p in incl for t in content_tokens(p) * 3])
         pos = centroid(seed_vecs + ([phrase_vec] if phrase_vec else []))
         neg_phrases = (cat.get("exclusion") or []) + (cat.get("negative_examples") or [])
         neg = tfidf.vec([t for p in neg_phrases for t in content_tokens(p) * 2])
         protos[cat["id"]] = {"positive": pos, "negative": neg, "seeds": seeds,
-                             "top_terms": [t for t, _ in sorted(pos.items(), key=lambda kv: -kv[1])[:12]],
-                             "expansion_seeds": []}
+                             "top_terms": [t for t, _ in sorted(pos.items(), key=lambda kv: -kv[1])[:12]]}
     return protos
-
-# v4 note: the v3 pseudo-relevance-feedback second pass (confident
-# first-pass filings strengthening prototypes) is removed. It changed
-# scores batch-wide after the first pass; v4 classifies in a single pass
-# against seed+phrase prototypes exactly as v1 did. The
-# prototype_expansion_seeds output field is retained (always empty) so
-# the output schema is unchanged.
 
 # Tag facets: research object / method / material, assigned by small
 # generic cue lexicons; everything else defaults to object. Tags are
 # synonym-merged (plural/stem canonical form) and capped per item so the
 # vocabulary cannot explode.
 TAG_METHOD_CUES = set("sonar survey trial model simulation algorithm imaging mapping tracking assay sequencing analysis method measurement experiment observation detection classification prediction sampling monitoring test testing evaluation imaging spectroscopy microscopy chromatography 测绘 试验 模型 检测 分析 方法 测量 模拟 监测 分类".split())
-TAG_MATERIAL_CUES = set("cathode anode electrolyte alloy polymer catalyst coating oxide lithium nickel battery material materials membrane electrode semiconductor composite 材料 催化剂 电解质 正极 负极 合金 聚合物 涂层 电池".split())
+TAG_MATERIAL_CUES = set("cathode anode electrolyte alloy polymer catalyst coating oxide lithium nickel material materials membrane electrode semiconductor composite 材料 催化剂 电解质 正极 负极 合金 聚合物 涂层".split())
 
 def _tag_facet(tag_norm):
     toks = set(tag_norm.split())
@@ -793,15 +675,14 @@ def _quote_carries_tag(quote, tag):
     return bool(ttoks) and ttoks <= qtoks
 
 def generate_tags(it, cls):
-    """Per-item tags derived mechanically from the item itself (v4
-    precision rule): its keywords field first, then inclusion phrases it
-    directly matched (verbatim, word-boundary) for its labels. v3 also
-    tagged synonym-reached phrases and single discriminating terms;
-    those inferred tags could carry quotes that never contain the tag,
-    so v4 drops them — synonym reach stays visible as
-    synonym_support_phrases annotation instead. Every shipped tag must
-    pass _quote_carries_tag against its sentence quote. Each tag carries
-    its facet (object/method/material), source, and verbatim quote."""
+    """Per-item tags derived mechanically from the item itself: its
+    keywords field first, then inclusion phrases it directly matched
+    (verbatim, word-boundary) for its labels. Inferred tags (synonym-
+    reached phrases, single discriminating terms) are not shipped: a tag
+    whose quote never contains it would fail checkability against the
+    source. Every shipped tag must pass _quote_carries_tag against its
+    quote. Each tag carries its facet (object/method/material), source,
+    and verbatim quote."""
     tags, seen = [], set()
     def add(tag, source):
         tag = str(tag).strip()
@@ -823,14 +704,8 @@ def generate_tags(it, cls):
     return tags
 
 # ---------------------------------------------------------------- classify
-def classify_item(it, vec, taxonomy, protos, annotation_tokens=None):
+def classify_item(it, vec, taxonomy, protos):
     nt = norm(it.get("text", ""))
-    # v4: synonym/abbreviation reach is annotation only. annotation_tokens
-    # (direct tokens + paraphrase expansions) records which inclusion
-    # phrases the item reaches only through paraphrase; it never enters
-    # the score. Defaults to the scoring vector's tokens (no annotation
-    # reach beyond direct matches) when not supplied.
-    ann_tokens = annotation_tokens if annotation_tokens is not None else set(vec.keys())
     scored = []
     for cat in taxonomy["categories"]:
         pr = protos[cat["id"]]
@@ -845,22 +720,11 @@ def classify_item(it, vec, taxonomy, protos, annotation_tokens=None):
                 else:
                     veto = True; veto_notes.append(f"exclusion '{ex}' present")
         # inclusion phrases under negation do not count as support
-        support, negated_support, synonym_support = [], [], []
+        support, negated_support = [], []
         for p in cat.get("inclusion") or []:
             if phrase_present(p, nt):
                 (negated_support if negated_occurrence(p, it.get("text", "")) else support).append(p)
-            else:
-                # Synonym reach (annotation only, v4): every content token
-                # of the phrase is present in the annotation token set,
-                # e.g. "robotic submersible" reaching "autonomous
-                # underwater vehicle". Recorded for review; adds NO score
-                # (v3 added the support bonus for these, changing the
-                # classification口径; v4 restores the v1 direct-only bonus).
-                ptoks = set(content_tokens(p))
-                if ptoks and ptoks <= ann_tokens:
-                    synonym_support.append(p)
-        if support:
-            score += 0.03 * min(len(support), 4)
+        if support: score += 0.03 * min(len(support), 4)
         if negated_support and not support: score -= 0.05
         contrib = sorted(((t, w * pr["positive"].get(t, 0.0)) for t, w in vec.items() if t in pr["positive"]),
                          key=lambda kv: -kv[1])[:5]
@@ -868,28 +732,15 @@ def classify_item(it, vec, taxonomy, protos, annotation_tokens=None):
                        "score": round(score, 4), "centroid_cosine": round(sim, 4),
                        "negative_cosine": round(neg_sim, 4), "vetoed": veto,
                        "veto_notes": veto_notes, "support_phrases": support,
-                       "synonym_support_phrases": synonym_support,
                        "negated_support_phrases": negated_support,
                        "top_contributing_terms": [t for t, _ in contrib]})
     live = [s for s in scored if not s["vetoed"]]
     live.sort(key=lambda s: -s["score"])
     scored_sorted = sorted(scored, key=lambda s: -s["score"])
     if not it["text_available"] or not live or live[0]["score"] <= 0.02:
-        # v4 pure increment: rejection basis mechanically derived from the
-        # score table (text availability, best live score vs the 0.02
-        # reach threshold, vetoed categories). Adds audit depth; the
-        # rejection conclusion itself is unchanged from v1.
-        vetoed_cats = [s["category"] for s in scored if s["vetoed"]]
-        best_live = live[0]["score"] if live else None
-        rejection_basis = (
-            f"text_available={bool(it['text_available'])}; "
-            f"best live score={best_live} (reach threshold >0.02); "
-            f"vetoed categories: {', '.join(vetoed_cats) if vetoed_cats else 'none'}; "
-            f"extraction_note={it.get('extraction_note')}")
         return {"conclusion": "rejected_insufficient_evidence", "primary": None, "labels": [],
                 "confidence": "none", "runner_up": None, "margin": None,
                 "reason": ("no extractable text" if not it["text_available"] else "no category prototype within reach"),
-                "confidence_basis": rejection_basis,
                 "scores": scored_sorted}
     top = live[0]; runner = live[1] if len(live) > 1 else None
     margin = round(top["score"] - (runner["score"] if runner else 0.0), 4)
@@ -902,47 +753,9 @@ def classify_item(it, vec, taxonomy, protos, annotation_tokens=None):
     elif top["score"] >= 0.12 and margin >= 0.03: conf = "medium"
     else: conf = "low"
     conclusion = "classified" if conf in ("high", "medium") else "classified_low_confidence"
-    # v4 pure increment: confidence basis mechanically derived from the
-    # emitted score table (score/margin vs the published gates, direct
-    # support count driving the bonus, negated/synonym-annotation counts,
-    # vetoed categories). It explains the confidence label; it does not
-    # change it.
-    vetoed_cats = [s["category"] for s in scored if s["vetoed"]]
-    confidence_basis = (
-        f"primary score {top['score']} (centroid cosine {top['centroid_cosine']} "
-        f"- 0.5*negative cosine {top['negative_cosine']} "
-        f"+ direct-support bonus for {len(top['support_phrases'])} phrase(s)); "
-        f"margin {margin} over runner-up {runner['category'] if runner else 'none'}; "
-        f"gates high>=0.25/0.08 medium>=0.12/0.03 -> {conf}; "
-        f"direct support: {top['support_phrases'] or 'none'}; "
-        f"negated support (not counted): {top['negated_support_phrases'] or 'none'}; "
-        f"synonym-reached (annotation only, no score): {top['synonym_support_phrases'] or 'none'}; "
-        f"vetoed categories: {', '.join(vetoed_cats) if vetoed_cats else 'none'}")
-    # Boundary accounting for cross-topic items: name the runner-up, the
-    # margin, and the terms that actually discriminate the primary from
-    # the runner-up, so a close call carries its grounds instead of a
-    # bare label.
-    boundary_note = None
-    if runner:
-        runner_terms = set(runner["top_contributing_terms"])
-        discriminating = [t for t in top["top_contributing_terms"] if t not in runner_terms]
-        boundary_note = (f"primary {top['category']} over runner-up {runner['category']} "
-                         f"by margin {margin}; discriminating terms: "
-                         f"{', '.join(discriminating) if discriminating else 'none (decided by overall centroid distance)'}")
-        if len(labels) > 1:
-            boundary_note += f"; cross-topic item keeps secondary label(s) {', '.join(labels[1:])} at >=60% of primary score"
-        # v4: surface the runner-up's synonym-only reach as review
-        # evidence (text only; scores and conclusions unchanged). A
-        # paraphrased item whose true category is reachable only through
-        # synonyms shows up here instead of being silently flipped.
-        if runner.get("synonym_support_phrases"):
-            boundary_note += (f"; runner-up reaches {len(runner['synonym_support_phrases'])} inclusion phrase(s) "
-                              f"only via synonym/abbreviation annotation (not scored): "
-                              f"{', '.join(runner['synonym_support_phrases'])} — reviewer may confirm via decisions.json")
     return {"conclusion": conclusion, "primary": top["category"], "labels": labels,
             "confidence": conf, "runner_up": runner["category"] if runner else None,
-            "margin": margin, "primary_score": top["score"], "scores": scored_sorted,
-            "boundary_note": boundary_note, "confidence_basis": confidence_basis}
+            "margin": margin, "primary_score": top["score"], "scores": scored_sorted}
 
 def pick_l2(it, cat, subs):
     nt = norm(it.get("text", ""))
@@ -953,53 +766,11 @@ def pick_l2(it, cat, subs):
     return best or (subs[0] if subs else {"id": "core", "label": "core", "phrases": []})
 
 # ---------------------------------------------------------------- placement
-PINYIN_SURNAMES = set("li wang zhang liu chen yang huang zhao wu zhou xu sun hu zhu guo he gao lin luo zheng liang xie song tang han feng yu dong xiao cheng cao yuan deng fu shen zeng peng lu su jiang cai jia ding wei xue ye yan pan du dai xia zhong ren jiang fan fang shi yao tan liao zou xiong jin lu hao kong bai cui kang mao qiu qin jiang shi gu hou shao meng long wan duan lei qian tang yin li yi chang wu mo he lai gong wen".split())
-
-CJK_TWO_CHAR_SURNAMES = set("欧阳 司马 上官 诸葛 夏侯 皇甫 尉迟 公孙 慕容 长孙 宇文 司徒 鲜于 司空 令狐 钟离 闾丘 子车 亓官 司寇 巫马 公西 颛孙 壤驷 公良 漆雕 乐正 宰父 谷梁 拓跋 夹谷 轩辕 段干 百里 呼延 东郭 南门 羊舌 微生 梁丘 左丘 东门 西门 南宫 墨哈".split())
-
 def first_author_surname(authors):
-    """Surname for the author-year-title filename: 'Smith, John' -> smith;
-    Western order ('John Smith') -> smith; pinyin family-first
-    ('Li Wei') -> li; CJK names take the family character(s) first
-    ('李 伟' -> 李, '李伟' -> 李, '欧阳娜' -> 欧阳)."""
     if not authors: return "unknown-author"
-    seg = re.split(r";|\s+and\s+|；|、", str(authors))[0].strip()
-    if "," in seg or "，" in seg:
-        parts = norm(re.split(r"[,，]", seg)[0]).split()
-        if not parts: return "unknown-author"
-        tok = parts[-1]
-        if re.search(r"[\u4e00-\u9fff]", tok):
-            return slug(tok[:2] if tok[:2] in CJK_TWO_CHAR_SURNAMES else tok[:1])
-        return slug(tok)
-    parts = norm(seg).split()
-    if not parts: return "unknown-author"
-    first = parts[0]
-    if re.search(r"[\u4e00-\u9fff]", first):
-        # CJK name: family name comes first (one character, or a known
-        # two-character compound surname).
-        return slug(first[:2] if first[:2] in CJK_TWO_CHAR_SURNAMES else first[:1])
-    if len(parts) == 1: return slug(parts[0])
-    first_is_surname = first in PINYIN_SURNAMES
-    last_is_surname = parts[-1] in PINYIN_SURNAMES
-    if first_is_surname and last_is_surname:
-        return slug(first)  # pinyin family-first convention (Li Wei)
-    if first_is_surname: return slug(first)
-    return slug(parts[-1])
-
-def surname_form(authors):
-    """Which surname rule produced the filename surname (v4 naming-basis
-    increment; mirrors first_author_surname's branches without changing
-    its result): comma_form / cjk_family_first / pinyin_family_first /
-    western_last_token / single_token / missing_author."""
-    if not authors: return "missing_author"
-    seg = re.split(r";|\s+and\s+|；|、", str(authors))[0].strip()
-    if "," in seg or "，" in seg: return "comma_form"
-    parts = norm(seg).split()
-    if not parts: return "missing_author"
-    if re.search(r"[\u4e00-\u9fff]", parts[0]): return "cjk_family_first"
-    if len(parts) == 1: return "single_token"
-    if parts[0] in PINYIN_SURNAMES: return "pinyin_family_first"
-    return "western_last_token"
+    a = str(authors).split(";")[0].split(",")[0].strip()
+    parts = norm(a).split()
+    return slug(parts[0]) if parts else "unknown-author"
 
 def plan_placement(records):
     """Assign target folders/names; resolve collisions; return conflicts."""
@@ -1038,14 +809,10 @@ def cluster_versions(records):
     def find(x):
         while parent[x] != x: parent[x] = parent[parent[x]]; x = parent[x]
         return x
-    def union(a, b, basis, evidence):
+    def union(a, b, basis):
         ra, rb = find(a), find(b)
         if ra != rb: parent[rb] = ra
-        # v4 pure increment: each dedup link carries the shared evidence
-        # value that linked the pair (hash prefix / DOI / normalized
-        # title), so the dedup judgment can be rechecked without
-        # re-deriving it. Clustering itself is unchanged.
-        links.append({"a": a, "b": b, "basis": basis, "evidence": evidence})
+        links.append({"a": a, "b": b, "basis": basis})
     links = []
     by_hash, by_doi, by_title = defaultdict(list), defaultdict(list), defaultdict(list)
     for r in records:
@@ -1053,12 +820,9 @@ def cluster_versions(records):
         if r["doi_valid"]: by_doi[r["doi"]].append(r["id"])
         tk = norm(r["title"] or "")
         if tk: by_title[(tk, first_author_surname(r["authors"]))].append(r["id"])
-    for h, g in by_hash.items():
-        for other in g[1:]: union(g[0], other, "sha256", f"identical sha256 {h[:16]}…")
-    for d, g in by_doi.items():
-        for other in g[1:]: union(g[0], other, "doi", f"shared valid DOI {d}")
-    for (tk, sn), g in by_title.items():
-        for other in g[1:]: union(g[0], other, "title+author", f"same normalized title '{tk}' + surname '{sn}'")
+    for basis, groups in (("sha256", by_hash), ("doi", by_doi), ("title+author", by_title)):
+        for g in groups.values():
+            for other in g[1:]: union(g[0], other, basis)
     clusters = defaultdict(list)
     for r in records: clusters[find(r["id"])].append(r)
     out = []
@@ -1081,21 +845,9 @@ def cluster_versions(records):
         kind = ("exact_duplicate" if all(r["sha256"] == canon["sha256"] for r in members)
                 else "version_cluster" if any(r["version_kind"] == "preprint" for r in members)
                 else "related_cluster")
-        unfiled_published = [r["id"] for r in members
-                             if r["version_kind"] == "published" and not (r.get("placement") or {}).get("folder")]
-        basis = (f"canonical {canon['id']} chosen among filed members "
-                 f"(version_kind={canon['version_kind']}, doi_valid={canon['doi_valid']}); "
-                 "published beats preprint, valid DOI preferred")
-        if unfiled_published and canon["id"] not in unfiled_published:
-            basis += (f"; published record(s) {', '.join(unfiled_published)} carry no extractable text "
-                      "and stay unfiled, so the usable filed copy remains canonical instead of archiving the only readable version")
-        cl_links = [l for l in links if l["a"] in roles and l["b"] in roles]
-        dedup_summary = ("; ".join(f"{l['a']}~{l['b']} by {l['basis']} ({l['evidence']})" for l in cl_links)
-                         or "clustered without pairwise link record")
         out.append({"cluster_id": f"VC{n}", "kind": kind, "canonical": canon["id"],
-                    "canonical_basis": basis, "dedup_summary": dedup_summary,
                     "members": [r["id"] for r in members], "roles": roles,
-                    "links": cl_links})
+                    "links": [l for l in links if l["a"] in roles and l["b"] in roles]})
     return out
 
 # ---------------------------------------------------------------- case plumbing
@@ -1199,7 +951,6 @@ def inventory(case, input_dir):
             rec = {"path": rel, "ext": p.suffix.casefold(), "size": 0, "sha256": None,
                    "text": "", "text_available": False, "extraction_note": f"unreadable:{type(e).__name__}",
                    "title": None, "authors": None, "year": None, "year_source": None, "year_events": {},
-                   "filename_year_candidate": None,
                    "venue": None, "keywords": None, "abstract": None, "doi": None, "doi_valid": False,
                    "version_kind": "unknown", "version_source": None, "doc_type": "unknown",
                    "mode_octal": None, "readable": False, "writable": False, "damaged_ratio": 0, "encoding": None}
@@ -1319,16 +1070,8 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
                              f"already holds a result set with {prev['summary']['items']} items. "
                              "Existing outputs left untouched; check --input-dir.")
     work_dir.mkdir(parents=True, exist_ok=True); output_dir.mkdir(parents=True, exist_ok=True)
-    amap = abbreviation_map([it.get("text") or "" for it in items])
-    docs_tokens, ann_tokens_list = [], []
-    for it in items:
-        blob = (it.get("title") or "") + " " + (it.get("keywords") or "") + " " + \
-               (it.get("abstract") or "") + " " + (it.get("text") or "")
-        # v4: scoring tokens are the item's direct content tokens only
-        # (v1口径). Synonym/abbreviation reach is computed separately as
-        # an annotation set for the review record and never scored.
-        docs_tokens.append(content_tokens(blob))
-        ann_tokens_list.append(annotation_token_set(blob, amap))
+    docs_tokens = [content_tokens((it.get("title") or "") + " " + (it.get("keywords") or "") + " " +
+                                  (it.get("abstract") or "") + " " + (it.get("text") or "")) for it in items]
     tfidf = Tfidf(docs_tokens)
     item_vecs = []
     for it, toks in zip(items, docs_tokens):
@@ -1338,9 +1081,6 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
     taxonomy = normalize_taxonomy(case.get("taxonomy")) or induce_taxonomy(items, tfidf, item_vecs)
     taxonomy.setdefault("mode", "multi_label")
     protos = build_prototypes(taxonomy, items, tfidf, item_vecs)
-    # v4: single-pass classification against seed+phrase prototypes
-    # (v1口径). The v3 feedback second pass is removed; see the note at
-    # build_prototypes.
     l2_map = {c["id"]: induce_l2(c, items, tfidf) for c in taxonomy["categories"]}
     cat_by_id = {c["id"]: c for c in taxonomy["categories"]}
     change_log = []
@@ -1349,8 +1089,8 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
     # decisions (flat file) application
     dec_by_id = {d.get("id"): d for d in (decisions.get("items") or []) if isinstance(d, dict)}
     records = []
-    for it, vec, ann in zip(items, item_vecs, ann_tokens_list):
-        cls = classify_item(it, vec, taxonomy, protos, annotation_tokens=ann)
+    for it, vec in zip(items, item_vecs):
+        cls = classify_item(it, vec, taxonomy, protos)
         d = dec_by_id.get(it["id"]) or {}
         rationale = str(d.get("rationale") or "").strip()
         quote = str(d.get("evidence_quote") or "").strip()
@@ -1379,34 +1119,22 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
                    "confidence": "review_confirmed" if grounded else "review_applied",
                    "runner_up": cls.get("runner_up"),
                    "margin": cls.get("margin"), "primary_score": cls.get("primary_score"),
-                   "scores": cls["scores"], "boundary_note": cls.get("boundary_note"),
-                   "confidence_basis": (f"reviewer override to {d['primary_category']} "
-                                        f"({'grounded: ' + ('rationale recorded' if rationale else '') + ('; evidence quote verified against item text' if quote_verified else '') if grounded else 'ungrounded: applied on reviewer judgment, logged as review_applied'}); "
-                                        f"machine filing before review: score {cls.get('primary_score')}, margin {cls.get('margin')}"),
-                   "review_rationale": d.get("rationale"),
-                   "review_evidence_quote": d.get("evidence_quote"),
-                   "review_quote_verified": quote_verified if quote else None}
-            change_log.append({"event": "review_override", "item": it["id"], "to": d["primary_category"],
-                               "grounded": grounded, "quote_verified": quote_verified if quote else None})
-            if quote and not quote_verified:
-                change_log.append({"event": "review_quote_unverified", "item": it["id"],
-                                   "detail": "evidence_quote not found verbatim in the item; override applied on the reviewer's judgment and flagged"})
+                   "scores": cls["scores"], "review_rationale": d.get("rationale"),
+                   "review_evidence_quote": d.get("evidence_quote")}
+            change_log.append({"event": "review_override", "item": it["id"], "to": d["primary_category"]})
         elif d.get("decision") == "reject":
             cls = {**cls, "conclusion": "rejected_by_review", "primary": None, "labels": [],
-                   "confidence_basis": (f"rejected by reviewer ({'rationale recorded' if rationale else 'no rationale recorded'}); "
-                                        f"machine filing before review: {cls.get('conclusion')} primary={cls.get('primary')} "
-                                        f"score={cls.get('primary_score')} margin={cls.get('margin')}"),
                    "reason": rationale or "rejected by reviewer (no rationale recorded)"}
-            change_log.append({"event": "review_reject", "item": it["id"], "grounded": bool(rationale)})
+            change_log.append({"event": "review_reject", "item": it["id"]})
         for corr in decisions.get("metadata_corrections") or []:
             if corr.get("id") == it["id"] and corr.get("source"):
                 for k in ("title", "authors", "year", "venue", "doi"):
                     if corr.get(k) is not None:
                         it[k] = corr[k]; it.setdefault("metadata_sources", {})[k] = corr["source"]
                 change_log.append({"event": "metadata_correction", "item": it["id"], "source": corr["source"]})
-        # evidence anchors from top contributing terms (sentence-level
-        # verbatim quotes; v4 adds an honest verified flag: the quote's
-        # normalized text must occur in the item's normalized text)
+        # evidence anchors from top contributing terms; each anchor
+        # carries a verified flag: the quote's normalized text occurs
+        # verbatim in the item's normalized text.
         anchors = []
         if cls.get("primary"):
             top = next((s for s in cls["scores"] if s["category"] == cls["primary"]), None)
@@ -1420,12 +1148,6 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
                     anchors.append(_anchor(t))
                 for p in top["support_phrases"][:2]:
                     anchors.append(_anchor(p))
-            if cls.get("confidence") in ("review_confirmed", "review_applied"):
-                anchors.append({"term": "review_override",
-                                "quote": (cls.get("review_evidence_quote") or cls.get("review_rationale") or
-                                          "reviewer override recorded in decisions.json"),
-                                "locator": "decisions.json",
-                                "verified": bool(cls.get("review_quote_verified"))})
         tags = generate_tags(it, cls)
         # placement
         if cls["conclusion"] in ("classified", "classified_low_confidence"):
@@ -1443,23 +1165,11 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
             placement = {"folder": None, "l1": None, "l2": None, "l2_label": None, "doc_type": it["doc_type"],
                          "year_axis": it["year"], "conflict": None, "filename": None, "target_path": None,
                          "conclusion": "rejected_insufficient_evidence"}
-        # v4 pure increment: naming basis mechanically derived from the
-        # metadata actually used (surname rule, year provenance incl. a
-        # non-adopted filename-year candidate, slug source). The filename
-        # itself is produced by plan_placement exactly as before.
-        _slug_src = "title" if it.get("title") else "filename_stem"
-        _year_part = (f"year {it['year']} via {it.get('year_source')}" if it.get("year")
-                      else "year missing -> unknown-year (honest degradation, not fabricated)"
-                           + (f"; filename carries year-like candidate {it['filename_year_candidate']} (recorded, not adopted)"
-                              if it.get("filename_year_candidate") else ""))
-        placement["naming_basis"] = (f"surname '{first_author_surname(it.get('authors'))}' via {surname_form(it.get('authors'))} "
-                                     f"from authors={it.get('authors')!r}; {_year_part}; "
-                                     f"title slug from {_slug_src}; template surname-year-title-slug{it.get('ext') or '.txt'}")
         rec = {k: it.get(k) for k in ("id", "path", "ext", "size", "sha256", "mode_octal", "readable", "writable",
-                                      "title", "authors", "year", "year_source", "year_events", "filename_year_candidate", "venue", "keywords",
+                                      "title", "authors", "year", "year_source", "year_events", "venue", "keywords",
                                       "doi", "doi_valid", "version_kind", "version_source", "doc_type",
                                       "text_available", "encoding", "damaged_ratio", "extraction_note", "metadata_sources")}
-        rec["classification"] = {k: cls.get(k) for k in ("conclusion", "primary", "labels", "confidence", "runner_up", "margin", "primary_score", "reason", "boundary_note", "confidence_basis")}
+        rec["classification"] = {k: cls.get(k) for k in ("conclusion", "primary", "labels", "confidence", "runner_up", "margin", "primary_score", "reason")}
         rec["scores"] = cls["scores"]
         rec["evidence_anchors"] = anchors
         rec["tags"] = tags
@@ -1540,7 +1250,6 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
                                      "l2_subtopics": l2_map[c["id"]],
                                      "prototype_top_terms": protos[c["id"]]["top_terms"],
                                      "prototype_seeds": protos[c["id"]]["seeds"],
-                                     "prototype_expansion_seeds": protos[c["id"]].get("expansion_seeds") or [],
                                      "tag_vocabulary": _tag_vocabulary(c["id"]),
                                      "member_count": sum(1 for r in records if r["classification"]["primary"] == c["id"])}
                                     for c in taxonomy["categories"]]}
@@ -1561,19 +1270,14 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
         "case_id": case.get("case_id"),
         "summary": {"items": len(records), "sidecar_evidence_files": sidecars,
                     "conclusions": dict(counts), "clusters": len(clusters), "conflicts": len(conflicts),
-                    "method": "L1/L2 taxonomy induction + TF-IDF prototype-centroid classification + placement planning",
-                    "scoring_note": "single-pass centroid scoring on direct content tokens (score = cosine(positive) - 0.5*cosine(negative) + direct-support bonus); synonym/abbreviation reach is recorded as annotation only and never scored"},
+                    "method": "L1/L2 taxonomy induction + TF-IDF prototype-centroid classification + placement planning"},
         "taxonomy_tree": taxonomy_tree,
         "inventory": [{"item": r["id"], "path": r["path"], "sha256": r["sha256"], "size": r["size"],
                        "ext": r["ext"], "readable": r["readable"], "mode_octal": r["mode_octal"],
                        "text_available": r["text_available"], "extraction_note": r["extraction_note"]} for r in records],
         "classification": [{"item": r["id"], "path": r["path"], **r["classification"],
                             "evidence_anchors": r["evidence_anchors"], "tags": r.get("tags") or [],
-                            # v4: full score detail (veto notes, negated and
-                            # synonym-annotation phrases, contributing terms)
-                            # instead of the trimmed subset; same conclusions,
-                            # deeper audit trail.
-                            "scores": r["scores"]}
+                            "scores": [{k: s[k] for k in ("category", "score", "centroid_cosine", "negative_cosine", "vetoed", "support_phrases")} for s in r["scores"]]}
                            for r in records],
         "tags": [{"item": r["id"], "path": r["path"], "primary_category": r["classification"]["primary"],
                   "tags": r.get("tags") or []} for r in records],
@@ -1587,17 +1291,11 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
         "index": {"rows": index_rows, "inverted_index_terms": len(inverted)},
         "uncertainties": uncertainties,
         "change_log": change_log,
-        "prototypes": {cid: {"top_terms": p["top_terms"], "seeds": p["seeds"],
-                             "expansion_seeds": p.get("expansion_seeds") or []} for cid, p in protos.items()},
+        "prototypes": {cid: {"top_terms": p["top_terms"], "seeds": p["seeds"]} for cid, p in protos.items()},
         "evidence": [{"item": r["id"], "anchors": r["evidence_anchors"]} for r in records],
         "metadata": [{"item": r["id"], "title": r["title"], "authors": r["authors"], "year": r["year"],
-                      "year_source": r["year_source"], "year_events": r["year_events"],
-                      "filename_year_candidate": r.get("filename_year_candidate"), "venue": r["venue"],
+                      "year_source": r["year_source"], "year_events": r["year_events"], "venue": r["venue"],
                       "doi": r["doi"], "doi_valid": r["doi_valid"], "version_kind": r["version_kind"],
-                      # v4 pure increment: core fields still missing are
-                      # named per item (missing = not fabricated), so
-                      # metadata completeness is checkable field by field.
-                      "missing_fields": [k for k in ("title", "authors", "year", "venue", "doi") if not r.get(k)],
                       "sources": r["metadata_sources"]} for r in records],
         "file_types": file_types,
         "permissions": [{"item": r["id"], "mode_octal": r["mode_octal"], "readable": r["readable"], "writable": r["writable"]} for r in records],
@@ -1660,17 +1358,6 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
                      f"margin={c['margin']} target={r['placement']['target_path']}")
         if r.get("tags"):
             audit.append(f"  tags: {', '.join(t['tag'] + ' [' + t['facet'] + ']' for t in r['tags'])}")
-        if c.get("boundary_note"):
-            audit.append(f"  boundary: {c['boundary_note']}")
-        if c.get("confidence_basis"):
-            audit.append(f"  confidence basis: {c['confidence_basis']}")
-        if r["placement"].get("naming_basis"):
-            audit.append(f"  naming basis: {r['placement']['naming_basis']}")
-        _missing_meta = [k for k in ("title", "authors", "year", "venue", "doi") if not r.get(k)]
-        if _missing_meta:
-            audit.append(f"  metadata missing (not fabricated): {', '.join(_missing_meta)}"
-                         + (f"; filename year candidate {r['filename_year_candidate']} recorded, not adopted"
-                            if r.get("filename_year_candidate") else ""))
     audit += ["", "## Conflicts"] + ([f"- {c['item']}: {c['kind']} — {c['conclusion']}" for c in conflicts] or ["- none"])
     audit += ["", "## Rollback", "Delete organized copies listed in placement_plan.json manifest; originals were never moved."]
     (output_dir / "audit_report.md").write_text("\n".join(audit) + "\n", encoding="utf-8")

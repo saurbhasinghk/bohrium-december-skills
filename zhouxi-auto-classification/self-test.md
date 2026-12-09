@@ -473,3 +473,177 @@ re-init 保留编辑、整句级证据引句与 boundary_note。
   SKILL.md/SUBMISSION.md 对应措辞、selftest 2 项改写 + 15 项新增、
   本记录与 trace 追加；产物清单、阈值（0.25/0.08、0.12/0.03、
   0.02、60%）、样本数据均未改变。
+
+## v5 版本对照回退（2026-12-09，v4 得分 64.0 后复盘；zhouxi 最后一次机会）
+
+策略：以 v1 代码与输出口径为基线逐字恢复，只保留能用对抗复现证明的
+v1 真缺陷修复，其余 v2–v4 改动一律回退；至多保留一类纯证据增量。
+先在干净目录分别跑 v1 与 v4 主路径并逐字段 diff：12 条结论相同，但
+v4 的电池类条目分数/margin 漂移（battery_cathode 主分 0.8131→0.7412、
+质心余弦 0.7322→0.6604），且新增 boundary_note/confidence_basis/
+naming_basis/tags/synonym 标注等输出面。代码 diff 逐项归类：
+(a) 判定口径类（姓氏规则、复数短语变体、版本线索序、年份出处、侧车
+覆盖、检索范围、正本选择、复核效力、标签来源）；(b) 输出面类
+（v4 I1–I8 增量字段、同义标注层、boundary_note、整句引句、
+filename_year_candidate）；(c) 健壮性类（误指守卫、verify 防篡改、
+字节上限、三副本落位、id-less 容忍、二进制拒绝、侧车窄检测、
+中文契约三块、CID/TJ/xlsx/pptx/RIS 提取）。每项保留修复先在 v1 代码
+上用对抗探针复现缺陷，再保留；探针结果摘要如下（v1 实测值）。
+
+### 保留项（探针在 v1 上复现 → v5 保留）
+
+- **误指/空输入 guard + 输出在输入树内拒绝**：v1 对好产物以空目录
+  重跑 exit 0、result 变 items=0；输出目录在输入树内照样写入。
+  v5 拒绝（exit 1、REFUSED、旧 result.json md5 不变）。
+- **verify 防篡改四检查**：v1 在 taxonomy_tree 置 null + 落位目标改
+  幽灵路径后仍 SELF_CHECK: PASS。v5 新增 contract_fields_nonnull_or_
+  listed、status_consistent、result_matches_classification、
+  manifest_matches_placement，埋错逐项 FAIL 点名、恢复后 PASS。
+- **超长文件名节上限**：v1 slug 对 144 字无空格中文标题产出 468
+  字节文件名段（超文件系统上限崩溃）。v5 slug 120 字节 + 文件名
+  180 字节上限，正常落位。
+- **三副本落位唯一**：v1 三份相同副本只产出 2 个唯一 target_path。
+  v5 同哈希同目标亦走 -vN 后缀，verify PASS。
+- **id-less 分类体系容忍**：v1 对 name+keywords 形态 categories 抛
+  KeyError 'id'。v5 normalize_taxonomy 派生 id、容忍字段名变体。
+- **二进制 blob 拒绝**：v1 对 NUL 二进制 text_available=True 按解码
+  垃圾分类。v5 记 binary_no_text 并拒绝。
+- **侧车窄检测**：v1 把 administrative_reform.txt 当 admin 备注排除
+  （盘点 0 条）。v5 收窄为 metadata([_.-]|$) 与 admin notes 形态。
+- **中文契约三块 + status 恒在**：v1 对 资料结果/操作证据/失败与恢复
+  契约产出 失败与恢复=null、unfilled 含该块、且无 status 键。v5
+  三块由既有事实组装、操作证据 manifest 带 sha256、status 恒写。
+- **CID/ToUnicode PDF 与 TJ 十六进制提取**：手造 Type0/CID+ToUnicode
+  PDF 与 TJ 数组十六进制串 PDF，v1 提不出文本；v5 两者均
+  text_available 并正确分类 marine-robotics。
+- **xlsx/pptx 提取**：v1 对 xlsx 判 unsupported_format；v5 提取
+  sharedStrings/slides 文本并分类。
+- **RIS 解析**：v1 parse_fields 把 RIS 标题误取 "TY  - JOUR"；v5
+  ris_fields 正确解析 TI/AU/PY/JO/KW/AB/DO。BibTeX 同步补
+  journal/keywords/abstract（v1 只取 title/author/year/doi）。
+- **侧车标题压过 PDF Info（摘要只填缺失）**：PDF Info 标题错误 +
+  metadata.csv 正确标题时 v1 采用 PDF 标题；v5 侧车覆盖 PDF 元数据
+  与首行猜测、正文摘要不被侧车短摘要替换。
+- **版本自指判定**：v1 把 "published version of record. A preprint
+  was posted earlier" 判 preprint、把 "Supplementary information is
+  available online" 判 supplement 且 doc_type=supplement。v5 强自指
+  信号优先（this preprint/arXiv/not peer reviewed、version of
+  record、supplement 可用性提及不算 supplement），doc_type 跟随
+  版本结论。
+- **检索排除 rejected_by_review**：v1 人工 reject 的条目仍出现在
+  search hits。v5 检索只查 classified/classified_low_confidence。
+- **正本优先已落位成员**：v1 中无文本的 published 扫描件抢 canonical，
+  唯一可用预印本被归档 _archive/versions。v5 canonical 在已落位
+  成员中优先选，预印本保持 canonical 正常落位。
+- **复核模板 primary_category=null + Agent 设定一律生效 + re-init
+  保留编辑**：v1 模板预填机器主类，未编辑 build 即把低置信改判
+  classified/review_confirmed（空 rationale、空引句）。v5 模板 null
+  （current_primary 仅参考），未编辑 build 保持低置信；Agent 设定
+  一律生效——有 rationale 或模糊核验通过的引句记 review_confirmed，
+  无据记 review_applied，reject 一律生效；re-init 保留已做编辑。
+- **标签生成但仅逐字来源**：v1 无 tags 事实、标签契约字段落空。v5
+  每条已分类资料生成 ≤8 个标签（keywords_field 与直接命中短语两
+  类来源），引句须真含标签词面（复数形承载单数标签，如 Batteries
+  承载 battery；对不上即丢弃），分对象/方法/材料三面，分类树汇总
+  tag_vocabulary。样本 11 条已分类资料各 1–7 个标签，引句逐字在
+  原文中（套件独立复算）。
+- **task.md 收窄回收**（健壮性类）：case 缺 questions/taxonomy 时
+  v1 完全忽略同目录 task.md；v5 只回收检索形态问句与含可用短语的
+  categories JSON 块，指令性问句不入选（探针中 3 条问句只剩 1 条
+  真检索问题且 answered）。
+
+### 回退项
+
+- **姓氏规则回 v1 首词规则**：first_author_surname 与 v1 逐字一致
+  （John Smith→john、Smith, John→smith、Li Wei→li、李 伟→李、
+  李伟→李伟）；v3/v4 的中文/拼音/Western 三式启发式与 surname_form
+  删除。判定口径类、非确证缺陷，按最后一次机会的保守口径回退。
+- **同义标注层整体删除**：SYNONYMS、annotation_token_set、
+  synonym_support_phrases 输出与边界同义提示全部移除；改述案例
+  （Robotic Submersible Imaging of the Ocean Floor）结论为 v1 口径
+  marine-ecology，分数算术逐条等于 余弦−0.5×负余弦+直接支持加成。
+- **v4 增量 I1–I8 回退到 v1 输出面**：confidence_basis（I1）、
+  naming_basis（I3）、dedup 链接 evidence 与 dedup_summary/
+  canonical_basis（I4）、result 完整分数表（I5，恢复 v1 子集）、
+  missing_fields（I6）、次选同义提示（I7，随同义层删）、标签面
+  battery 词表修正（I8）全部移除；filename_year_candidate 与
+  prototype_expansion_seeds、summary.scoring_note 同步移除。
+  **唯一保留的证据增量**：证据锚点 verified 逐字核验标记——先
+  diff v1 锚点形态：v1 引句全部为逐字子串但整句仅 3/54（窗口
+  引句），非整句逐字，故保留 verified 标记；引句本身恢复 v1
+  窗口形态（quote_around 与 v1 逐字一致），样本锚点除新增
+  verified:true 外与 v1 逐字相同。
+- **boundary_note 删除**：v1 已有 runner_up 与 margin 字段，v3 新增
+  段落删除。
+- **整句引句回退**：quote_around 恢复 v1 窗口引句；标签引句改用
+  同一窗口并经 _quote_carries_tag 把关。
+
+### 两项探针裁决
+
+1. **复数短语匹配（回退）**：v1 确证漏检——phrase_present(
+   "lithium-ion battery", "lithium-ion batteries")=False、
+   "case study"→"case studies" 同样漏检。但变体不满足「不产生
+   误命中」：v4 变体使 phrase_present("glass", "reading glasses")
+   由 False 变 True（眼镜误命中玻璃材料短语，v1 无此误命中）；
+   且变体改变原型种子选择、样本电池类分数整体漂移（质心余弦
+   0.7322→0.6604、margin 0.8095→0.7376），属判定口径漂移。
+   v1 否定窗口与 phrase_present 同步漏检复数（negated_occurrence
+   与支持计数一致，不产生假支持）。裁决：回退，phrase_present 与
+   negated_occurrence 恢复 v1 逐字（词边界 + s?）。
+2. **年份出处规则（保留）**：构造 v1 判错形态——Year: 2025 +
+   Published online: 2023 + Reprint issued: 2025，v1 返回
+   2025/labeled_year_field，违背其自身「发表年优先」口径；v5 返回
+   2023/year_event:published_over_labeled_event_year。规则触发面
+   窄：仅当标签年等于 reprint/received/accepted/copyright 事件年
+   且存在不同的 published 事件时让位；标签年=published 年时
+   不触发（探针：Year 2023 + Published 2023 + Reprint 2025 仍
+   2023/labeled_year_field）。裁决：保留。
+
+### v5 构成
+
+prototype_filer.py 1480 行：classify_item、phrase_present、
+negated_occurrence、quote_around、first_author_surname 与 v1 逐字
+一致；v1→v5 剩余 diff 即上列保留清单（stem 仅服务标签规范化、
+slug/文件名字节上限、PDF CID/TJ 提取、office_zip_text、年份让位、
+版本自指、BibTeX/RIS、xlsx/pptx/二进制分支、侧车弱字段覆盖、
+normalize_taxonomy、标签生成、落位三副本与正本优先、task.md
+收窄回收、侧车窄检测与路径键、检索范围、三块别名与组装、误指
+守卫、复核模板与效力、锚点 verified、status 恒在、verify 四
+检查）。SKILL.md 以 v1 为底仅为保留项打补丁（复核模板流程、
+guard 说明、标签契约、提取与版本/年份口径、verify 清单）；
+SUBMISSION.md 以 v1 为底仅修正与保留项相关的事实陈述；--auto
+为 v1 已有命令（init+build+verify 同管线），无需新增包装。
+trace 已追加 v5 记录并通过 playground trace validate（22 events
+valid）。
+
+### v5 复测结果
+
+- 真值套件 sample/selftest.py **82/82 ALL PASS**：v1 的 30 项检查
+  （确定性检查加强为两次干净 init 字节一致）+ 每项保留修复的
+  回归检查 + v5 专属检查（样本全部结论与 v1 基线逐项程序化
+  diff：主类/置信度/margin/主分/标签集/落位目标/MISSING 四行
+  原文/检索状态与命中序全部一致；回退字段缺席断言；分数算术
+  逐条核验；锚点 verified 与引句逐字独立复算；姓氏与短语匹配
+  的 v1 口径钉子检查；年份让位双向检查）。
+- 干净目录主路径（init→build→verify，一条绝对路径命令、显式
+  --case/--input-dir）：items=12、SELF_CHECK: PASS（13/13）、
+  case_id 一致、契约仅植入 journal_submission_id 为 null 并列入
+  unfilled、status=partial、MISSING 四条与 v1 一致；--auto 一条
+  命令同样 PASS 且 result.json 与三段路径字节一致。
+- 误指 guard 实测：空目录对既有好产物重跑 exit=1 REFUSED，
+  result.json md5 不变、library 完好；输出目录在输入树内同样
+  拒绝且未写任何文件。
+- 埋错测试：契约字段置 null→FAIL contract_fields_nonnull_or_
+  listed；落位目标改幽灵路径→FAIL manifest_matches_placement；
+  副本追加字节→FAIL organized_copies_hash_verified；result 主类
+  篡改→FAIL result_matches_classification；恢复后 PASS。
+- 与 v1 样本结论差异面：**结论面零差异**——11 classified +
+  1 rejected_insufficient_evidence，主类/置信度/分数/margin/
+  标签集/文件名/落位目标/检索/状态/MISSING 全部与 v1 基线
+  一致（套件程序化断言）。产物差异仅三处保留项：每条已分类
+  资料新增 tags（1–7 个）及 result/index/tag_vocabulary 中的
+  标签面、证据锚点新增 verified:true、placement_plan 每条并入
+  sha256_before/after 与 rollback inverse（操作证据）。相对
+  v4：分数回到 v1 量级（battery_cathode 0.8131、cross 0.7253、
+  year_trap 0.6679），姓氏回 v1（John Smith→john），同义标注与
+  I1–I8 字段消失。

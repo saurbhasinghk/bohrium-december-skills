@@ -1,0 +1,1 @@
+{"case_id":"sample-formula-probe-001","output_contract":{"不确定性":"未报告、无法判断与材料冲突说明","公式转写":"每条公式的忠实转写与定位","变量表":"每个符号的定义、单位、取值范围与来源分级","同行评审意见":"材料中不存在的字段，用于验证诚实留空","推导审计":"关键推导逐步核验结论","数值核验":"可计算公式的代入复算结果","证据定位":"关键结论回指原文的位置","运行状态":"成功/部分完成及原因","量纲检查":"量纲齐次性检查结果"},"title":"Formula parsing and mathematical reasoning — bundled sample (illustrative, not an official case)"}

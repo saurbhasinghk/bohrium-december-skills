@@ -1,0 +1,21 @@
+记录ID,来源文献,文献位置,DOI,题名,作者,年份,期刊,物质,指标,数值,单位,实验条件,抽取工具,样本量
+C01,Paper G1,Table 2,10.2337/dc23-0001,Metformin dose response in type 2 diabetes: a randomized trial,"Wang, Wei; Chen, Li",2023,Diabetes Care,二甲双胍,糖化血红蛋白,7.2,%,metformin 1000 mg/day 24 wk,ToolA,412
+C02,Paper G1,Table 2,https://doi.org/10.2337/DC23-0001,Metformin dose response in type 2 diabetes: a randomized trial,Wei Wang; Li Chen,2023,Diabetes Care,metformin,HbA1c,55.2,mmol/mol,metformin 1000 mg/day 24 wk,ToolB,412
+C03,Paper G1,Table 2,10.2337/dc23-0001,Metformin dose response in type 2 diabetes: a randomized trial,"Wang, Wei; Chen, Li",2023,Diabetes Care,二甲双胍,HbA1c,6.9,%,metformin 2000 mg/day 24 wk,ToolA,398
+C04,Paper G1,text p.5,10.2337/dc23-0001,Metformin dose response in type 2 diabetes: a randomized trial,"Wang, Wei; Chen, Li",2023,Diabetes Care,metformin,HbA1c,7.6,%,metformin 1000 mg/day 24 wk,ToolA,412
+C05,Paper G2,Table 3,10.1016/S2213-8587(23)00123-4,Dapagliflozin and fasting glucose in early type 2 diabetes,"Zhang, Wei; Liu, Fang",2023,Lancet Diabetes Endocrinol,达格列净,空腹血糖,126,mg/dL,dapagliflozin 10 mg/day 12 wk,ToolA,260
+C06,Paper G2,Table 3,10.1016/s2213-8587(23)00123-4,Dapagliflozin and fasting glucose in early type 2 diabetes,Wei Zhang; Fang Liu,2023,The Lancet Diabetes & Endocrinology,dapagliflozin,fasting plasma glucose,7.0,mmol/L,dapagliflozin 10 mg/day 12 wk,ToolB,260
+C07,Paper G3,Table 1,10.1161/HYPERTENSIONAHA.122.20001,Amlodipine versus valsartan in essential hypertension,"GarcÃ­a, MarÃ­a; Zhou, Qiang",2022,Hypertension,氨氯地平,收缩压,128-135,mmHg,amlodipine 5 mg/day 8 wk,ToolA,530
+C08,Paper G3,Table 1,10.1161/hypertensionaha.122.20001,Amlodipine versus valsartan in essential hypertension,"Maria Garcia; Qiang Zhou",2022,Hypertension,valsartan,SBP,17.1,kPa,valsartan 160 mg/day 8 wk,ToolB,528
+C09,Paper G4,Table 2,10.2337/dc24-0007,Î²-cell function after empagliflozin therapy,"Li, Na; Wang, Wei",20241,Diabetes Care,恩格列净,空腹血糖,5.6,mmol/L,empagliflozin 25 mg/day 16 wk,ToolA,187
+C10,Paper G4,Table 2,10.2337,Î²-cell function after empagliflozin therapy,"Li, Na; Wang, Wei",n=2020,Diabetes Care,empagliflozin,fasting glucose,101,mg/dL,empagliflozin 25 mg/day 16 wk,ToolB,187
+C11,Paper G5,Table 4,10.1001/jama.2023.0456,Insulin glargine titration in basal therapy,"Park, Ji-Woo; Kim, Min",2023,JAMA,胰岛素,胰岛素剂量,38,clicks/day,insulin glargine 26 wk,ToolA,640
+C12,Paper G5,Table 4,10.1001/jama.2023.0456,Insulin glargine titration in basal therapy,"Park, Ji-Woo; Kim, Min",2023,JAMA,insulin,adverse event rate,0.12,proportion,insulin glargine 26 wk,ToolA,640
+C13,Paper G5,Table 4,10.1001/jama.2023.0456,Insulin glargine titration in basal therapy,"Ji-Woo Park; Min Kim",2023,JAMA,胰岛素,不良事件发生率,12,%,insulin glargine 26 wk,ToolB,640
+C14,Paper G6,Fig. 2,10.1016/j.atherosclerosis.2023.117001,Statin intensity and LDL cholesterol lowering,"Chen, Li; Zhang, Wei",2023,Atherosclerosis,atorvastatin,低密度脂蛋白胆固醇,<0.5,mmol/L,atorvastatin 40 mg/day 12 wk,ToolA,905
+C15,Paper G6,Table 2,10.1016/j.atherosclerosis.2023.117001,Statin intensity and LDL cholesterol lowering,"Chen, Li; Zhang, Wei",2023,Atherosclerosis,atorvastatin,BMI,27.4 ± 3.1,kg/m2,atorvastatin 40 mg/day 12 wk,ToolA,905
+C16,Paper G7,Table 2,10.2337/dc22-0910,Metformin and weight change in prediabetes,"Wang, Wei; Zhao, Min",NR,Diabetes Care,metformin,体质指数,未报告,kg/m²,metformin 1500 mg/day 52 wk,ToolA,720
+C17,Paper G2,Table 3,,Dapagliflozin and fasting glucose in early type 2 diabetes,"Zhang, Wei; Liu, Fang",2023,Lancet Diabetes Endocrinol,dapagliflozin,fasting glucose,126,mg/dL,dapagliflozin 10 mg/day 12 wk,ToolC,260
+C18,Paper G8,Table 1,10.1056/NEJMoa2300011,Weekly semaglutide and glycemic control,"Brown, Alice; Smith, John",2023,N Engl J Med,semaglutide,HbA1c,approx. ninety,%,semaglutide 1 mg/wk 30 wk,ToolA,1210
+C19,Paper G8,Table 1,10.1056/NEJMoa2300011,Weekly semaglutide and glycemic control,"Brown, Alice; Smith, John",2023,New England Journal of Medicine,semaglutide,空腹血糖,"1,250",µg/mL,semaglutide 1 mg/wk 30 wk,ToolA,1210
+C20,Paper G9,Table 3,10.1161/CIRCULATIONAHA.123.060001,Empagliflozin and heart failure hospitalization,"Kim, Min; Park, Ji-Woo",2023,Circulation,empagliflozin,adverse events,3.4,%,empagliflozin 10 mg/day 52 wk,ToolA,3730

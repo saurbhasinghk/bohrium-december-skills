@@ -1,0 +1,704 @@
+{
+  "reference_set": {
+    "version": "v1-frozen",
+    "source": "prior review included studies + guideline bibliography (synthetic sample)",
+    "items": [
+      {
+        "id": "K01",
+        "title": "Wearable sensors for fall risk prediction in older adults",
+        "first_author": "Garcia M",
+        "year": 2021,
+        "doi": "10.1000/wear.01",
+        "status": "eligible",
+        "language": "en",
+        "inclusion_reason": "known-relevant per prior review",
+        "provenance": "prior review included studies"
+      },
+      {
+        "id": "K02",
+        "title": "Gait monitoring in elderly cohorts",
+        "first_author": "Kim S",
+        "year": 2022,
+        "doi": "10.1000/wear.02",
+        "status": "eligible",
+        "language": "en",
+        "inclusion_reason": "known-relevant per prior review",
+        "provenance": "prior review included studies"
+      },
+      {
+        "id": "K03",
+        "title": "Body-worn sensors and fall detection in older adults",
+        "first_author": "Patel R",
+        "year": 2020,
+        "doi": "10.1000/wear.03",
+        "status": "eligible",
+        "language": "en",
+        "inclusion_reason": "known-relevant per prior review",
+        "provenance": "prior review included studies"
+      },
+      {
+        "id": "K04",
+        "title": "Accelerometer-based gait analysis for fall risk in older adults",
+        "first_author": "Novak P",
+        "year": 2021,
+        "doi": "10.1000/wear.04",
+        "status": "eligible",
+        "language": "en",
+        "inclusion_reason": "known-relevant per prior review",
+        "provenance": "prior review included studies"
+      },
+      {
+        "id": "K05",
+        "title": "Wearable sensor fall prediction in older adults: a cohort study",
+        "first_author": "Chen L",
+        "year": 2023,
+        "doi": "10.1000/wear.05",
+        "status": "eligible",
+        "language": "en",
+        "inclusion_reason": "known-relevant per prior review",
+        "provenance": "prior review included studies"
+      },
+      {
+        "id": "K06",
+        "title": "Wearable sensors for fall prediction in older adults",
+        "first_author": "Garcia M",
+        "year": 2013,
+        "doi": "10.1000/wear.06",
+        "status": "eligible",
+        "language": "en",
+        "inclusion_reason": "known-relevant per prior review",
+        "provenance": "prior review included studies"
+      },
+      {
+        "id": "K07",
+        "title": "Wearable sensors for fall risk in older adults",
+        "first_author": "Meyer J",
+        "year": 2022,
+        "doi": "10.1000/wear.07",
+        "status": "eligible",
+        "language": "de",
+        "inclusion_reason": "known-relevant per prior review",
+        "provenance": "prior review included studies"
+      },
+      {
+        "id": "K08",
+        "title": "Wearable devices for fall detection in older adults",
+        "first_author": "Kim S",
+        "year": 2024,
+        "doi": "10.1000/wear.08",
+        "status": "eligible",
+        "language": "en",
+        "inclusion_reason": "known-relevant per prior review",
+        "provenance": "prior review included studies"
+      },
+      {
+        "id": "K09",
+        "title": "Stride variability and fall risk in older adults",
+        "first_author": "Patel R",
+        "year": 2021,
+        "doi": "10.1000/wear.09",
+        "status": "eligible",
+        "language": "en",
+        "inclusion_reason": "known-relevant per prior review",
+        "provenance": "prior review included studies"
+      },
+      {
+        "id": "K10",
+        "title": "Wearable devices for fall detection in community-dwelling older adults",
+        "first_author": "Meyer J",
+        "year": 2024,
+        "doi": "10.1000/wear.10",
+        "status": "eligible",
+        "language": "en",
+        "inclusion_reason": "known-relevant per prior review",
+        "provenance": "prior review included studies"
+      },
+      {
+        "id": "K11",
+        "title": "Wearable sensors predict falls in older adults",
+        "first_author": "Novak P",
+        "year": 2022,
+        "doi": "10.1000/wear.11",
+        "status": "eligible",
+        "language": "en",
+        "inclusion_reason": "known-relevant per prior review",
+        "provenance": "guideline bibliography"
+      },
+      {
+        "id": "K12a",
+        "title": "Wearable sensor-based fall risk assessment in older adults",
+        "first_author": "Chen L",
+        "year": 2023,
+        "doi": "10.1000/wear.12a",
+        "status": "eligible",
+        "language": "en",
+        "inclusion_reason": "known-relevant per prior review",
+        "provenance": "prior review included studies"
+      },
+      {
+        "id": "K12b",
+        "title": "Wearable sensor-based fall risk assessment in older adults",
+        "first_author": "Chen L",
+        "year": 2024,
+        "doi": "10.1000/wear.12b",
+        "status": "eligible",
+        "language": "en",
+        "inclusion_reason": "known-relevant per prior review",
+        "provenance": "guideline bibliography (journal version)"
+      },
+      {
+        "id": "K13",
+        "title": "Wearable sensors for fall risk prediction in older adults",
+        "first_author": "Garcia M",
+        "year": 2020,
+        "doi": "10.1000/wear.13",
+        "status": "retracted",
+        "language": "en",
+        "inclusion_reason": "retracted 2023; reported but excluded from denominator",
+        "provenance": "prior review included studies"
+      },
+      {
+        "id": "K14",
+        "title": "Wearable sensors for fall risk prediction in older adults",
+        "first_author": "Garcia M",
+        "year": 2021,
+        "doi": "https://doi.org/10.1000/WEAR.01",
+        "status": "eligible",
+        "language": "en",
+        "inclusion_reason": "duplicate export of K01",
+        "provenance": "prior review included studies"
+      },
+      {
+        "id": "K15",
+        "title": "Wearable sensors and fall prediction in elderly patients",
+        "first_author": "Kim S",
+        "year": 2023,
+        "doi": "10.1000/wear.15",
+        "status": "eligible",
+        "language": "en",
+        "inclusion_reason": "known-relevant per prior review",
+        "provenance": "prior review included studies"
+      },
+      {
+        "id": "K16",
+        "title": "Wearable devices for fall risk prediction in older adults",
+        "first_author": "Patel R",
+        "year": null,
+        "doi": "10.1000/wear.16",
+        "status": "eligible",
+        "language": "en",
+        "inclusion_reason": "known-relevant per prior review",
+        "provenance": "prior review included studies"
+      }
+    ]
+  },
+  "sources": [
+    {
+      "name": "Scopus",
+      "fields_searched": [
+        "ti",
+        "ab",
+        "kw"
+      ],
+      "date_range": [
+        2015,
+        2026
+      ],
+      "languages": [
+        "en"
+      ]
+    },
+    {
+      "name": "WebOfScience",
+      "fields_searched": [
+        "ti",
+        "ab"
+      ],
+      "date_range": [
+        2015,
+        2026
+      ],
+      "languages": [
+        "en"
+      ]
+    },
+    {
+      "name": "CINAHL",
+      "fields_searched": [
+        "ti",
+        "ab",
+        "kw"
+      ],
+      "date_range": [
+        2015,
+        2026
+      ],
+      "languages": [
+        "en"
+      ]
+    }
+  ],
+  "queries": [
+    {
+      "id": "Q1",
+      "blocks": {
+        "population": [
+          "older adults",
+          "elderly",
+          "aged 65"
+        ],
+        "intervention": [
+          "wearable sensor*",
+          "wearable device*",
+          "body-worn sensor*"
+        ],
+        "outcome": [
+          "fall* prediction",
+          "fall* risk",
+          "fall* detection",
+          "predicting fall*"
+        ]
+      },
+      "exclusions": [
+        "case report"
+      ],
+      "date_range": [
+        2015,
+        2026
+      ],
+      "languages": [
+        "en"
+      ],
+      "source": "Scopus"
+    },
+    {
+      "id": "Q1",
+      "blocks": {
+        "population": [
+          "older adults",
+          "elderly",
+          "aged 65"
+        ],
+        "intervention": [
+          "wearable sensor*",
+          "wearable device*",
+          "body-worn sensor*"
+        ],
+        "outcome": [
+          "fall* prediction",
+          "fall* risk",
+          "fall* detection",
+          "predicting fall*"
+        ]
+      },
+      "exclusions": [
+        "case report"
+      ],
+      "date_range": [
+        2015,
+        2026
+      ],
+      "languages": [
+        "en"
+      ],
+      "source": "WebOfScience"
+    },
+    {
+      "id": "Q1",
+      "blocks": {
+        "population": [
+          "older adults",
+          "elderly",
+          "aged 65"
+        ],
+        "intervention": [
+          "wearable sensor*",
+          "wearable device*",
+          "body-worn sensor*"
+        ],
+        "outcome": [
+          "fall* prediction",
+          "fall* risk",
+          "fall* detection",
+          "predicting fall*"
+        ]
+      },
+      "exclusions": [
+        "case report"
+      ],
+      "date_range": [
+        2015,
+        2026
+      ],
+      "languages": [
+        "en"
+      ],
+      "source": "CINAHL"
+    }
+  ],
+  "corpus": [
+    {
+      "id": "R-K01",
+      "title": "Wearable sensors for fall risk prediction in older adults",
+      "first_author": "Garcia M",
+      "year": 2021,
+      "doi": "10.1000/wear.01",
+      "indexed_in": [
+        "Scopus",
+        "WebOfScience",
+        "CINAHL"
+      ],
+      "abstract": "We evaluated wearable sensors for fall risk prediction in older adults over 12 months.",
+      "keywords": [
+        "wearable sensors",
+        "fall risk"
+      ],
+      "controlled_terms": [],
+      "fulltext": "",
+      "language": "en",
+      "ref_id": "K01"
+    },
+    {
+      "id": "R-K02",
+      "title": "Gait monitoring in elderly cohorts",
+      "first_author": "Kim S",
+      "year": 2022,
+      "doi": "10.1000/wear.02",
+      "indexed_in": [
+        "Scopus",
+        "WebOfScience",
+        "CINAHL"
+      ],
+      "abstract": "Gait parameters were associated with fall risk in elderly participants.",
+      "keywords": [
+        "wearable sensor",
+        "gait"
+      ],
+      "controlled_terms": [],
+      "fulltext": "",
+      "language": "en",
+      "ref_id": "K02"
+    },
+    {
+      "id": "R-K03",
+      "title": "Body-worn sensors and fall detection in older adults",
+      "first_author": "Patel R",
+      "year": 2020,
+      "doi": "10.1000/wear.03",
+      "indexed_in": [
+        "WebOfScience"
+      ],
+      "abstract": "Body-worn sensors improved fall detection in older adults.",
+      "keywords": [
+        "fall detection"
+      ],
+      "controlled_terms": [],
+      "fulltext": "",
+      "language": "en",
+      "ref_id": "K03"
+    },
+    {
+      "id": "R-K04",
+      "title": "Accelerometer-based gait analysis for fall risk in older adults",
+      "first_author": "Novak P",
+      "year": 2021,
+      "doi": "10.1000/wear.04",
+      "indexed_in": [
+        "Scopus",
+        "WebOfScience"
+      ],
+      "abstract": "Accelerometer-derived gait features predicted fall risk in older adults.",
+      "keywords": [
+        "accelerometer",
+        "gait"
+      ],
+      "controlled_terms": [],
+      "fulltext": "",
+      "language": "en",
+      "ref_id": "K04"
+    },
+    {
+      "id": "R-K05",
+      "title": "Wearable sensor fall prediction in older adults: a cohort study",
+      "first_author": "Chen L",
+      "year": 2023,
+      "doi": "10.1000/wear.05",
+      "indexed_in": [
+        "Scopus",
+        "WebOfScience",
+        "CINAHL"
+      ],
+      "abstract": "Unlike a prior case report, we prospectively tested wearable sensor fall prediction in older adults.",
+      "keywords": [
+        "wearable sensor"
+      ],
+      "controlled_terms": [],
+      "fulltext": "",
+      "language": "en",
+      "ref_id": "K05"
+    },
+    {
+      "id": "R-K06",
+      "title": "Wearable sensors for fall prediction in older adults",
+      "first_author": "Garcia M",
+      "year": 2013,
+      "doi": "10.1000/wear.06",
+      "indexed_in": [
+        "Scopus",
+        "WebOfScience"
+      ],
+      "abstract": "Wearable sensors improved fall prediction in older adults.",
+      "keywords": [
+        "wearable sensors"
+      ],
+      "controlled_terms": [],
+      "fulltext": "",
+      "language": "en",
+      "ref_id": "K06"
+    },
+    {
+      "id": "R-K07",
+      "title": "Wearable sensors for fall risk in older adults",
+      "first_author": "Meyer J",
+      "year": 2022,
+      "doi": "10.1000/wear.07",
+      "indexed_in": [
+        "Scopus",
+        "CINAHL"
+      ],
+      "abstract": "Wearable sensors quantified fall risk in older adults (English abstract; German journal).",
+      "keywords": [
+        "wearable sensors"
+      ],
+      "controlled_terms": [],
+      "fulltext": "",
+      "language": "de",
+      "ref_id": "K07"
+    },
+    {
+      "id": "R-K08",
+      "title": "Wearable devices for fall detection in older adults",
+      "first_author": "Kim S",
+      "year": 2024,
+      "doi": "10.1000/wear.08",
+      "indexed_in": [
+        "IEEE Xplore"
+      ],
+      "abstract": "Wearable devices enabled fall detection in older adults.",
+      "keywords": [
+        "wearable devices"
+      ],
+      "controlled_terms": [],
+      "fulltext": "",
+      "language": "en",
+      "ref_id": "K08"
+    },
+    {
+      "id": "R-K09",
+      "title": "Stride variability and fall risk in older adults",
+      "first_author": "Patel R",
+      "year": 2021,
+      "doi": "10.1000/wear.09",
+      "indexed_in": [
+        "Scopus",
+        "WebOfScience",
+        "CINAHL"
+      ],
+      "abstract": "Stride variability was associated with fall risk in older adults.",
+      "keywords": [
+        "stride variability"
+      ],
+      "controlled_terms": [],
+      "fulltext": "Participants wore a wearable sensor on the wrist during daily activities.",
+      "language": "en",
+      "ref_id": "K09"
+    },
+    {
+      "id": "R-K10",
+      "title": "Wearable devices for fall detection in community-dwelling older adults",
+      "first_author": "Meyer J",
+      "year": 2024,
+      "doi": "10.1000/wear.10",
+      "indexed_in": [
+        "Scopus",
+        "WebOfScience",
+        "CINAHL"
+      ],
+      "abstract": "Wearable devices supported fall detection in community-dwelling older adults.",
+      "keywords": [
+        "wearable devices"
+      ],
+      "controlled_terms": [],
+      "fulltext": "",
+      "language": "en",
+      "ref_id": "K10",
+      "year_source": "issue year 2024 (online-first 2023)"
+    },
+    {
+      "id": "R-K12",
+      "title": "Wearable sensor-based fall risk assessment in older adults",
+      "first_author": "Chen L",
+      "year": 2023,
+      "doi": "10.1000/wear.12a",
+      "indexed_in": [
+        "Scopus",
+        "WebOfScience"
+      ],
+      "abstract": "A wearable sensor-based assessment quantified fall risk in older adults.",
+      "keywords": [
+        "wearable sensor"
+      ],
+      "controlled_terms": [],
+      "fulltext": "",
+      "language": "en",
+      "ref_id": "K12a"
+    },
+    {
+      "id": "R-K13",
+      "title": "Wearable sensors for fall risk prediction in older adults",
+      "first_author": "Garcia M",
+      "year": 2020,
+      "doi": "10.1000/wear.13",
+      "indexed_in": [
+        "Scopus"
+      ],
+      "abstract": "Wearable sensors for fall risk prediction in older adults (retracted).",
+      "keywords": [
+        "wearable sensors"
+      ],
+      "controlled_terms": [],
+      "fulltext": "",
+      "language": "en",
+      "ref_id": "K13"
+    },
+    {
+      "id": "R-K15",
+      "title": "Wearable sensors and fall prediction in elderly patients",
+      "first_author": "Kim S",
+      "year": 2023,
+      "doi": "10.1000/wear.15",
+      "indexed_in": [
+        "Scopus",
+        "WebOfScience"
+      ],
+      "abstract": "We studied wearable sensors in older adults at a cafÃ©-based clinic; â€œfall predictionâ€ improved with gait features.",
+      "keywords": [
+        "wearable sensors"
+      ],
+      "controlled_terms": [],
+      "fulltext": "",
+      "language": "en",
+      "ref_id": "K15"
+    },
+    {
+      "id": "R-K16",
+      "title": "Wearable devices for fall risk prediction in older adults",
+      "first_author": "Patel R",
+      "year": null,
+      "doi": "10.1000/wear.16",
+      "indexed_in": [
+        "Scopus",
+        "WebOfScience",
+        "CINAHL"
+      ],
+      "abstract": "Wearable devices improved fall risk prediction in older adults.",
+      "keywords": [
+        "wearable devices"
+      ],
+      "controlled_terms": [],
+      "fulltext": "",
+      "language": "en",
+      "ref_id": "K16",
+      "year_source": "missing"
+    },
+    {
+      "id": "X11",
+      "title": "Wearable sensors for fall prediction in older adults",
+      "first_author": "Novak P",
+      "year": 2021,
+      "doi": "10.1000/other.11",
+      "indexed_in": [
+        "Scopus"
+      ],
+      "abstract": "Wearable sensors for fall prediction in older adults were reviewed.",
+      "keywords": [
+        "wearable sensors"
+      ],
+      "controlled_terms": [],
+      "fulltext": "",
+      "language": "en"
+    },
+    {
+      "id": "D01",
+      "title": "Waterfall model for sensor data pipelines in elderly care",
+      "first_author": "Smith A",
+      "year": 2022,
+      "doi": "10.1000/other.21",
+      "indexed_in": [
+        "Scopus",
+        "WebOfScience",
+        "CINAHL"
+      ],
+      "abstract": "A waterfall model for sensor data pipelines in elderly care settings.",
+      "keywords": [
+        "sensor data"
+      ],
+      "controlled_terms": [],
+      "fulltext": "",
+      "language": "en"
+    },
+    {
+      "id": "D02",
+      "title": "Sensory substitution devices for older adults",
+      "first_author": "Smith A",
+      "year": 2021,
+      "doi": "10.1000/other.22",
+      "indexed_in": [
+        "Scopus"
+      ],
+      "abstract": "Sensory substitution devices for older adults with vision loss.",
+      "keywords": [
+        "sensory substitution"
+      ],
+      "controlled_terms": [],
+      "fulltext": "",
+      "language": "en"
+    },
+    {
+      "id": "D03",
+      "title": "Wearable sensors for fall risk monitoring in older adults: a review",
+      "first_author": "Smith A",
+      "year": 2023,
+      "doi": "10.1000/other.23",
+      "indexed_in": [
+        "Scopus",
+        "WebOfScience",
+        "CINAHL"
+      ],
+      "abstract": "This review covers wearable sensors for fall risk monitoring in older adults.",
+      "keywords": [
+        "wearable sensors"
+      ],
+      "controlled_terms": [],
+      "fulltext": "",
+      "language": "en"
+    },
+    {
+      "id": "D04",
+      "title": "Case report: wearable sensor use in an older adult",
+      "first_author": "Smith A",
+      "year": 2020,
+      "doi": "10.1000/other.24",
+      "indexed_in": [
+        "Scopus"
+      ],
+      "abstract": "A case report of wearable sensor use in an older adult.",
+      "keywords": [
+        "wearable sensor"
+      ],
+      "controlled_terms": [],
+      "fulltext": "",
+      "language": "en"
+    }
+  ]
+}

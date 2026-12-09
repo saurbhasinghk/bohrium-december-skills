@@ -1,0 +1,7 @@
+WO2020220001A1
+Flexible wearable electrocardiogram patch
+Abstract: A flexible substrate forming a skin patch carries a pair of dry electrodes. A signal acquisition circuit connected to the electrodes samples electrocardiogram signals. A wireless transmission module transmits the electrocardiogram signals.
+Claims: 1. A flexible wearable electrocardiogram patch, comprising a flexible substrate, dry electrodes and a signal acquisition circuit.
+WO2020999999A1
+Rigid electrocardiogram recorder housing
+Abstract: A rigid housing encloses wet gel electrodes and a battery cell. The rigid housing is sealed against water.

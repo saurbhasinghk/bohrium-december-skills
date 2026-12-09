@@ -1,0 +1,15 @@
+{
+  "case_id": "sample-coverage-zx-001",
+  "research_question": "Do wearable sensors predict falls in community-dwelling older adults?",
+  "output_contract": [
+    "case_id",
+    "检索结果",
+    "证据记录",
+    "状态说明",
+    "coverage",
+    "missed_items",
+    "repair_plan",
+    "residual_omission",
+    "status"
+  ]
+}

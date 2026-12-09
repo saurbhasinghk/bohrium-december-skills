@@ -1,0 +1,30 @@
+{
+  "case_id": "sample-patent-ecg-001",
+  "title": "柔性可穿戴心电贴片技术查新（合成样本）",
+  "purpose": "novelty 查新",
+  "seed_numbers": [
+    "CN114000001A"
+  ],
+  "cutoff_date": "2023-12-31",
+  "asof_date": "2024-06-01",
+  "jurisdictions": [
+    "CN",
+    "US",
+    "EP",
+    "WO",
+    "JP"
+  ],
+  "reference_claim": "A flexible wearable electrocardiogram patch, comprising: a flexible substrate forming a skin patch; a pair of dry electrodes disposed on the substrate; a signal acquisition circuit connected to the electrodes; a wireless transmission module configured to transmit electrocardiogram signals; wherein the patch does not comprise a rigid housing.",
+  "output_contract": [
+    "检索结果",
+    "证据记录",
+    "状态说明",
+    "同族关系",
+    "法律状态",
+    "检索式与来源",
+    "权利要求分析",
+    "不确定性说明",
+    "自由实施结论"
+  ],
+  "note": "SYNTHETIC sample case. Numbers, names, statuses and texts are invented to exercise the pipeline mechanics; they are not real register data."
+}

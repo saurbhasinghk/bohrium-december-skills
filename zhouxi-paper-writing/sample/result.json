@@ -1,0 +1,1236 @@
+{
+  "audit_summary": {
+    "errors": 0,
+    "placeholders": 1,
+    "warnings": 1
+  },
+  "case_id": "sample-zhouxi-16-001",
+  "change_records": [
+    {
+      "detail": "material claim contradicted its bound evidence; evidence wording used: material sentence claims a positive/significant finding but the bound reference evidence is null; manuscript uses the evidence wording instead",
+      "kind": "citation_contradiction_replaced",
+      "target": "wang2020"
+    },
+    {
+      "detail": "material caption reported a number no quantity supports; caption regenerated from registry values",
+      "kind": "caption_regenerated",
+      "target": "Table 1"
+    }
+  ],
+  "consistency_summary": {
+    "derived_recomputation": [
+      {
+        "formula": "(Q6 - Q9) / Q9 * 100",
+        "id": "D1",
+        "inputs": [
+          "Q6",
+          "Q9"
+        ],
+        "label": "血压达标率 relative change",
+        "recomputed": 29.7297,
+        "unit": "%",
+        "value": 29.73,
+        "verdict": "used"
+      },
+      {
+        "formula": "(Q7 - Q10) / Q10 * 100",
+        "id": "D2",
+        "inputs": [
+          "Q7",
+          "Q10"
+        ],
+        "label": "住院率 relative change",
+        "recomputed": -8.8889,
+        "unit": "%",
+        "value": -8.89,
+        "verdict": "used"
+      }
+    ],
+    "errors": 0,
+    "findings": [
+      {
+        "code": "placeholder",
+        "conclusion": "author supplies this item (ethics/grant numbers, contributions); it is never invented by the skill",
+        "detail": "author input needed: [AUTHOR: 请补充数据可得性声明]",
+        "severity": "warning",
+        "slot": "structure"
+      }
+    ],
+    "manuscript_sha256": "e48dd1bce6182a7587102b1105237073c6668047affb818096f32c3619444729",
+    "placeholders": 1,
+    "warnings": 1
+  },
+  "fact_source_mapping": {
+    "derived": [
+      {
+        "formula": "(Q6 - Q9) / Q9 * 100",
+        "id": "D1",
+        "inputs": [
+          "Q6",
+          "Q9"
+        ],
+        "label": "血压达标率 relative change",
+        "recomputed": 29.7297,
+        "unit": "%",
+        "value": 29.73,
+        "verdict": "used"
+      },
+      {
+        "formula": "(Q7 - Q10) / Q10 * 100",
+        "id": "D2",
+        "inputs": [
+          "Q7",
+          "Q10"
+        ],
+        "label": "住院率 relative change",
+        "recomputed": -8.8889,
+        "unit": "%",
+        "value": -8.89,
+        "verdict": "used"
+      }
+    ],
+    "design": {
+      "causal_claims_allowed": false,
+      "cue_scores": {
+        "cohort": 2,
+        "observational": 1
+      },
+      "explicit": true,
+      "type": "cohort"
+    },
+    "quantities": [
+      {
+        "conflict_values": [
+          {
+            "sentence": "共纳入486例高血压患者，干预组接受规范化随访管理（每月电话随访并调整用药），对照组接受常规门诊管理，随访12个月。",
+            "source": "protocol.md",
+            "value": 486.0
+          }
+        ],
+        "group": "",
+        "id": "Q1",
+        "kind": "n",
+        "label": "sample size",
+        "sources": [
+          {
+            "sentence": "研究记录备忘 最终纳入样本量为468例（剔除失访者后）。",
+            "source": "notes.txt"
+          }
+        ],
+        "unit": "",
+        "value": 468.0,
+        "verdict": "conflict"
+      },
+      {
+        "conflict_values": [],
+        "group": "",
+        "id": "Q2",
+        "kind": "p",
+        "label": "p-value 未见显著差异",
+        "sources": [
+          {
+            "sentence": "干预组与对照组住院率组间未见显著差异（p = 0.42）。",
+            "source": "notes.txt"
+          }
+        ],
+        "unit": "",
+        "value": 0.42,
+        "verdict": "used"
+      },
+      {
+        "conflict_values": [],
+        "group": "control",
+        "id": "Q3",
+        "kind": "unit",
+        "label": "随访",
+        "sources": [
+          {
+            "sentence": "共纳入486例高血压患者，干预组接受规范化随访管理（每月电话随访并调整用药），对照组接受常规门诊管理，随访12个月。",
+            "source": "protocol.md"
+          }
+        ],
+        "unit": "个月",
+        "value": 12.0,
+        "verdict": "used"
+      },
+      {
+        "conflict_values": [],
+        "group": "",
+        "id": "Q4",
+        "kind": "unit",
+        "label": "纳入标准为年龄",
+        "sources": [
+          {
+            "sentence": "纳入标准为年龄35岁及以上、确诊原发性高血压。",
+            "source": "protocol.md"
+          }
+        ],
+        "unit": "岁",
+        "value": 35.0,
+        "verdict": "used"
+      },
+      {
+        "conflict_values": [],
+        "group": "",
+        "id": "Q5",
+        "kind": "unit",
+        "label": "每次测量",
+        "sources": [
+          {
+            "sentence": "血压测量采用标准化诊室测量方法，每次测量3次取平均值。",
+            "source": "protocol.md"
+          }
+        ],
+        "unit": "次",
+        "value": 3.0,
+        "verdict": "used"
+      },
+      {
+        "conflict_values": [],
+        "group": "treatment",
+        "id": "Q6",
+        "kind": "pct",
+        "label": "血压达标率",
+        "sources": [
+          {
+            "sentence": "干预组 血压达标率 62.4%",
+            "source": "results.csv"
+          }
+        ],
+        "unit": "%",
+        "value": 62.4,
+        "verdict": "used"
+      },
+      {
+        "conflict_values": [],
+        "group": "treatment",
+        "id": "Q7",
+        "kind": "pct",
+        "label": "住院率",
+        "sources": [
+          {
+            "sentence": "干预组 住院率 8.2%",
+            "source": "results.csv"
+          }
+        ],
+        "unit": "%",
+        "value": 8.2,
+        "verdict": "used"
+      },
+      {
+        "conflict_values": [],
+        "group": "treatment",
+        "id": "Q8",
+        "kind": "value",
+        "label": "收缩压下降",
+        "sources": [
+          {
+            "sentence": "干预组 收缩压下降 12.6 mmHg",
+            "source": "results.csv"
+          }
+        ],
+        "unit": "mmHg",
+        "value": 12.6,
+        "verdict": "used"
+      },
+      {
+        "conflict_values": [],
+        "group": "control",
+        "id": "Q9",
+        "kind": "pct",
+        "label": "血压达标率",
+        "sources": [
+          {
+            "sentence": "对照组 血压达标率 48.1%",
+            "source": "results.csv"
+          }
+        ],
+        "unit": "%",
+        "value": 48.1,
+        "verdict": "used"
+      },
+      {
+        "conflict_values": [],
+        "group": "control",
+        "id": "Q10",
+        "kind": "pct",
+        "label": "住院率",
+        "sources": [
+          {
+            "sentence": "对照组 住院率 9.0%",
+            "source": "results.csv"
+          }
+        ],
+        "unit": "%",
+        "value": 9.0,
+        "verdict": "used"
+      },
+      {
+        "conflict_values": [],
+        "group": "control",
+        "id": "Q11",
+        "kind": "value",
+        "label": "收缩压下降",
+        "sources": [
+          {
+            "sentence": "对照组 收缩压下降 7.3 mmHg",
+            "source": "results.csv"
+          }
+        ],
+        "unit": "mmHg",
+        "value": 7.3,
+        "verdict": "used"
+      },
+      {
+        "conflict_values": [],
+        "group": "",
+        "id": "Q12",
+        "kind": "p",
+        "label": "p-value 组间比较",
+        "sources": [
+          {
+            "sentence": "组间比较 p = 0.002",
+            "source": "results.csv"
+          }
+        ],
+        "unit": "",
+        "value": 0.002,
+        "verdict": "used"
+      },
+      {
+        "conflict_values": [],
+        "group": "",
+        "id": "Q13",
+        "kind": "p",
+        "label": "p-value 住院率组间比较",
+        "sources": [
+          {
+            "sentence": "住院率组间比较 p = 0.42",
+            "source": "results.csv"
+          }
+        ],
+        "unit": "",
+        "value": 0.42,
+        "verdict": "used"
+      }
+    ],
+    "references": [
+      {
+        "authors": "陈建国等",
+        "doi": "10.3969/j.issn.1007-9572.2021.10.001",
+        "key": "chen2021",
+        "missing_fields": [],
+        "source_file": "protocol.md",
+        "title": "社区高血压规范化管理效果评价",
+        "venue": "中国全科医学",
+        "year": "2021"
+      },
+      {
+        "authors": "Wang Lei and Zhang Min",
+        "doi": "10.1007/s10900-020-00801-2",
+        "key": "wang2020",
+        "missing_fields": [],
+        "source_file": "refs.bib",
+        "title": "Follow-up management and hospitalization in hypertensive patients",
+        "venue": "Journal of Community Health",
+        "year": "2020"
+      },
+      {
+        "authors": "李强",
+        "doi": "",
+        "key": "li2019",
+        "missing_fields": [],
+        "source_file": "refs.bib",
+        "title": "高血压患者服药依从性调查",
+        "venue": "中华预防医学杂志",
+        "year": "2019"
+      }
+    ],
+    "sentence_provenance": [
+      {
+        "atom_ids": [
+          "A2"
+        ],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "本研究为队列研究，旨在回答以下问题：社区规范化随访管理与高血压患者血压达标率之间是否存在关联？",
+        "slot": "abstract"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [
+          "Q1"
+        ],
+        "ref": null,
+        "sentence": "共纳入468例研究对象。",
+        "slot": "abstract"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [
+          "Q6",
+          "Q9",
+          "Q12"
+        ],
+        "ref": null,
+        "sentence": "干预组血压达标率为62.4%，对照组为48.1%，相对变化为29.73%（p = 0.002）。",
+        "slot": "abstract"
+      },
+      {
+        "atom_ids": [
+          "A3"
+        ],
+        "quantity_ids": [
+          "Q2"
+        ],
+        "ref": null,
+        "sentence": "干预组与对照组住院率组间未见显著差异（p = 0.42）。",
+        "slot": "abstract"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "结论：在本研究条件下，干预与血压达标率的改善相关，结论强度与队列设计相匹配。",
+        "slot": "abstract"
+      },
+      {
+        "atom_ids": [
+          "A2"
+        ],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "社区规范化随访管理与高血压患者血压达标率之间是否存在关联？",
+        "slot": "introduction"
+      },
+      {
+        "atom_ids": [
+          "A9"
+        ],
+        "quantity_ids": [],
+        "ref": "chen2021",
+        "sentence": "既往研究显示，社区随访管理有助于提高血压控制水平，陈等报告规范化管理组达标率更高（陈等，2021）。",
+        "slot": "introduction"
+      },
+      {
+        "atom_ids": [
+          "A10"
+        ],
+        "quantity_ids": [],
+        "ref": "wang2020",
+        "sentence": "既往研究显示，随访管理组与对照组住院率未见显著差异（p = 0.42）(Wang et al., 2020)。",
+        "slot": "introduction"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "本研究采用队列设计。",
+        "slot": "methods"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [
+          "Q1"
+        ],
+        "ref": null,
+        "sentence": "共纳入468例研究对象；另有486例的记载，两处不一致，待作者核定（见待核清单）。",
+        "slot": "methods"
+      },
+      {
+        "atom_ids": [
+          "A6"
+        ],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "随访期间无严重不良事件报告。",
+        "slot": "methods"
+      },
+      {
+        "atom_ids": [
+          "A7"
+        ],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "纳入标准为年龄35岁及以上、确诊原发性高血压。",
+        "slot": "methods"
+      },
+      {
+        "atom_ids": [
+          "A8"
+        ],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "血压测量采用标准化诊室测量方法，每次测量3次取平均值。",
+        "slot": "methods"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [
+          "Q6",
+          "Q9",
+          "Q12"
+        ],
+        "ref": null,
+        "sentence": "干预组血压达标率为62.4%，对照组为48.1%，相对变化为29.73%（由两组数值复算）（p = 0.002）。",
+        "slot": "results"
+      },
+      {
+        "atom_ids": [
+          "A4"
+        ],
+        "quantity_ids": [
+          "Q12"
+        ],
+        "ref": null,
+        "sentence": "血压达标率组间比较 p = 0.002。",
+        "slot": "results"
+      },
+      {
+        "atom_ids": [
+          "A3"
+        ],
+        "quantity_ids": [
+          "Q2"
+        ],
+        "ref": null,
+        "sentence": "干预组与对照组住院率组间未见显著差异（p = 0.42）。",
+        "slot": "results"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [
+          "Q7"
+        ],
+        "ref": null,
+        "sentence": "干预组住院率为8.2%。",
+        "slot": "results"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [
+          "Q8"
+        ],
+        "ref": null,
+        "sentence": "干预组收缩压下降为12.6 mmHg。",
+        "slot": "results"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [
+          "Q10"
+        ],
+        "ref": null,
+        "sentence": "对照组住院率为9%。",
+        "slot": "results"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [
+          "Q11"
+        ],
+        "ref": null,
+        "sentence": "对照组收缩压下降为7.3 mmHg。",
+        "slot": "results"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "结果见表1。",
+        "slot": "results"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "表1 两组血压达标率比较（干预组血压达标率 62.4%；对照组血压达标率 48.1%）",
+        "slot": "results"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [
+          "Q6",
+          "Q9"
+        ],
+        "ref": null,
+        "sentence": "本研究的主要发现是：干预组血压达标率（62.4%）高于对照组（48.1%）（p = 0.002）。",
+        "slot": "discussion"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "本研究存在以下局限：队列设计不能完全排除残余混杂，结论应按相关性强度理解；样本来自单一来源，结果的外推需谨慎。",
+        "slot": "discussion"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [
+          "Q6",
+          "Q9"
+        ],
+        "ref": null,
+        "sentence": "针对研究问题，本研究显示干预与血压达标率的改善相关（62.4% vs 48.1%，p = 0.002）；次要结局未见显著差异，该阴性结果与主要结局一并报告。",
+        "slot": "conclusion"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "[AUTHOR: 请补充数据可得性声明]",
+        "slot": "data_availability"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "本研究受宁波市科技计划基金资助（基金号：2023Z118）。",
+        "slot": "funding"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "本研究经宁波市某医院伦理委员会批准（批号：2023-041）。",
+        "slot": "ethics"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "作者声明无利益冲突。",
+        "slot": "conflicts"
+      }
+    ]
+  },
+  "journal_submission_id": null,
+  "manuscript": "# 血压达标率的队列研究\n\n## 摘要\n\n本研究为队列研究，旨在回答以下问题：社区规范化随访管理与高血压患者血压达标率之间是否存在关联？\n\n共纳入468例研究对象。\n\n干预组血压达标率为62.4%，对照组为48.1%，相对变化为29.73%（p = 0.002）。\n\n干预组与对照组住院率组间未见显著差异（p = 0.42）。\n\n结论：在本研究条件下，干预与血压达标率的改善相关，结论强度与队列设计相匹配。\n\n## 引言\n\n社区规范化随访管理与高血压患者血压达标率之间是否存在关联？\n\n既往研究显示，社区随访管理有助于提高血压控制水平，陈等报告规范化管理组达标率更高（陈等，2021）。\n\n既往研究显示，随访管理组与对照组住院率未见显著差异（p = 0.42）(Wang et al., 2020)。\n\n## 方法\n\n本研究采用队列设计。\n\n共纳入468例研究对象；另有486例的记载，两处不一致，待作者核定（见待核清单）。\n\n随访期间无严重不良事件报告。\n\n纳入标准为年龄35岁及以上、确诊原发性高血压。\n\n血压测量采用标准化诊室测量方法，每次测量3次取平均值。\n\n## 结果\n\n干预组血压达标率为62.4%，对照组为48.1%，相对变化为29.73%（由两组数值复算）（p = 0.002）。\n\n血压达标率组间比较 p = 0.002。\n\n干预组与对照组住院率组间未见显著差异（p = 0.42）。\n\n干预组住院率为8.2%。\n\n干预组收缩压下降为12.6 mmHg。\n\n对照组住院率为9%。\n\n对照组收缩压下降为7.3 mmHg。\n\n结果见表1。\n\n表1 两组血压达标率比较（干预组血压达标率 62.4%；对照组血压达标率 48.1%）\n\n## 讨论\n\n本研究的主要发现是：干预组血压达标率（62.4%）高于对照组（48.1%）（p = 0.002）。\n\n本研究存在以下局限：队列设计不能完全排除残余混杂，结论应按相关性强度理解；样本来自单一来源，结果的外推需谨慎。\n\n## 结论\n\n针对研究问题，本研究显示干预与血压达标率的改善相关（62.4% vs 48.1%，p = 0.002）；次要结局未见显著差异，该阴性结果与主要结局一并报告。\n\n## 数据可得性声明\n\n[AUTHOR: 请补充数据可得性声明]\n\n## 基金信息\n\n本研究受宁波市科技计划基金资助（基金号：2023Z118）。\n\n## 伦理声明\n\n本研究经宁波市某医院伦理委员会批准（批号：2023-041）。\n\n## 利益冲突声明\n\n作者声明无利益冲突。\n\n## 参考文献\n\n陈建国等. (2021). 社区高血压规范化管理效果评价. 中国全科医学. DOI: 10.3969/j.issn.1007-9572.2021.10.001\n\nWang Lei and Zhang Min. (2020). Follow-up management and hospitalization in hypertensive patients. Journal of Community Health. DOI: 10.1007/s10900-020-00801-2\n",
+  "manuscript_sha256": "e48dd1bce6182a7587102b1105237073c6668047affb818096f32c3619444729",
+  "missing_items": [
+    {
+      "conclusion": "no title in materials; working title generated from the primary outcome — author to confirm or replace via fill.json key 'title'",
+      "item": "title"
+    },
+    {
+      "conclusion": "materials disagree on sample size (468 vs 486); both values reported, author adjudicates via fill.json key adjudicate:Q1",
+      "item": "quantity conflict Q1"
+    },
+    {
+      "conclusion": "no strong-pattern declaration in materials; author placeholder kept (never invented)",
+      "item": "declaration data_availability"
+    },
+    {
+      "conclusion": "provided reference is not bound to any content-bearing sentence; left uncited rather than decoratively cited — author may bind it via fill.json prose",
+      "item": "uncited reference li2019"
+    }
+  ],
+  "placeholders": [
+    {
+      "conclusion": "author-only information; never invented by the skill",
+      "placeholder": "[AUTHOR: 请补充数据可得性声明]"
+    }
+  ],
+  "status": "partial",
+  "uncertainties": [
+    "title: no title in materials; working title generated from the primary outcome — author to confirm or replace via fill.json key 'title'",
+    "quantity conflict Q1: materials disagree on sample size (468 vs 486); both values reported, author adjudicates via fill.json key adjudicate:Q1",
+    "declaration data_availability: no strong-pattern declaration in materials; author placeholder kept (never invented)",
+    "uncited reference li2019: provided reference is not bound to any content-bearing sentence; left uncited rather than decoratively cited — author may bind it via fill.json prose"
+  ],
+  "unfilled_contract_fields": [
+    {
+      "field": "journal_submission_id",
+      "reason": "no honest source in the provided materials or generated artifacts for this field; left null rather than fabricated"
+    }
+  ],
+  "事实与来源映射": {
+    "derived": [
+      {
+        "formula": "(Q6 - Q9) / Q9 * 100",
+        "id": "D1",
+        "inputs": [
+          "Q6",
+          "Q9"
+        ],
+        "label": "血压达标率 relative change",
+        "recomputed": 29.7297,
+        "unit": "%",
+        "value": 29.73,
+        "verdict": "used"
+      },
+      {
+        "formula": "(Q7 - Q10) / Q10 * 100",
+        "id": "D2",
+        "inputs": [
+          "Q7",
+          "Q10"
+        ],
+        "label": "住院率 relative change",
+        "recomputed": -8.8889,
+        "unit": "%",
+        "value": -8.89,
+        "verdict": "used"
+      }
+    ],
+    "design": {
+      "causal_claims_allowed": false,
+      "cue_scores": {
+        "cohort": 2,
+        "observational": 1
+      },
+      "explicit": true,
+      "type": "cohort"
+    },
+    "quantities": [
+      {
+        "conflict_values": [
+          {
+            "sentence": "共纳入486例高血压患者，干预组接受规范化随访管理（每月电话随访并调整用药），对照组接受常规门诊管理，随访12个月。",
+            "source": "protocol.md",
+            "value": 486.0
+          }
+        ],
+        "group": "",
+        "id": "Q1",
+        "kind": "n",
+        "label": "sample size",
+        "sources": [
+          {
+            "sentence": "研究记录备忘 最终纳入样本量为468例（剔除失访者后）。",
+            "source": "notes.txt"
+          }
+        ],
+        "unit": "",
+        "value": 468.0,
+        "verdict": "conflict"
+      },
+      {
+        "conflict_values": [],
+        "group": "",
+        "id": "Q2",
+        "kind": "p",
+        "label": "p-value 未见显著差异",
+        "sources": [
+          {
+            "sentence": "干预组与对照组住院率组间未见显著差异（p = 0.42）。",
+            "source": "notes.txt"
+          }
+        ],
+        "unit": "",
+        "value": 0.42,
+        "verdict": "used"
+      },
+      {
+        "conflict_values": [],
+        "group": "control",
+        "id": "Q3",
+        "kind": "unit",
+        "label": "随访",
+        "sources": [
+          {
+            "sentence": "共纳入486例高血压患者，干预组接受规范化随访管理（每月电话随访并调整用药），对照组接受常规门诊管理，随访12个月。",
+            "source": "protocol.md"
+          }
+        ],
+        "unit": "个月",
+        "value": 12.0,
+        "verdict": "used"
+      },
+      {
+        "conflict_values": [],
+        "group": "",
+        "id": "Q4",
+        "kind": "unit",
+        "label": "纳入标准为年龄",
+        "sources": [
+          {
+            "sentence": "纳入标准为年龄35岁及以上、确诊原发性高血压。",
+            "source": "protocol.md"
+          }
+        ],
+        "unit": "岁",
+        "value": 35.0,
+        "verdict": "used"
+      },
+      {
+        "conflict_values": [],
+        "group": "",
+        "id": "Q5",
+        "kind": "unit",
+        "label": "每次测量",
+        "sources": [
+          {
+            "sentence": "血压测量采用标准化诊室测量方法，每次测量3次取平均值。",
+            "source": "protocol.md"
+          }
+        ],
+        "unit": "次",
+        "value": 3.0,
+        "verdict": "used"
+      },
+      {
+        "conflict_values": [],
+        "group": "treatment",
+        "id": "Q6",
+        "kind": "pct",
+        "label": "血压达标率",
+        "sources": [
+          {
+            "sentence": "干预组 血压达标率 62.4%",
+            "source": "results.csv"
+          }
+        ],
+        "unit": "%",
+        "value": 62.4,
+        "verdict": "used"
+      },
+      {
+        "conflict_values": [],
+        "group": "treatment",
+        "id": "Q7",
+        "kind": "pct",
+        "label": "住院率",
+        "sources": [
+          {
+            "sentence": "干预组 住院率 8.2%",
+            "source": "results.csv"
+          }
+        ],
+        "unit": "%",
+        "value": 8.2,
+        "verdict": "used"
+      },
+      {
+        "conflict_values": [],
+        "group": "treatment",
+        "id": "Q8",
+        "kind": "value",
+        "label": "收缩压下降",
+        "sources": [
+          {
+            "sentence": "干预组 收缩压下降 12.6 mmHg",
+            "source": "results.csv"
+          }
+        ],
+        "unit": "mmHg",
+        "value": 12.6,
+        "verdict": "used"
+      },
+      {
+        "conflict_values": [],
+        "group": "control",
+        "id": "Q9",
+        "kind": "pct",
+        "label": "血压达标率",
+        "sources": [
+          {
+            "sentence": "对照组 血压达标率 48.1%",
+            "source": "results.csv"
+          }
+        ],
+        "unit": "%",
+        "value": 48.1,
+        "verdict": "used"
+      },
+      {
+        "conflict_values": [],
+        "group": "control",
+        "id": "Q10",
+        "kind": "pct",
+        "label": "住院率",
+        "sources": [
+          {
+            "sentence": "对照组 住院率 9.0%",
+            "source": "results.csv"
+          }
+        ],
+        "unit": "%",
+        "value": 9.0,
+        "verdict": "used"
+      },
+      {
+        "conflict_values": [],
+        "group": "control",
+        "id": "Q11",
+        "kind": "value",
+        "label": "收缩压下降",
+        "sources": [
+          {
+            "sentence": "对照组 收缩压下降 7.3 mmHg",
+            "source": "results.csv"
+          }
+        ],
+        "unit": "mmHg",
+        "value": 7.3,
+        "verdict": "used"
+      },
+      {
+        "conflict_values": [],
+        "group": "",
+        "id": "Q12",
+        "kind": "p",
+        "label": "p-value 组间比较",
+        "sources": [
+          {
+            "sentence": "组间比较 p = 0.002",
+            "source": "results.csv"
+          }
+        ],
+        "unit": "",
+        "value": 0.002,
+        "verdict": "used"
+      },
+      {
+        "conflict_values": [],
+        "group": "",
+        "id": "Q13",
+        "kind": "p",
+        "label": "p-value 住院率组间比较",
+        "sources": [
+          {
+            "sentence": "住院率组间比较 p = 0.42",
+            "source": "results.csv"
+          }
+        ],
+        "unit": "",
+        "value": 0.42,
+        "verdict": "used"
+      }
+    ],
+    "references": [
+      {
+        "authors": "陈建国等",
+        "doi": "10.3969/j.issn.1007-9572.2021.10.001",
+        "key": "chen2021",
+        "missing_fields": [],
+        "source_file": "protocol.md",
+        "title": "社区高血压规范化管理效果评价",
+        "venue": "中国全科医学",
+        "year": "2021"
+      },
+      {
+        "authors": "Wang Lei and Zhang Min",
+        "doi": "10.1007/s10900-020-00801-2",
+        "key": "wang2020",
+        "missing_fields": [],
+        "source_file": "refs.bib",
+        "title": "Follow-up management and hospitalization in hypertensive patients",
+        "venue": "Journal of Community Health",
+        "year": "2020"
+      },
+      {
+        "authors": "李强",
+        "doi": "",
+        "key": "li2019",
+        "missing_fields": [],
+        "source_file": "refs.bib",
+        "title": "高血压患者服药依从性调查",
+        "venue": "中华预防医学杂志",
+        "year": "2019"
+      }
+    ],
+    "sentence_provenance": [
+      {
+        "atom_ids": [
+          "A2"
+        ],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "本研究为队列研究，旨在回答以下问题：社区规范化随访管理与高血压患者血压达标率之间是否存在关联？",
+        "slot": "abstract"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [
+          "Q1"
+        ],
+        "ref": null,
+        "sentence": "共纳入468例研究对象。",
+        "slot": "abstract"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [
+          "Q6",
+          "Q9",
+          "Q12"
+        ],
+        "ref": null,
+        "sentence": "干预组血压达标率为62.4%，对照组为48.1%，相对变化为29.73%（p = 0.002）。",
+        "slot": "abstract"
+      },
+      {
+        "atom_ids": [
+          "A3"
+        ],
+        "quantity_ids": [
+          "Q2"
+        ],
+        "ref": null,
+        "sentence": "干预组与对照组住院率组间未见显著差异（p = 0.42）。",
+        "slot": "abstract"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "结论：在本研究条件下，干预与血压达标率的改善相关，结论强度与队列设计相匹配。",
+        "slot": "abstract"
+      },
+      {
+        "atom_ids": [
+          "A2"
+        ],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "社区规范化随访管理与高血压患者血压达标率之间是否存在关联？",
+        "slot": "introduction"
+      },
+      {
+        "atom_ids": [
+          "A9"
+        ],
+        "quantity_ids": [],
+        "ref": "chen2021",
+        "sentence": "既往研究显示，社区随访管理有助于提高血压控制水平，陈等报告规范化管理组达标率更高（陈等，2021）。",
+        "slot": "introduction"
+      },
+      {
+        "atom_ids": [
+          "A10"
+        ],
+        "quantity_ids": [],
+        "ref": "wang2020",
+        "sentence": "既往研究显示，随访管理组与对照组住院率未见显著差异（p = 0.42）(Wang et al., 2020)。",
+        "slot": "introduction"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "本研究采用队列设计。",
+        "slot": "methods"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [
+          "Q1"
+        ],
+        "ref": null,
+        "sentence": "共纳入468例研究对象；另有486例的记载，两处不一致，待作者核定（见待核清单）。",
+        "slot": "methods"
+      },
+      {
+        "atom_ids": [
+          "A6"
+        ],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "随访期间无严重不良事件报告。",
+        "slot": "methods"
+      },
+      {
+        "atom_ids": [
+          "A7"
+        ],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "纳入标准为年龄35岁及以上、确诊原发性高血压。",
+        "slot": "methods"
+      },
+      {
+        "atom_ids": [
+          "A8"
+        ],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "血压测量采用标准化诊室测量方法，每次测量3次取平均值。",
+        "slot": "methods"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [
+          "Q6",
+          "Q9",
+          "Q12"
+        ],
+        "ref": null,
+        "sentence": "干预组血压达标率为62.4%，对照组为48.1%，相对变化为29.73%（由两组数值复算）（p = 0.002）。",
+        "slot": "results"
+      },
+      {
+        "atom_ids": [
+          "A4"
+        ],
+        "quantity_ids": [
+          "Q12"
+        ],
+        "ref": null,
+        "sentence": "血压达标率组间比较 p = 0.002。",
+        "slot": "results"
+      },
+      {
+        "atom_ids": [
+          "A3"
+        ],
+        "quantity_ids": [
+          "Q2"
+        ],
+        "ref": null,
+        "sentence": "干预组与对照组住院率组间未见显著差异（p = 0.42）。",
+        "slot": "results"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [
+          "Q7"
+        ],
+        "ref": null,
+        "sentence": "干预组住院率为8.2%。",
+        "slot": "results"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [
+          "Q8"
+        ],
+        "ref": null,
+        "sentence": "干预组收缩压下降为12.6 mmHg。",
+        "slot": "results"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [
+          "Q10"
+        ],
+        "ref": null,
+        "sentence": "对照组住院率为9%。",
+        "slot": "results"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [
+          "Q11"
+        ],
+        "ref": null,
+        "sentence": "对照组收缩压下降为7.3 mmHg。",
+        "slot": "results"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "结果见表1。",
+        "slot": "results"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "表1 两组血压达标率比较（干预组血压达标率 62.4%；对照组血压达标率 48.1%）",
+        "slot": "results"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [
+          "Q6",
+          "Q9"
+        ],
+        "ref": null,
+        "sentence": "本研究的主要发现是：干预组血压达标率（62.4%）高于对照组（48.1%）（p = 0.002）。",
+        "slot": "discussion"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "本研究存在以下局限：队列设计不能完全排除残余混杂，结论应按相关性强度理解；样本来自单一来源，结果的外推需谨慎。",
+        "slot": "discussion"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [
+          "Q6",
+          "Q9"
+        ],
+        "ref": null,
+        "sentence": "针对研究问题，本研究显示干预与血压达标率的改善相关（62.4% vs 48.1%，p = 0.002）；次要结局未见显著差异，该阴性结果与主要结局一并报告。",
+        "slot": "conclusion"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "[AUTHOR: 请补充数据可得性声明]",
+        "slot": "data_availability"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "本研究受宁波市科技计划基金资助（基金号：2023Z118）。",
+        "slot": "funding"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "本研究经宁波市某医院伦理委员会批准（批号：2023-041）。",
+        "slot": "ethics"
+      },
+      {
+        "atom_ids": [],
+        "quantity_ids": [],
+        "ref": null,
+        "sentence": "作者声明无利益冲突。",
+        "slot": "conflicts"
+      }
+    ]
+  },
+  "待核清单": "# 待核清单（每条均有结论与下一步）\n\n## MISSING — needs author input or adjudication\n- **title**: no title in materials; working title generated from the primary outcome — author to confirm or replace via fill.json key 'title'\n- **quantity conflict Q1**: materials disagree on sample size (468 vs 486); both values reported, author adjudicates via fill.json key adjudicate:Q1\n- **declaration data_availability**: no strong-pattern declaration in materials; author placeholder kept (never invented)\n- **uncited reference li2019**: provided reference is not bound to any content-bearing sentence; left uncited rather than decoratively cited — author may bind it via fill.json prose\n\n## Audit findings\n- [warning] placeholder (structure): author input needed: [AUTHOR: 请补充数据可得性声明] — author supplies this item (ethics/grant numbers, contributions); it is never invented by the skill\n\n## Unfilled contract fields (honest nulls)\n- **journal_submission_id**: no honest source in the provided materials or generated artifacts for this field; left null rather than fabricated\n\n",
+  "版本与边界": {
+    "change_records": [
+      {
+        "detail": "material claim contradicted its bound evidence; evidence wording used: material sentence claims a positive/significant finding but the bound reference evidence is null; manuscript uses the evidence wording instead",
+        "kind": "citation_contradiction_replaced",
+        "target": "wang2020"
+      },
+      {
+        "detail": "material caption reported a number no quantity supports; caption regenerated from registry values",
+        "kind": "caption_regenerated",
+        "target": "Table 1"
+      }
+    ],
+    "manual_confirmation_items": [
+      {
+        "conclusion": "no title in materials; working title generated from the primary outcome — author to confirm or replace via fill.json key 'title'",
+        "item": "title"
+      },
+      {
+        "conclusion": "materials disagree on sample size (468 vs 486); both values reported, author adjudicates via fill.json key adjudicate:Q1",
+        "item": "quantity conflict Q1"
+      },
+      {
+        "conclusion": "no strong-pattern declaration in materials; author placeholder kept (never invented)",
+        "item": "declaration data_availability"
+      },
+      {
+        "conclusion": "provided reference is not bound to any content-bearing sentence; left uncited rather than decoratively cited — author may bind it via fill.json prose",
+        "item": "uncited reference li2019"
+      }
+    ],
+    "material_gaps": [
+      {
+        "chars": 96,
+        "damaged": true,
+        "draft": false,
+        "file": "broken.txt",
+        "kind": "text",
+        "verdict": "excluded",
+        "verdict_reason": "encoding damage (UTF-8 mojibake pattern); content quarantined, no atom extracted"
+      }
+    ]
+  },
+  "目标产物": "# 血压达标率的队列研究\n\n## 摘要\n\n本研究为队列研究，旨在回答以下问题：社区规范化随访管理与高血压患者血压达标率之间是否存在关联？\n\n共纳入468例研究对象。\n\n干预组血压达标率为62.4%，对照组为48.1%，相对变化为29.73%（p = 0.002）。\n\n干预组与对照组住院率组间未见显著差异（p = 0.42）。\n\n结论：在本研究条件下，干预与血压达标率的改善相关，结论强度与队列设计相匹配。\n\n## 引言\n\n社区规范化随访管理与高血压患者血压达标率之间是否存在关联？\n\n既往研究显示，社区随访管理有助于提高血压控制水平，陈等报告规范化管理组达标率更高（陈等，2021）。\n\n既往研究显示，随访管理组与对照组住院率未见显著差异（p = 0.42）(Wang et al., 2020)。\n\n## 方法\n\n本研究采用队列设计。\n\n共纳入468例研究对象；另有486例的记载，两处不一致，待作者核定（见待核清单）。\n\n随访期间无严重不良事件报告。\n\n纳入标准为年龄35岁及以上、确诊原发性高血压。\n\n血压测量采用标准化诊室测量方法，每次测量3次取平均值。\n\n## 结果\n\n干预组血压达标率为62.4%，对照组为48.1%，相对变化为29.73%（由两组数值复算）（p = 0.002）。\n\n血压达标率组间比较 p = 0.002。\n\n干预组与对照组住院率组间未见显著差异（p = 0.42）。\n\n干预组住院率为8.2%。\n\n干预组收缩压下降为12.6 mmHg。\n\n对照组住院率为9%。\n\n对照组收缩压下降为7.3 mmHg。\n\n结果见表1。\n\n表1 两组血压达标率比较（干预组血压达标率 62.4%；对照组血压达标率 48.1%）\n\n## 讨论\n\n本研究的主要发现是：干预组血压达标率（62.4%）高于对照组（48.1%）（p = 0.002）。\n\n本研究存在以下局限：队列设计不能完全排除残余混杂，结论应按相关性强度理解；样本来自单一来源，结果的外推需谨慎。\n\n## 结论\n\n针对研究问题，本研究显示干预与血压达标率的改善相关（62.4% vs 48.1%，p = 0.002）；次要结局未见显著差异，该阴性结果与主要结局一并报告。\n\n## 数据可得性声明\n\n[AUTHOR: 请补充数据可得性声明]\n\n## 基金信息\n\n本研究受宁波市科技计划基金资助（基金号：2023Z118）。\n\n## 伦理声明\n\n本研究经宁波市某医院伦理委员会批准（批号：2023-041）。\n\n## 利益冲突声明\n\n作者声明无利益冲突。\n\n## 参考文献\n\n陈建国等. (2021). 社区高血压规范化管理效果评价. 中国全科医学. DOI: 10.3969/j.issn.1007-9572.2021.10.001\n\nWang Lei and Zhang Min. (2020). Follow-up management and hospitalization in hypertensive patients. Journal of Community Health. DOI: 10.1007/s10900-020-00801-2\n"
+}

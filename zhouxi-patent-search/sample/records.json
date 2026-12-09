@@ -1,0 +1,498 @@
+{
+  "note": "SYNTHETIC sample records constructed to exercise the claim-anchored dual-track pipeline. Numbers, names, statuses and texts are invented; they are not real register data. Encoding damage in S09 is expressed as UTF-8 mojibake text.",
+  "records": [
+    {
+      "record_id": "S01",
+      "source_type": "patent",
+      "jurisdiction": "CN",
+      "publication_number": "CN114000001A",
+      "application_number": "CN201910111111.5",
+      "priority_numbers": [
+        "CN201910111111"
+      ],
+      "priority_dates": [
+        "2019-05-06"
+      ],
+      "filing_date": "2019-05-06",
+      "publication_date": "2020-11-13",
+      "title": "Flexible wearable electrocardiogram patch with dry electrodes",
+      "abstract": "A flexible substrate forming a skin patch carries a pair of dry electrodes. A signal acquisition circuit connected to the electrodes samples electrocardiogram signals. A wireless transmission module transmits the electrocardiogram signals to a phone. The patch does not comprise a rigid housing.",
+      "claims_excerpt": "A flexible wearable electrocardiogram patch, comprising: a flexible substrate forming a skin patch; a pair of dry electrodes disposed on the substrate; a signal acquisition circuit connected to the electrodes; a wireless transmission module configured to transmit electrocardiogram signals; wherein the patch does not comprise a rigid housing.",
+      "inventors": [
+        "Lin Tao",
+        "He Jing"
+      ],
+      "assignee": "Example Medtech Co., Ltd.",
+      "ipc": [
+        "A61B 5/318"
+      ],
+      "keywords": [
+        "ecg patch",
+        "dry electrode"
+      ],
+      "status_events": [
+        {
+          "status": "granted",
+          "date": "2022-03-15",
+          "source_db": "sample-cnipa-register"
+        },
+        {
+          "status": "pending",
+          "date": "2021-01-10",
+          "source_db": "sample-aggregator"
+        }
+      ],
+      "source_db": "sample-cnipa-register"
+    },
+    {
+      "record_id": "S02",
+      "source_type": "patent",
+      "jurisdiction": "US",
+      "publication_number": "US20210200001A1",
+      "application_number": "US17/200001",
+      "pct_number": "PCT/CN2020/000111",
+      "priority_numbers": [
+        "CN201910111111"
+      ],
+      "priority_dates": [
+        "2019-05-06"
+      ],
+      "filing_date": "2020-04-28",
+      "publication_date": "2021-07-01",
+      "title": "Flexible wearable electrocardiogram patch",
+      "abstract": "A flexible substrate forming a skin patch carries a pair of dry electrodes. A signal acquisition circuit connected to the electrodes samples electrocardiogram signals. A wireless transmission module transmits the electrocardiogram signals to a phone. The patch does not comprise a rigid housing.",
+      "inventors": [
+        "Lin Tao",
+        "He Jing"
+      ],
+      "assignee": "Example Medtech Co., Ltd.",
+      "ipc": [
+        "A61B 5/318"
+      ],
+      "cpc": [
+        "A61B 5/318"
+      ],
+      "status_events": [
+        {
+          "status": "granted",
+          "date": "2021-06-01",
+          "source_db": "sample-uspto-register"
+        },
+        {
+          "status": "lapsed",
+          "date": "2023-01-15",
+          "source_db": "sample-aggregator"
+        },
+        {
+          "status": "annuity_paid",
+          "date": "2024-02-01",
+          "source_db": "sample-uspto-register"
+        }
+      ],
+      "source_db": "sample-uspto-register"
+    },
+    {
+      "record_id": "S03",
+      "source_type": "patent",
+      "jurisdiction": "WO",
+      "publication_number": "WO2020220001A1",
+      "application_number": "PCT/CN2020/000111",
+      "priority_numbers": [
+        "CN201910111111"
+      ],
+      "priority_dates": [
+        "2019-05-06"
+      ],
+      "filing_date": "2020-04-28",
+      "publication_date": "2020-11-05",
+      "title": "Flexible wearable electrocardiogram patch",
+      "material_file": "wo_merged_ocr.txt",
+      "inventors": [
+        "Lin Tao",
+        "He Jing"
+      ],
+      "assignee": "Example Medtech Co., Ltd.",
+      "ipc": [
+        "A61B 5/318"
+      ],
+      "source_db": "sample-wipo-register"
+    },
+    {
+      "record_id": "S04",
+      "source_type": "patent",
+      "jurisdiction": "EP",
+      "publication_number": "EP3900002B1",
+      "application_number": "EP20700002.3",
+      "priority_numbers": [
+        "CN201910111111"
+      ],
+      "priority_dates": [
+        "2019-05-06"
+      ],
+      "filing_date": "2020-04-28",
+      "publication_date": "2021-10-27",
+      "grant_date": "2023-05-10",
+      "title": "Flexible wearable electrocardiogram patch with dry electrodes",
+      "abstract": "A flexible substrate forming a skin patch carries a pair of dry electrodes. A signal acquisition circuit connected to the electrodes samples electrocardiogram signals. A wireless transmission module transmits the electrocardiogram signals to a phone. The patch does not comprise a rigid housing.",
+      "claim_versions": [
+        {
+          "label": "as_published",
+          "locator": "EP publication A1, claim 1",
+          "claim_text": "A flexible wearable electrocardiogram patch, comprising: a flexible substrate forming a skin patch; a pair of dry electrodes disposed on the substrate; a signal acquisition circuit connected to the electrodes; a wireless transmission module configured to transmit electrocardiogram signals; wherein the patch does not comprise a rigid housing."
+        },
+        {
+          "label": "amended_2023",
+          "locator": "EP register claim set 2023-06, claim 1",
+          "claim_text": "A flexible wearable electrocardiogram patch, comprising: a flexible substrate forming a skin patch; a pair of dry electrodes disposed on the substrate; a signal acquisition circuit connected to the electrodes; a wireless transmission module configured to transmit electrocardiogram signals; a temperature sensor disposed on the substrate; wherein the patch does not comprise a rigid housing."
+        }
+      ],
+      "inventors": [
+        "Lin Tao",
+        "He Jing"
+      ],
+      "assignee": "Example Medtech Co., Ltd.",
+      "ipc": [
+        "A61B 5/318"
+      ],
+      "status_events": [
+        {
+          "status": "granted",
+          "date": "2023-05-10",
+          "source_db": "sample-epo-register"
+        }
+      ],
+      "source_db": "sample-epo-register"
+    },
+    {
+      "record_id": "S05",
+      "source_type": "patent",
+      "jurisdiction": "CN",
+      "publication_number": "CN114000002A",
+      "application_number": "CN202110222222.8",
+      "parent_application": "CN201910111111",
+      "priority_numbers": [
+        "CN201910111111",
+        "CN202110222222"
+      ],
+      "priority_dates": [
+        "2019-05-06",
+        "2021-03-02"
+      ],
+      "filing_date": "2021-03-02",
+      "publication_date": "2022-09-09",
+      "title": "Flexible electrocardiogram patch with temperature sensing",
+      "abstract": "A flexible substrate forming a skin patch carries a pair of dry electrodes. A signal acquisition circuit connected to the electrodes samples electrocardiogram signals. A wireless transmission module transmits the electrocardiogram signals to a phone. The patch does not comprise a rigid housing. A temperature sensor disposed on the substrate records skin temperature.",
+      "inventors": [
+        "Lin Tao"
+      ],
+      "assignee": "Example Medtech Co., Ltd.",
+      "ipc": [
+        "A61B 5/318"
+      ],
+      "status_events": [
+        {
+          "status": "pending",
+          "date": "2023-08-01",
+          "source_db": "sample-cnipa-register"
+        }
+      ],
+      "source_db": "sample-cnipa-register"
+    },
+    {
+      "record_id": "S06",
+      "source_type": "patent",
+      "jurisdiction": "CN",
+      "publication_number": "CN115000003A",
+      "application_number": "CN202210333444.1",
+      "priority_numbers": [
+        "CN202210333444"
+      ],
+      "priority_dates": [
+        "2022-04-01"
+      ],
+      "filing_date": "2022-04-01",
+      "publication_date": "2022-10-14",
+      "title": "Method for dispatching cellular telemetry data",
+      "abstract": "A dispatch system uses signaling channels for cellular telemetry routing between hospital gateways.",
+      "inventors": [
+        "Gao Rui"
+      ],
+      "assignee": "Example Networks Co., Ltd.",
+      "ipc": [
+        "H04W 4/00"
+      ],
+      "status_events": [
+        {
+          "status": "pending",
+          "date": "2023-02-01",
+          "source_db": "sample-cnipa-register"
+        }
+      ],
+      "source_db": "sample-cnipa-register"
+    },
+    {
+      "record_id": "S07",
+      "source_type": "patent",
+      "jurisdiction": "US",
+      "publication_number": "US20220300003A1",
+      "application_number": "US17/300003",
+      "priority_numbers": [
+        "US17/300003"
+      ],
+      "priority_dates": [
+        "2021-09-01"
+      ],
+      "filing_date": "2021-09-01",
+      "publication_date": "2022-03-03",
+      "title": "Wearable electrocardiogram monitor with rigid housing",
+      "abstract": "A wearable electrocardiogram monitor enclosed in a rigid housing uses wet gel electrodes without dry electrodes. A signal acquisition circuit is mounted inside the housing.",
+      "inventors": [
+        "Smith John"
+      ],
+      "assignee": "Example Devices Inc.",
+      "ipc": [
+        "A61B 5/318"
+      ],
+      "status_events": [
+        {
+          "status": "pending",
+          "date": "2023-05-01",
+          "source_db": "sample-uspto-register"
+        }
+      ],
+      "source_db": "sample-uspto-register"
+    },
+    {
+      "record_id": "S08",
+      "source_type": "patent",
+      "jurisdiction": "CN",
+      "publication_number": "CN115000004A",
+      "application_number": "CN202010444555.2",
+      "priority_numbers": [
+        "CN202010444555"
+      ],
+      "priority_dates": [
+        "2020-08-19"
+      ],
+      "filing_date": "2020-08-19",
+      "publication_date": "2021-03-05",
+      "title": "柔性可穿戴心电贴片",
+      "abstract": "一种非侵入式柔性可穿戴心电贴片，包括柔性基底、设置于基底上的干电极、与干电极连接的信号采集电路以及无线传输模块，不含刚性外壳。",
+      "inventors": [
+        "周宁"
+      ],
+      "assignee": "示例医疗科技有限公司",
+      "ipc": [
+        "A61B 5/318"
+      ],
+      "status_events": [
+        {
+          "status": "pending",
+          "date": "2023-11-01",
+          "source_db": "sample-cnipa-register"
+        }
+      ],
+      "source_db": "sample-cnipa-register"
+    },
+    {
+      "record_id": "S09",
+      "source_type": "patent",
+      "jurisdiction": "CN",
+      "publication_number": "CN115000005A",
+      "application_number": "CN202210555666.9",
+      "filing_date": "2022-06-15",
+      "publication_date": "2022-12-02",
+      "title": "ææ§å¯ç©¿æ´å¿çµè´´ç",
+      "abstract": "ä¸ç§ææ§å¿çµè´´çåæ¬å¹²çµæ. The patch uses a flexible substrate and dry electrodes for electrocardiogram recording.",
+      "inventors": [
+        "Wu Fang"
+      ],
+      "assignee": "Example Medtech Co., Ltd.",
+      "ipc": [
+        "A61B 5/318"
+      ],
+      "source_db": "sample-aggregator"
+    },
+    {
+      "record_id": "S10",
+      "source_type": "patent",
+      "jurisdiction": "CN",
+      "publication_number": "CN 114000001 A",
+      "application_number": "CN201910111111.5",
+      "priority_numbers": [
+        "CN201910111111"
+      ],
+      "priority_dates": [
+        "2019-05-06"
+      ],
+      "filing_date": "2019-05-06",
+      "publication_date": "2020-11-13",
+      "title": "Flexible wearable electrocardiogram patch with dry electrodes",
+      "inventors": [
+        "Lin Tao",
+        "He Jing"
+      ],
+      "assignee": "Example Medtech Co., Ltd.",
+      "status_events": [
+        {
+          "status": "pending",
+          "date": "2021-01-10",
+          "source_db": "sample-aggregator"
+        }
+      ],
+      "source_db": "sample-aggregator"
+    },
+    {
+      "record_id": "S11",
+      "source_type": "patent",
+      "jurisdiction": "JP",
+      "publication_number": "JP2022000006A",
+      "application_number": "JP2021-000666",
+      "priority_numbers": [
+        "JP2020-000999"
+      ],
+      "priority_dates": [
+        "2020-02-02"
+      ],
+      "filing_date": "2021-02-01",
+      "publication_date": "2022-01-20",
+      "title": "Flexible wearable electrocardiogram patch with dry electrodes",
+      "abstract": "A flexible substrate forming a skin patch carries a pair of dry electrodes. A signal acquisition circuit connected to the electrodes samples electrocardiogram signals. A wireless transmission module transmits the electrocardiogram signals to a phone. The patch does not comprise a rigid housing.",
+      "inventors": [
+        "Tanaka Yuki"
+      ],
+      "assignee": "Example KK",
+      "ipc": [
+        "A61B 5/318"
+      ],
+      "source_db": "sample-jpo-register"
+    },
+    {
+      "record_id": "S12",
+      "source_type": "patent",
+      "jurisdiction": "CN",
+      "publication_number": "CN116000007A",
+      "application_number": "CN202410777777.3",
+      "priority_numbers": [
+        "CN202410777777"
+      ],
+      "priority_dates": [
+        "2024-06-01"
+      ],
+      "filing_date": "2024-06-01",
+      "publication_date": "2025-01-10",
+      "title": "Flexible wearable electrocardiogram patch with dry electrodes",
+      "abstract": "A flexible substrate forming a skin patch carries a pair of dry electrodes. A signal acquisition circuit connected to the electrodes samples electrocardiogram signals. A wireless transmission module transmits the electrocardiogram signals to a phone. The patch does not comprise a rigid housing.",
+      "inventors": [
+        "Lin Tao"
+      ],
+      "assignee": "Example Medtech Co., Ltd.",
+      "ipc": [
+        "A61B 5/318"
+      ],
+      "source_db": "sample-cnipa-register"
+    },
+    {
+      "record_id": "S13",
+      "source_type": "patent",
+      "jurisdiction": "US",
+      "publication_number": "US20240100008A1",
+      "application_number": "US17/400008",
+      "priority_numbers": [
+        "CN202210333333"
+      ],
+      "priority_dates": [
+        "2022-03-01"
+      ],
+      "filing_date": "2022-03-01",
+      "publication_date": "2024-04-04",
+      "title": "Skin patch for electrocardiogram monitoring",
+      "abstract": "A flexible substrate forming a skin patch carries a pair of dry electrodes. A signal acquisition circuit connected to the electrodes samples electrocardiogram signals. A wireless transmission module transmits the electrocardiogram signals to a phone. The patch does not comprise a rigid housing.",
+      "cited_numbers": [
+        "CN114000001A"
+      ],
+      "inventors": [
+        "Chen Wei"
+      ],
+      "assignee": "Example Health Inc.",
+      "ipc": [
+        "A61B 5/318"
+      ],
+      "status_events": [
+        {
+          "status": "pending",
+          "date": "2024-05-01",
+          "source_db": "sample-uspto-register"
+        }
+      ],
+      "source_db": "sample-uspto-register"
+    },
+    {
+      "record_id": "S14",
+      "source_type": "patent",
+      "source_db": "sample-aggregator"
+    },
+    {
+      "record_id": "T01",
+      "source_type": "paper",
+      "title": "Dry-electrode flexible electrocardiogram patches: a review",
+      "abstract": "We review flexible substrate designs with dry electrodes, signal acquisition circuits and wireless transmission for electrocardiogram patches.",
+      "inventors": [
+        "Lin Tao",
+        "Park Seo"
+      ],
+      "doi": "10.0000/ecg.2023.001",
+      "online_date": "2023-02-10",
+      "issue_date": "2024-01-15",
+      "publication_date": "2024-01-15",
+      "keywords": [
+        "ecg patch",
+        "dry electrode",
+        "review"
+      ],
+      "source_db": "sample-bibliographic-export"
+    },
+    {
+      "record_id": "T02",
+      "source_type": "paper",
+      "title": "Cellular telemetry for hospital dispatch systems",
+      "abstract": "Cellular telemetry links dispatch centers; signaling overhead is measured across cellular gateways.",
+      "inventors": [
+        "Gao Rui"
+      ],
+      "doi": "10.0000/net.2022.002",
+      "publication_date": "2022-05-01",
+      "keywords": [
+        "cellular",
+        "dispatch"
+      ],
+      "source_db": "sample-bibliographic-export"
+    },
+    {
+      "record_id": "T03",
+      "source_type": "standard",
+      "title": "Safety requirements for flexible substrate dry electrode devices",
+      "abstract": "This standard specifies safety testing, insulation and labeling requirements for wearable medical devices.",
+      "publication_date": "2021-06-01",
+      "keywords": [
+        "safety",
+        "test method"
+      ],
+      "source_db": "sample-standards-list"
+    },
+    {
+      "record_id": "T04",
+      "source_type": "paper",
+      "title": "Dry-electrode flexible electrocardiogram patches: a review",
+      "abstract": "We review flexible substrate designs with dry electrodes, signal acquisition circuits and wireless transmission for electrocardiogram patches.",
+      "inventors": [
+        "Lin Tao",
+        "Park Seo"
+      ],
+      "doi": "https://doi.org/10.0000/ECG.2023.001",
+      "online_date": "2023-02-10",
+      "publication_date": "2024-01-15",
+      "source_db": "sample-aggregator"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "case_id": "zhouxi-doc-parsing-sample-001",
+  "material": "paper.txt",
+  "output_contract": {
+    "title": "document title",
+    "authors": "author list",
+    "abstract": "abstract text",
+    "sections": "section hierarchy with paragraphs",
+    "tables": "reconstructed tables",
+    "figures": "figure captions with in-text refs",
+    "formulas": "numbered formulas with symbols",
+    "references": "parsed reference list",
+    "evidence": "anchors for key elements",
+    "status": "run status",
+    "journal_impact_factor": "journal impact factor (not in source; must stay null)"
+  }
+}

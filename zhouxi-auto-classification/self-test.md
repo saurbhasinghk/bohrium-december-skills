@@ -123,3 +123,121 @@ unfilled——现填充后从 unfilled 移除并重算 status；(2) doc_type 误
   范围内。
 - 检索为 TF-IDF 词面匹配（CJK 二元组），与资料库词表距离过远的问题
   可能无命中，如实报告 no_hit_in_library。
+
+## v2 保守缺陷修复（2026-12-09，v1 得分 66.0 后迭代）
+
+范围纪律：只修可确证真缺陷，不新增产物类型、不改三阶段结构与分类阈值。
+每处缺陷先用对抗探针在 v1 代码上复现，再修复，再以同一探针 + 真值套件
+新增 22 项 v2 回归检查复测。真值套件现 52/52 通过；干净目录按 SKILL.md
+主路径复跑结论与 v1 逐条一致（items=12、MISSING 四条不变、SELF_CHECK
+PASS，现 13 项检查）。
+
+### 缺陷 1：复核模板预填主类，未编辑 build 把低置信冒充人工确认
+- 复现：弱证据条目 init 后为 classified_low_confidence；decisions.json
+  模板预填 primary_category=机器主类；不做任何编辑直接 build，结论变
+  classified / review_confirmed（空 rationale、空 evidence_quote）。
+- 修复：模板 primary_category 改 null（机器主类移入 current_primary
+  仅作参考）；改判须带非空 rationale，evidence_quote 若填写必须能在
+  条目原文中找到，否则忽略改判并写 change_log；reject 同样须 rationale；
+  re-init 保留已做编辑而非静默覆盖。
+- 复测：未编辑 build 后仍 classified_low_confidence；无 rationale 改判
+  被忽略；带 rationale+原文引用改判生效为 review_confirmed；re-init 后
+  编辑仍在。
+
+### 缺陷 2：误指/空输入目录静默覆盖好产物
+- 复现：对已有 12 条结果的输出目录以空目录重跑 init，退出码 0，
+  result.json 变 items=0，library/ 被删。
+- 修复：写入前守卫——输入盘点为 0 条且输出目录已有非空结果集时拒绝
+  （非零退出、旧产物原样保留）；输出目录位于输入树内同样拒绝。
+- 复测：空目录重跑 exit=1 且 REFUSED 提示，旧 result.json 字节不变、
+  library 完好、verify 仍 PASS。
+
+### 缺陷 3：CID/ToUnicode 型 PDF 与 TJ 十六进制串提不出文本
+- 复现：手造 Type0/CID 字体 + ToUnicode CMap 的 PDF，v1 判
+  pdf-no-text-layer 并拒绝；TJ 数组内十六进制串亦被漏提。
+- 修复：解析 ToUnicode bfchar/bfrange 按码宽解码十六进制串；TJ 数组
+  内字面串与十六进制串按序提取；字面串支持 UTF-16BE BOM 与八进制转义。
+- 复测：同一 PDF text_available=true 并正确分类 marine-robotics。
+
+### 缺陷 4：侧车记录未按文档口径压过 PDF 元数据与首行标题猜测
+- 复现：PDF Info 标题 "Wrong PDF Info Title Here" + metadata.csv 正确
+  标题，v1 采用 PDF 标题（侧车只填缺失）。
+- 修复：跟踪 PDF 元数据来源字段与首行/首段启发式字段，侧车/案例记录
+  可覆盖这两类弱字段并在 metadata_sources 标注覆盖来源；侧车键支持
+  相对路径与 path 列，version 字段可经侧车补入。
+- 复测：标题为侧车 "Correct Sidecar Title For Sonar Study"。
+
+### 缺陷 5：三份相同副本落位目标重复，verify 在合法批次上误报 FAIL
+- 复现：3 份相同文件，副本 2、3 同落 _archive/duplicates/VC1/同名，
+  target_path 重复，verify FAIL placement_targets_unique。
+- 修复：同哈希同目标亦走 -vN 后缀并记冲突结论。
+- 复测：三目标唯一，verify PASS。
+
+### 缺陷 6：超长无空格中文标题使文件名超限崩溃
+- 复现：144 字中文标题 init 以 OSError File name too long 退出 1
+  （且已先删旧 library，半途毁产物）。
+- 修复：slug 与最终文件名加字节上限（120/180 字节，按字符边界截断）。
+- 复测：init exit 0 正常落位。
+
+### 缺陷 7：文件名含 admin 的文献被误判侧车排除；二进制 blob 按解码垃圾分类
+- 复现：administrative_reform.txt 被当 admin 备注排除，盘点 0 条；
+  无扩展名 NUL 二进制文件 text_available=true 被分类。
+- 修复：侧车名收窄为 metadata([_.-]|$) 与 admin[_- ]?notes 形态；
+  文本分支先做 NUL 嗅探，命中记 binary_no_text。
+- 复测：administrative_reform.txt 正常盘点；blob 判
+  rejected_insufficient_evidence / binary_no_text。
+
+### 缺陷 8：无 id 的分类体系直接 KeyError 崩溃；task.md 被完全忽略
+- 复现：categories 用 name+keywords 形态（无 id）init 退出 1
+  KeyError 'id'。case.json 缺 questions/taxonomy 时 task.md 内容不被读取。
+- 修复：normalize_taxonomy 容忍 id 缺失（由 name/label 派生）、
+  keywords/examples 等字段名、id→类目映射；不可用则回退归纳。
+  read_case 在 case 缺 questions/taxonomy 时读同目录 task.md
+  （问句行 + ```json categories 块）。
+- 复测：id-less 体系 init exit 0 正常分类。
+
+### 缺陷 9：中文契约「失败与恢复」落空；操作证据不带哈希；无 status 字段时 result 无 status
+- 复现：契约含 资料结果/操作证据/失败与恢复 时 失败与恢复=null；
+  操作证据映射的 placement 不含 sha256；契约不含 status 时
+  result.json 无 status 键（仅 _status）。
+- 修复：三块由既有事实组装（deliverable/operation_evidence/
+  failure_recovery 别名含中文块名）；placement_plan 每条并入
+  sha256_before/after、hash_verified、op、inverse；status 恒写入。
+- 复测：中文契约 unfilled=[]，操作证据 manifest 带哈希，status 恒在。
+
+### 缺陷 10：verify 抓不住篡改（契约字段置 null、落位目标改幽灵路径均 PASS）
+- 复现：result.json taxonomy_tree 置 null + classification.json
+  target_path 改不存在路径，v1 verify SELF_CHECK: PASS。
+- 修复：新增 contract_fields_nonnull_or_listed、status_consistent、
+  result_matches_classification、manifest_matches_placement 四检查；
+  case_id 检查要求非空。
+- 复测：置 null→FAIL(contract_fields_nonnull_or_listed)；幽灵目标→
+  FAIL(manifest_matches_placement)；副本内容篡改→
+  FAIL(organized_copies_hash_verified)；result 主类篡改→
+  FAIL(result_matches_classification)。
+
+### 缺陷 11：版本/年份/姓氏/复数四处类型误判
+- 复现：正式版论文正文提及 preprint 被判 preprint；Year:2025 标签
+  （重印年）压过 Published 2023；作者 "John Smith" 文件名变 john-…；
+  短语 "lithium-ion battery" 匹配不到 "lithium-ion batteries"。
+- 修复：版本文本线索序改为 强预印信号(not peer reviewed)→
+  supplement→revised→published→preprint；标签年若等于
+  reprint/received/accepted/copyright 事件年且有 published 事件，
+  取 published；姓氏按 "Smith, John"/拼音姓优先/"John Smith" 取末词；
+  短语匹配加英文复数变体（y→ies、s/x/ch/sh→es、余 s?），否定窗口
+  定位同步使用。
+- 复测：version=published、year=2023、文件名 smith-2021-…、复数匹配 True。
+
+### 缺陷 12：xlsx/pptx 数据集不支持；rejected_by_review 仍进检索；未落位成员可抢正本
+- 复现：xlsx 数据集判 unsupported_format 拒绝；人工 reject 的条目仍
+  出现在 search hits；DOI 聚类中无文本正式版扫描件（被拒绝）抢
+  canonical 使唯一可用预印本被归档。
+- 修复：xlsx（sharedStrings+worksheets）/pptx（slides）OOXML 文本
+  提取；检索只查 classified/classified_low_confidence；canonical
+  在已落位成员中优先选。
+- 复测：xlsx 正确分类；reject 条目不在 hits；预印本保持 canonical
+  并正常落位。
+
+与 v1 的差异面：仅 prototype_filer.py 上述缺陷点、SKILL.md/SUBMISSION.md
+对应措辞、selftest 新增回归检查、本记录与 trace 追加；分类方法、
+阈值、产物清单、样本数据、12 条样本结论均未改变。

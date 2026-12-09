@@ -65,7 +65,8 @@ class Dag:
                 if node.recovery is not None:
                     try:
                         detail = node.recovery(ctx, exc) or {}
-                        node.status = "recovered"
+                        # a recovery may itself conclude not_computable; honor it
+                        node.status = detail.pop("_status", "recovered")
                         node.detail = {"recovered_from": err, **detail}
                         self.store.append("node_recovered", nid, node.detail)
                     except Exception as exc2:

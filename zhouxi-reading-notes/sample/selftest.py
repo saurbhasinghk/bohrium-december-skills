@@ -7,12 +7,14 @@ annotations, missing context, PDF annotation layer, determinism,
 agent_flat build, empty-input partial fallback, platform layout
 (skill copied to an independent dir, run from a foreign cwd).
 """
+import io
 import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
@@ -204,6 +206,188 @@ def main():
     check("platform layout run PASS",
           r.returncode == 0 and "SELF_CHECK: PASS" in r.stdout,
           r.stdout[-300:] + r.stderr[-200:])
+
+    # ---- v2 conservative defect-fix regressions ----
+    sys.path.insert(0, SKILL)
+    import triad_build as B
+    import triad_extract as E
+    import triad_graph as G
+    check("v2 negation 未提高 is negative",
+          E.direction_of("固碳速率未提高") == "negative")
+    check("v2 negation 未下降 is positive",
+          E.direction_of("固碳速率未下降") == "positive")
+    check("v2 year before CJK char",
+          E.extract_year("本研究于2023年发表。") == 2023)
+    check("v2 numeric tokens discriminate",
+          E.overlap("固碳速率达到 18.6 mmol", "固碳速率达到 9.4 mmol") < 1.0)
+    check("v2 version stems group compound suffixes",
+          E.stem_key("paper-v2-final.pdf") == E.stem_key("paper-v1.pdf"))
+    doc_ids = [d["doc_id"] for d in result["library_inventory"]["documents"]]
+    check("v2 doc_id unique across duplicate download",
+          len(set(doc_ids)) == len(doc_ids)
+          and "hydrothermal-carbon-copy" in doc_ids)
+    mp = E._MarkParser()
+    mp.feed("<p><mark>外层<mark>内层</mark>尾部</mark></p>")
+    check("v2 nested mark keeps outer text", "外层内层尾部" in mp.marks)
+    check("v2 utf-16 decoded",
+          E.decode_bytes("固碳速率达到 18.6 mmol。".encode("utf-16"))[1]
+          == "utf-16")
+    check("v2 bare-ji alias rejected",
+          E.parse_alias_statements("硫氧化菌即优势类群。", {"paper"}) == [])
+    filled, _un = B.fill_contract(
+        {"field_a": "知识沉淀结构", "catalog": "目录清单"},
+        {"knowledge_structure": 1, "library_inventory": 2,
+         "operation_evidence": 3})
+    check("v2 contract fills from description; catalog not misfilled",
+          filled["field_a"] == 1 and filled["catalog"] == 2)
+    objcase = os.path.join(tmp, "objcase.json")
+    json.dump({"id": "case-xyz",
+               "output_contract": [{"field": "triad_annotations",
+                                    "description": "三联"}],
+               "questions": [{"id": "Q9", "question": "固碳速率是多少？"}]},
+              open(objcase, "w"), ensure_ascii=False)
+    lc2 = B.load_case(objcase)
+    check("v2 case object forms parsed",
+          lc2["case_id"] == "case-xyz"
+          and "triad_annotations" in lc2["output_contract"]
+          and G.question_qid(lc2["questions"][0], 1) == "Q9")
+
+    def mkdoc(text, rel="doc.txt"):
+        return E._make_doc(rel, text, {"sha256": "x", "encoding": "utf-8",
+                                       "damaged_chars": 0})
+
+    span = E.anchor_annotation(
+        {"quote": "固碳速率达到峰值。随后开始下降", "comment": "",
+         "page": None, "locator": ""},
+        mkdoc("[p.1]\n固碳速率达到峰值。随后开始下降。"))
+    check("v2 span-boundary quote anchors with sentence",
+          span["anchor_status"] == "verified" and span["matched_sentence"])
+    multi = E.anchor_annotation(
+        {"quote": "固碳速率提高", "comment": "", "page": 2, "locator": ""},
+        mkdoc("[p.1]\n固碳速率提高率随温度升高而下降。\n"
+              "[p.2]\n在最适温度下，固碳速率提高至峰值。"))
+    check("v2 clean later occurrence beats first trap",
+          multi["anchor_status"] == "verified" and multi["page"] == 2)
+    amb = E.anchor_annotation(
+        {"quote": "固碳速率达到峰值", "comment": "", "page": None,
+         "locator": ""},
+        mkdoc("[p.1]\n固碳速率达到峰值，显著高于背景。\n"
+              "[p.3]\n重复实验中固碳速率达到峰值，再次确认。"))
+    check("v2 multi-page quote without hint is ambiguous",
+          amb["anchor_status"] == "ambiguous")
+    mann = E.extract_text_marks(
+        "固碳速率达到 18.6 mmol，显著高于背景海水。\n[批注 p.1] 为什么这么高？",
+        "n.txt")
+    check("v2 margin note anchors to preceding sentence",
+          mann and mann[0]["quote"].startswith("固碳速率达到"))
+    # two-page PDF: annotation keeps page 2 and page-2 covered text
+    pdf2 = os.path.join(tmp, "two.pdf")
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+            b"/Contents 4 0 R >>"]
+    s1 = b"BT /F1 12 Tf 72 720 Td (First page rate 1.1 mmol in 2021.) Tj ET"
+    objs.append(b"<< /Length %d >>\nstream\n%s\nendstream" % (len(s1), s1))
+    objs.append(b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+                b"/Contents 6 0 R /Annots [7 0 R] >>")
+    s2 = b"BT /F1 12 Tf 72 720 Td (Second page rate reached 22.2 mmol in 2024.) Tj ET"
+    objs.append(b"<< /Length %d >>\nstream\n%s\nendstream" % (len(s2), s2))
+    objs.append(b"<< /Type /Annot /Subtype /Highlight /Rect [72 712 400 728] "
+                b"/Contents (p2 key) >>")
+    outb = bytearray(b"%PDF-1.4\n")
+    offs = []
+    for i, b in enumerate(objs, 1):
+        offs.append(len(outb))
+        outb += b"%d 0 obj\n%s\nendobj\n" % (i, b)
+    x = len(outb)
+    outb += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    for o in offs:
+        outb += b"%010d 00000 n \n" % o
+    outb += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF" % (
+        len(objs) + 1, x)
+    open(pdf2, "wb").write(outb)
+    pdf2_ann = E.extract_pdf(open(pdf2, "rb").read())["annotations"]
+    check("v2 pdf annotation page + covered text per page",
+          pdf2_ann and pdf2_ann[0]["page"] == 2
+          and "22.2" in pdf2_ann[0]["quote"]
+          and "1.1" not in pdf2_ann[0]["quote"], str(pdf2_ann))
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("word/document.xml",
+                   '<w:document><w:body><w:p><w:r><w:t>固碳速率达到 </w:t></w:r>'
+                   '<w:commentRangeStart w:id="0"/><w:r><w:t>18.6 mmol</w:t></w:r>'
+                   '<w:commentRangeEnd w:id="0"/><w:r><w:t>，显著高于背景海水。</w:t></w:r>'
+                   '</w:p></w:body></w:document>')
+        z.writestr("word/comments.xml",
+                   '<w:comments><w:comment w:id="0"><w:p><w:r><w:t>关键数值？</w:t></w:r></w:p></w:comment></w:comments>')
+    docx_ann = E.extract_docx(buf.getvalue())["annotations"]
+    check("v2 docx comment carries ranged quote",
+          docx_ann and docx_ann[0]["quote"] == "18.6 mmol", str(docx_ann))
+    jin = os.path.join(tmp, "jin")
+    os.makedirs(jin)
+    json.dump({"title": "JSON论文", "year": 2024,
+               "text": "固碳速率达到 18.6 mmol。硫氧化菌促进固碳速率上升。"},
+              open(os.path.join(jin, "paper.json"), "w"), ensure_ascii=False)
+    jgot = E.extract_all(jin, E.inventory(jin))
+    check("v2 text-bearing JSON is a document",
+          bool(jgot["documents"]) and jgot["documents"][0]["sentences"])
+    doc_a = mkdoc("在相同条件下，催化剂使固碳速率提高。", "a.txt")
+    doc_b = mkdoc("在相同条件下，催化剂使固碳速率下降。", "b.txt")
+    for d in (doc_a, doc_b):
+        E._fill_metadata(d, {})
+    cann = [{"annotation_id": "a001", "kind": "highlight",
+             "quote": "催化剂使固碳速率提高", "comment": "",
+             "doc_hint": "a.txt", "source_file": "a.txt", "page": None,
+             "locator": ""},
+            {"annotation_id": "a002", "kind": "highlight",
+             "quote": "催化剂使固碳速率下降", "comment": "",
+             "doc_hint": "b.txt", "source_file": "b.txt", "page": None,
+             "locator": ""}]
+    ctri = G.build_triads(E.anchor_all(cann, [doc_a, doc_b]), [doc_a, doc_b])
+    check("v2 opposite same-condition claims become conflict",
+          all(t["verdict"] == "存疑-证据冲突" for t in ctri),
+          str([t["verdict"] for t in ctri]))
+    # guard: mispointed empty dir must not overwrite the good result
+    good_bytes = open(os.path.join(out, "result.json"), "rb").read()
+    r = run(f"python3 {build_py} run-case --input-dir {empty_in} "
+            f"--work {os.path.join(tmp, 'gw')} --out-dir {out} --case {case}")
+    check("v2 guard preserves good result on empty input",
+          open(os.path.join(out, "result.json"), "rb").read() == good_bytes
+          and "GUARD" in r.stdout)
+    # verify catches tampering
+    tdir = os.path.join(tmp, "tamper")
+    shutil.copytree(out, tdir)
+    tres = json.load(open(os.path.join(tdir, "result.json")))
+    tres["triads"][0]["evidence"]["sentence"] = "完全伪造的句子，与引文无关。"
+    json.dump(tres, open(os.path.join(tdir, "result.json"), "w"),
+              ensure_ascii=False)
+    r = run(f"python3 {build_py} verify --out-dir {tdir} --case {case}")
+    check("v2 verify catches fabricated evidence sentence",
+          r.returncode == 1 and "SELF_CHECK: FAIL" in r.stdout)
+    tdir2 = os.path.join(tmp, "tamper2")
+    shutil.copytree(out, tdir2)
+    tj = json.load(open(os.path.join(tdir2, "triads.json")))
+    tj["triads"][0]["verdict"] = "驳回-与原文矛盾"
+    json.dump(tj, open(os.path.join(tdir2, "triads.json"), "w"),
+              ensure_ascii=False)
+    r = run(f"python3 {build_py} verify --out-dir {tdir2} --case {case}")
+    check("v2 verify catches triads.json tamper", r.returncode == 1)
+    # docs-only library never claims full success
+    clean_case = os.path.join(tmp, "clean.json")
+    json.dump({"case_id": "clean-1",
+               "output_contract": {"triad_annotations": "三联",
+                                   "library_inventory": "清单"},
+               "questions": []}, open(clean_case, "w"), ensure_ascii=False)
+    docs_in = os.path.join(tmp, "docsonly")
+    os.makedirs(docs_in)
+    open(os.path.join(docs_in, "plain.txt"), "w").write(
+        "这是一篇没有批注的文档。固碳速率达到 18.6 mmol。")
+    run(f"python3 {build_py} run-case --input-dir {docs_in} "
+        f"--work {os.path.join(tmp, 'dw')} --out-dir {os.path.join(tmp, 'do')} "
+        f"--case {clean_case}")
+    dres = json.load(open(os.path.join(tmp, "do", "result.json")))
+    check("v2 zero-triad run is not full success",
+          dres["status"] == "部分完成" and not dres["triads"])
 
     failed = [p for p in PASS if not p[1]]
     print(f"\n{len(PASS) - len(failed)}/{len(PASS)} passed")

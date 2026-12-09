@@ -38,7 +38,9 @@
       "C12",
       "C13",
       "C14",
-      "C15"
+      "C15",
+      "C16",
+      "C17"
     ],
     "reason": ""
   },
@@ -47,7 +49,7 @@
     "ask": "预测 yield_kg：建立回归模型并报告诊断。",
     "status": "answered",
     "evidence": [
-      "C16",
+      "C18",
       "report.md"
     ],
     "reason": ""
@@ -57,7 +59,7 @@
     "ask": "按 harvest_date 分析 yield_kg 的时间趋势。",
     "status": "answered",
     "evidence": [
-      "C18"
+      "C20"
     ],
     "reason": ""
   },

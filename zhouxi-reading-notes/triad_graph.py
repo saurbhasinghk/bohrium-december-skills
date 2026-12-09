@@ -37,9 +37,9 @@ def _claim_text(ann):
     quote = norm_ws(ann.get("quote") or "")
     comment = norm_ws(ann.get("comment") or "")
     sent = norm_ws(ann.get("matched_sentence") or "")
-    if ann.get("anchor_status") == "unverified":
-        # no located sentence: the claim is what the reader marked,
-        # never a weakly-overlapping sentence from elsewhere
+    if ann.get("anchor_status") in ("unverified", "ambiguous"):
+        # no uniquely located sentence: the claim is what the reader
+        # marked, never a weakly-overlapping sentence from elsewhere
         return quote or comment
     return sent or quote or comment
 
@@ -83,7 +83,8 @@ def build_triads(annotations, documents):
     doc_by_id = {d["doc_id"]: d for d in documents}
     triads = []
     for i, ann in enumerate(annotations, 1):
-        claim = _claim_text(ann)
+        claim = _claim_text(ann) or \
+            "批注无可读引文与评论（载体仅保留定位信息）"
         status = ann.get("anchor_status", "unverified")
         d = direction_of(claim)
         conds = _conditions(claim)
@@ -96,6 +97,12 @@ def build_triads(annotations, documents):
             conclusion = (f"批注所指方向与原文句子的实际断言相反"
                           f"（{ann.get('anchor_reason', '')}）；"
                           f"结论：不采纳批注方向，以原文句子为准。")
+        elif status == "ambiguous":
+            verdict = "存疑-证据冲突"
+            conclusion = (f"引文在多处逐字出现、页码无法唯一确定"
+                          f"（{ann.get('anchor_reason', '')}）；"
+                          f"结论：存疑，候选定位并列保留，"
+                          f"需带页码复核后再采纳，不进入复述卡。")
         elif status == "unverified":
             verdict = "无法定位-已结案"
             conclusion = (f"引文无法在文献中定位（{ann.get('anchor_reason', '')}），"
@@ -136,7 +143,39 @@ def build_triads(annotations, documents):
             "locators": ann.get("locators", []),
             "agent_conclusion_override": "",
         })
+    _flag_conflicts(triads)
     return triads
+
+
+def _flag_conflicts(triads):
+    """Adopted triads asserting opposite directions on the same metric
+    under the same conditions are an evidence conflict, not two
+    independent adoptions: both become 存疑-证据冲突 with the opposing
+    triad and its locator named."""
+    adopted = [t for t in triads if t["verdict"].startswith("采纳")
+               and t["evidence"]["anchor_status"] in ("verified", "reanchored")]
+    for i, a in enumerate(adopted):
+        for b in adopted[i + 1:]:
+            if a["claim_direction"] not in ("positive", "negative") or \
+                    b["claim_direction"] not in ("positive", "negative"):
+                continue
+            if a["claim_direction"] == b["claim_direction"]:
+                continue
+            if _metric_hint(a["claim"]) != _metric_hint(b["claim"]):
+                continue
+            if sorted(a["claim_conditions"]) != sorted(b["claim_conditions"]):
+                continue
+            if overlap(a["claim"], b["claim"]) < 0.35:
+                continue
+            for t, other in ((a, b), (b, a)):
+                t["verdict"] = "存疑-证据冲突"
+                t["conclusion"] = (
+                    f"与 {other['triad_id']} 方向冲突：同一指标、相同条件下"
+                    f"结论相反（本条 {t['claim_direction']}，"
+                    f"{other['triad_id']} {other['claim_direction']}，"
+                    f"证据 {other['evidence']['locator']}）；"
+                    f"结论：存疑，两条证据并列保留，"
+                    f"需回原文版本核对，不单独采纳。")
 
 
 # ------------------------------------------------------------------ concepts
@@ -166,6 +205,22 @@ def _clean_term(t):
     return t.strip("的了在")
 
 
+def _live_docs(documents):
+    """Non-merged documents with exact duplicates (same sha256) counted
+    once, so a duplicate download does not double concept mentions."""
+    seen, out = set(), []
+    for d in documents:
+        if d["merged_into"]:
+            continue
+        h = d.get("sha256")
+        if h and h in seen:
+            continue
+        if h:
+            seen.add(h)
+        out.append(d)
+    return out
+
+
 def extract_concepts(documents, triads):
     concepts = {}
 
@@ -184,9 +239,7 @@ def extract_concepts(documents, triads):
         rec["mentions"].append({"doc_id": doc["doc_id"],
                                 "sentence": norm_ws(sentence)[:160]})
 
-    for doc in documents:
-        if doc["merged_into"]:
-            continue
+    for doc in _live_docs(documents):
         for sent in doc["sentences"]:
             for pat in DEF_PATTERNS:
                 for m in pat.finditer(sent):
@@ -195,9 +248,7 @@ def extract_concepts(documents, triads):
                 add(m.group(1) or m.group(2), "", doc, sent)
     # frequent measured nouns and organism terms become concepts even
     # without an explicit definition
-    for doc in documents:
-        if doc["merged_into"]:
-            continue
+    for doc in _live_docs(documents):
         for sent in doc["sentences"]:
             for m in re.finditer(r"([\u4e00-\u9fff]{2,10}?(?:速率|效率|"
                                  r"产率|活性|稳定性|浓度|含量))", sent):
@@ -243,9 +294,20 @@ def build_graph(concepts, triads, documents):
     def relation_edge(sent, present):
         for cue, rel in RELATION_CUES:
             if cue in sent and len(present) >= 2:
+                cue_pos = sent.index(cue)
                 if cue == "影响" and "受" in sent:
                     # "X受Y影响": Y affects X, not the reverse
+                    shou = sent.index("受")
+                    recv = [t for t in present if sent.index(t) < shou]
+                    actor = [t for t in present if shou < sent.index(t) < cue_pos]
+                    if recv and actor:
+                        return actor[0], rel, recv[-1], cue
                     return present[1], rel, present[0], cue
+                # nearest concept before the cue acts on the nearest after it
+                before = [t for t in present if sent.index(t) < cue_pos]
+                after = [t for t in present if sent.index(t) > cue_pos]
+                if before and after:
+                    return before[-1], rel, after[0], cue
                 return present[0], rel, present[1], cue
         return None
 
@@ -263,9 +325,7 @@ def build_graph(concepts, triads, documents):
             add_edge(present[0], "co_evidenced", present[1],
                      f"同一三联批注 {triad['triad_id']} 的证据句同时支撑两者",
                      triad["triad_id"])
-    for doc in documents:
-        if doc["merged_into"]:
-            continue
+    for doc in _live_docs(documents):
         for sent in doc["sentences"]:
             present = sorted((t for t in terms if t in sent),
                              key=lambda t: sent.index(t))
@@ -334,10 +394,19 @@ def build_cards(triads, concepts):
         if blanked is None:
             m = re.search(r"([\u4e00-\u9fff]{2,10}?(?:速率|效率|产率|活性))",
                           claim)
+            if m and m.group(1) in claim:
+                front_cloze = claim.replace(m.group(1), "____", 1)
+                blanked = m.group(1)
+        if blanked is None:
+            hint = _metric_hint(claim)
+            if hint != "该主张" and hint in claim:
+                front_cloze = claim.replace(hint, "____", 1)
+                blanked = hint
+        if blanked is None:
+            m = re.search(r"[\u4e00-\u9fff]{2,4}|[A-Za-z]{3,}", claim)
             if m:
-                metric = _clean_term(m.group(1))
-                front_cloze = claim.replace(metric, "____", 1)
-                blanked = metric
+                front_cloze = claim.replace(m.group(0), "____", 1)
+                blanked = m.group(0)
         recall_cards.append({
             "card_id": f"r-{t['triad_id']}",
             "triad_ref": t["triad_id"],
@@ -428,10 +497,28 @@ def _absent_distinctive(qtext, triads):
                   if tok not in corpus and tok not in QUESTION_GENERIC)
 
 
+def question_text(q):
+    if isinstance(q, str):
+        return q
+    if isinstance(q, dict):
+        for k in ("text", "question", "prompt", "content", "问题"):
+            if q.get(k):
+                return str(q[k])
+    return str(q)
+
+
+def question_qid(q, i):
+    if isinstance(q, dict):
+        for k in ("qid", "id", "question_id"):
+            if q.get(k):
+                return str(q[k])
+    return f"cq{i:03d}"
+
+
 def answer_questions(questions, triads, concepts, inv, documents, failures):
     answers = []
     for i, q in enumerate(questions, 1):
-        qtext = q if isinstance(q, str) else str(q.get("text", q))
+        qtext = question_text(q)
         facts = _library_fact_answer(qtext, inv, documents, triads, failures)
         hits = search_triads(qtext, triads, concepts)
         citations = [{"triad_id": h["triad_id"], "locator": h["locator"],
@@ -444,23 +531,31 @@ def answer_questions(questions, triads, concepts, inv, documents, failures):
             answer = "；".join(facts)
         elif hits and hits[0]["score"] >= 0.4:
             top = next(t for t in triads if t["triad_id"] == hits[0]["triad_id"])
-            status = "answered"
-            answer = (f"{top['claim']}（{top['conclusion']}）"
-                      if top["verdict"] != "驳回-与原文矛盾" else
-                      f"原文结论与批注方向相反：{top['claim']}。"
-                      f"{top['conclusion']}")
-        elif hits and not _absent_distinctive(qtext, triads):
+            if top["verdict"] == "存疑-证据冲突":
+                status = "partial"
+                answer = f"证据存疑：{top['claim']}。{top['conclusion']}"
+            elif top["verdict"] == "驳回-与原文矛盾":
+                status = "answered"
+                answer = (f"原文结论与批注方向相反：{top['claim']}。"
+                          f"{top['conclusion']}")
+            else:
+                status = "answered"
+                answer = f"{top['claim']}（{top['conclusion']}）"
+        elif hits and len(_absent_distinctive(qtext, triads)) / max(
+                1, len([t for t in tokenize(qtext)
+                        if t not in QUESTION_GENERIC])) < 0.6:
             status = "partial"
             answer = ("仅有弱相关证据：" + hits[0]["claim"] +
                       "；结论：部分回答，强结论需回原文核对。")
         else:
             status = "unanswerable"
+            citations = []
             absent = _absent_distinctive(qtext, triads)
             answer = ("材料中无可定位证据回答此问"
                       + (f"（问题核心词 {'、'.join(absent)} 在三联索引中缺失）"
                          if absent else "")
                       + "；结论：不可答，已记录检索未命中原因，不臆造。")
-        answers.append({"qid": f"cq{i:03d}", "text": qtext,
+        answers.append({"qid": question_qid(q, i), "text": qtext,
                         "status": status, "answer": answer,
                         "citations": citations,
                         "conclusion": ("已结案：" + status)})
@@ -470,7 +565,7 @@ def answer_questions(questions, triads, concepts, inv, documents, failures):
 def retrieval_test(questions, triads, concepts):
     probes = []
     for q in questions:
-        qtext = q if isinstance(q, str) else str(q.get("text", q))
+        qtext = question_text(q)
         hits = search_triads(qtext, triads, concepts)
         probes.append({"probe": qtext, "kind": "case_question",
                        "hits": hits,
@@ -490,12 +585,10 @@ def gain_evidence(questions, triads, documents):
     """Same-input comparison: raw grep baseline vs triad index."""
     rows = []
     for q in questions:
-        qtext = q if isinstance(q, str) else str(q.get("text", q))
+        qtext = question_text(q)
         qtoks = tokenize(qtext)
         grep_hits = 0
-        for d in documents:
-            if d["merged_into"]:
-                continue
+        for d in _live_docs(documents):
             for s in d["sentences"]:
                 if qtoks and len(qtoks & tokenize(s)) >= max(1, len(qtoks) // 2):
                     grep_hits += 1

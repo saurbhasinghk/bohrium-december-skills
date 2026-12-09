@@ -483,56 +483,6 @@
   {
     "id": "C10",
     "kind": "correlation",
-    "claim": "temp_c 与 humidity_pct：Spearman ρ=-0.938662（95% CI [-0.965336, -0.892584]，n=48），BH 校正后仍显著（q=0.0）。相关不等于因果。",
-    "numbers": {
-      "x": "temp_c",
-      "y": "humidity_pct",
-      "spearman_rho": -0.938662,
-      "ci95": [
-        -0.965336,
-        -0.892584
-      ],
-      "n": 48,
-      "p_value": 0.0,
-      "q_bh": 0.0,
-      "pearson_r": -0.930276,
-      "significant_bh": true
-    },
-    "method": "Spearman (BH-adjusted family)",
-    "method_rationale": "秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。",
-    "traceability": {
-      "event_seqs": [
-        19
-      ],
-      "recompute": "re-run notebook_runner.py --auto on the same /input; numbers derive from artifacts listed in result.json"
-    },
-    "grade_basis": {
-      "adjusted_significant": true,
-      "raw_significant": true
-    },
-    "strength_grade": "strong",
-    "grade_factors": {
-      "adjusted_significant": true,
-      "raw_significant": true
-    },
-    "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。",
-    "interpretation": {
-      "magnitude_band": "strong",
-      "direct_answer": "temp_c 与 humidity_pct：Spearman ρ=-0.938662（95% CI [-0.965336, -0.892584]，n=48），BH 校正后仍显著（q=0.0）。相关不等于因果。",
-      "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
-    },
-    "supporting_charts": [
-      "scatter_top_pair",
-      "heatmap_corr"
-    ],
-    "context_charts": [
-      "hist_temp_c",
-      "hist_humidity_pct"
-    ]
-  },
-  {
-    "id": "C11",
-    "kind": "correlation",
     "claim": "yield_kg 与 brix：Spearman ρ=0.815742（95% CI [0.68848, 0.894271]，n=46），BH 校正后仍显著（q=0.0）。相关不等于因果。",
     "numbers": {
       "x": "yield_kg",
@@ -584,7 +534,7 @@
     ]
   },
   {
-    "id": "C12",
+    "id": "C11",
     "kind": "correlation",
     "claim": "fertilizer_kg 与 yield_kg：Spearman ρ=0.328604（95% CI [0.04234, 0.565009]，n=46），仅原始 p 显著、BH 校正后不显著（q=0.0858934）。相关不等于因果。",
     "numbers": {
@@ -638,7 +588,106 @@
     ]
   },
   {
+    "id": "C12",
+    "kind": "correlation",
+    "claim": "fertilizer_kg 与 brix：Spearman ρ=0.20607（95% CI [-0.082925, 0.463094]，n=48），未检测到显著相关（q=0.26660573）。相关不等于因果。",
+    "numbers": {
+      "x": "fertilizer_kg",
+      "y": "brix",
+      "spearman_rho": 0.20607,
+      "ci95": [
+        -0.082925,
+        0.463094
+      ],
+      "n": 48,
+      "p_value": 0.15996344,
+      "q_bh": 0.26660573,
+      "pearson_r": 0.177169,
+      "significant_bh": false
+    },
+    "method": "Spearman (BH-adjusted family)",
+    "method_rationale": "秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。",
+    "traceability": {
+      "event_seqs": [
+        19
+      ],
+      "recompute": "re-run notebook_runner.py --auto on the same /input; numbers derive from artifacts listed in result.json"
+    },
+    "grade_basis": {
+      "adjusted_significant": false,
+      "raw_significant": false
+    },
+    "strength_grade": "weak",
+    "grade_factors": {
+      "adjusted_significant": false,
+      "raw_significant": false
+    },
+    "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。",
+    "interpretation": {
+      "magnitude_band": "weak",
+      "direct_answer": "fertilizer_kg 与 brix：Spearman ρ=0.20607（95% CI [-0.082925, 0.463094]，n=48），未检测到显著相关（q=0.26660573）。相关不等于因果。",
+      "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
+    },
+    "supporting_charts": [
+      "heatmap_corr",
+      "class_scatter"
+    ],
+    "context_charts": [
+      "hist_fertilizer_kg"
+    ]
+  },
+  {
     "id": "C13",
+    "kind": "correlation",
+    "claim": "temp_c 与 humidity_pct：Spearman ρ=-0.938662（95% CI [-0.965336, -0.892584]，n=48），BH 校正后仍显著（q=0.0）。相关不等于因果。",
+    "numbers": {
+      "x": "temp_c",
+      "y": "humidity_pct",
+      "spearman_rho": -0.938662,
+      "ci95": [
+        -0.965336,
+        -0.892584
+      ],
+      "n": 48,
+      "p_value": 0.0,
+      "q_bh": 0.0,
+      "pearson_r": -0.930276,
+      "significant_bh": true
+    },
+    "method": "Spearman (BH-adjusted family)",
+    "method_rationale": "秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。",
+    "traceability": {
+      "event_seqs": [
+        19
+      ],
+      "recompute": "re-run notebook_runner.py --auto on the same /input; numbers derive from artifacts listed in result.json"
+    },
+    "grade_basis": {
+      "adjusted_significant": true,
+      "raw_significant": true
+    },
+    "strength_grade": "strong",
+    "grade_factors": {
+      "adjusted_significant": true,
+      "raw_significant": true
+    },
+    "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。",
+    "interpretation": {
+      "magnitude_band": "strong",
+      "direct_answer": "temp_c 与 humidity_pct：Spearman ρ=-0.938662（95% CI [-0.965336, -0.892584]，n=48），BH 校正后仍显著（q=0.0）。相关不等于因果。",
+      "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
+    },
+    "supporting_charts": [
+      "scatter_top_pair",
+      "heatmap_corr"
+    ],
+    "context_charts": [
+      "hist_temp_c",
+      "hist_humidity_pct"
+    ]
+  },
+  {
+    "id": "C14",
     "kind": "correlation",
     "claim": "fertilizer_kg 与 temp_c：Spearman ρ=-0.264962（95% CI [-0.510656, 0.020739]，n=48），未检测到显著相关（q=0.17189598）。相关不等于因果。",
     "numbers": {
@@ -689,7 +738,7 @@
     ]
   },
   {
-    "id": "C14",
+    "id": "C15",
     "kind": "correlation",
     "claim": "fertilizer_kg 与 humidity_pct：Spearman ρ=0.214646（95% CI [-0.074007, 0.470114]，n=48），未检测到显著相关（q=0.26660573）。相关不等于因果。",
     "numbers": {
@@ -740,21 +789,21 @@
     ]
   },
   {
-    "id": "C15",
+    "id": "C16",
     "kind": "correlation",
-    "claim": "fertilizer_kg 与 brix：Spearman ρ=0.20607（95% CI [-0.082925, 0.463094]，n=48），未检测到显著相关（q=0.26660573）。相关不等于因果。",
+    "claim": "temp_c 与 yield_kg：Spearman ρ=0.133091（95% CI [-0.163531, 0.407644]，n=46），未检测到显著相关（q=0.49927029）。相关不等于因果。",
     "numbers": {
-      "x": "fertilizer_kg",
-      "y": "brix",
-      "spearman_rho": 0.20607,
+      "x": "temp_c",
+      "y": "yield_kg",
+      "spearman_rho": 0.133091,
       "ci95": [
-        -0.082925,
-        0.463094
+        -0.163531,
+        0.407644
       ],
-      "n": 48,
-      "p_value": 0.15996344,
-      "q_bh": 0.26660573,
-      "pearson_r": 0.177169,
+      "n": 46,
+      "p_value": 0.37790914,
+      "q_bh": 0.49927029,
+      "pearson_r": 0.029263,
       "significant_bh": false
     },
     "method": "Spearman (BH-adjusted family)",
@@ -776,20 +825,79 @@
     },
     "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。",
     "interpretation": {
-      "magnitude_band": "weak",
-      "direct_answer": "fertilizer_kg 与 brix：Spearman ρ=0.20607（95% CI [-0.082925, 0.463094]，n=48），未检测到显著相关（q=0.26660573）。相关不等于因果。",
+      "magnitude_band": "negligible",
+      "direct_answer": "temp_c 与 yield_kg：Spearman ρ=0.133091（95% CI [-0.163531, 0.407644]，n=46），未检测到显著相关（q=0.49927029）。相关不等于因果。",
       "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
     },
     "supporting_charts": [
+      "box_group",
+      "errorbar_group",
+      "scatter_top_pair",
       "heatmap_corr",
-      "class_scatter"
+      "residuals",
+      "trend_line"
     ],
     "context_charts": [
-      "hist_fertilizer_kg"
+      "hist_temp_c",
+      "hist_yield_kg"
     ]
   },
   {
-    "id": "C16",
+    "id": "C17",
+    "kind": "correlation",
+    "claim": "humidity_pct 与 yield_kg：Spearman ρ=-0.12724（95% CI [-0.402669, 0.169318]，n=46），未检测到显著相关（q=0.49927029）。相关不等于因果。",
+    "numbers": {
+      "x": "humidity_pct",
+      "y": "yield_kg",
+      "spearman_rho": -0.12724,
+      "ci95": [
+        -0.402669,
+        0.169318
+      ],
+      "n": 46,
+      "p_value": 0.39941623,
+      "q_bh": 0.49927029,
+      "pearson_r": -0.088273,
+      "significant_bh": false
+    },
+    "method": "Spearman (BH-adjusted family)",
+    "method_rationale": "秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。",
+    "traceability": {
+      "event_seqs": [
+        19
+      ],
+      "recompute": "re-run notebook_runner.py --auto on the same /input; numbers derive from artifacts listed in result.json"
+    },
+    "grade_basis": {
+      "adjusted_significant": false,
+      "raw_significant": false
+    },
+    "strength_grade": "weak",
+    "grade_factors": {
+      "adjusted_significant": false,
+      "raw_significant": false
+    },
+    "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。",
+    "interpretation": {
+      "magnitude_band": "negligible",
+      "direct_answer": "humidity_pct 与 yield_kg：Spearman ρ=-0.12724（95% CI [-0.402669, 0.169318]，n=46），未检测到显著相关（q=0.49927029）。相关不等于因果。",
+      "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
+    },
+    "supporting_charts": [
+      "box_group",
+      "errorbar_group",
+      "scatter_top_pair",
+      "heatmap_corr",
+      "residuals",
+      "trend_line"
+    ],
+    "context_charts": [
+      "hist_humidity_pct",
+      "hist_yield_kg"
+    ]
+  },
+  {
+    "id": "C18",
     "kind": "regression",
     "claim": "以 yield_kg 为因变量的 ridge_1 回归：R²=0.265167（调整 R²=0.193476，CV RMSE=3.203248，n=46）；VIF 标记共线性：无；Cook 影响点 1 个；Breusch-Pagan p=0.25406037。",
     "numbers": {
@@ -871,7 +979,7 @@
     ]
   },
   {
-    "id": "C17",
+    "id": "C19",
     "kind": "classification",
     "claim": "irrigation 分类（centroid，分层 5 折 CV）：平衡准确率 0.541667，准确率 0.541667（n=48，类别 ['drip', 'flood', 'sprinkler']）；最判别特征 brix。",
     "numbers": {
@@ -933,7 +1041,7 @@
     "context_charts": []
   },
   {
-    "id": "C18",
+    "id": "C20",
     "kind": "time_trend",
     "claim": "yield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051。",
     "numbers": {

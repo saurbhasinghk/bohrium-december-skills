@@ -222,6 +222,194 @@ d11, out11, work11, r11, res11 = run_case(
 a = open(os.path.join(out4, "result.json"), "rb").read(); b = open(os.path.join(out11, "result.json"), "rb").read()
 check("T11 deterministic result.json", a == b, f"{len(a)} vs {len(b)} bytes")
 
+# --- T12 empty input: honest partial deliverable, exit 0 (v1 crashed) ---
+d12, out12, work12, r12, res12 = run_case(
+    {}, {"case_id": "t12-empty", "output_contract": CONTRACT}, task="- 分析数据并给出报告。")
+check("T12 empty input exit 0 with result", r12.returncode == 0 and bool(res12), r12.stderr[-200:])
+check("T12 empty input partial + honest conclusion",
+      res12.get("status") == "partial" and len(res12.get("conclusions", [])) >= 1, res12.get("status"))
+
+# --- T13 misdirect guard: broken rerun must not destroy a good result ---
+before = open(os.path.join(out12, "result.json"), "rb").read()
+empty_in = os.path.join(d12, "empty_in"); os.makedirs(empty_in)
+json.dump({"case_id": "t12-empty", "output_contract": CONTRACT}, open(os.path.join(empty_in, "case.json"), "w"))
+r13 = subprocess.run([sys.executable, RUNNER, "--auto", "--case", os.path.join(empty_in, "case.json"),
+                      "--input-dir", empty_in, "--out", out12, "--work", work12],
+                     capture_output=True, text=True)
+after = open(os.path.join(out12, "result.json"), "rb").read()
+check("T13 guard refuses misdirected rerun", r13.returncode == 3 and "GUARD" in r13.stdout and before == after,
+      f"exit={r13.returncode}")
+
+# --- T14 build preserves target; grouping override truly applies ---
+d14, out14, work14, r14, res14 = run_case(
+    {"g.csv": csv_text(["id", "irrigation", "cultivar", "yield_kg"],
+                       [[f"P{i}", ["drip", "flood"][i % 2], ["a", "b", "c"][i % 3], round(5 + (i % 2) * 3 + (i % 3), 2)] for i in range(30)])},
+    {"case_id": "t14-build", "output_contract": CONTRACT},
+    task="- 预测 yield_kg 建立回归。\n- 比较 irrigation 差异。")
+r14b = subprocess.run([sys.executable, RUNNER, "build", "--case", os.path.join(d14, "in/case.json"),
+                       "--input-dir", os.path.join(d14, "in"), "--out", out14, "--work", work14],
+                      capture_output=True, text=True)
+res14b = json.load(open(os.path.join(out14, "result.json")))
+check("T14 build preserves target", res14b["analysis_summary"]["target"] == "yield_kg",
+      str(res14b["analysis_summary"].get("target")))
+json.dump({"grouping_override": "cultivar"}, open(os.path.join(work14, "agent_notes.json"), "w"))
+subprocess.run([sys.executable, RUNNER, "build", "--case", os.path.join(d14, "in/case.json"),
+                "--input-dir", os.path.join(d14, "in"), "--out", out14, "--work", work14],
+               capture_output=True, text=True)
+res14c = json.load(open(os.path.join(out14, "result.json")))
+check("T14 grouping override applies via build", res14c["group_comparisons"]["grouping"] == "cultivar",
+      str(res14c["group_comparisons"].get("grouping")))
+
+# --- T15 XLSX sparse cells keep their columns; serial dates become dates ---
+import zipfile as _zf
+d15 = tempfile.mkdtemp(prefix="zx_selftest_"); in15 = os.path.join(d15, "in"); os.makedirs(in15)
+sheet = ('<?xml version="1.0"?><worksheet><sheetData>'
+         '<row r="1"><c r="A1" t="inlineStr"><is><t>visit_date</t></is></c><c r="B1" t="inlineStr"><is><t>dose</t></is></c><c r="C1" t="inlineStr"><is><t>resp</t></is></c></row>'
+         + "".join(f'<row r="{i}"><c r="A{i}"><v>{46000 + (i - 2) * 30}</v></c>' + (f'<c r="B{i}"><v>{i * 10}</v></c>' if i % 2 else '') + f'<c r="C{i}"><v>{i}.5</v></c></row>' for i in range(2, 14))
+         + '</sheetData></worksheet>')
+with _zf.ZipFile(os.path.join(in15, "b.xlsx"), "w") as z: z.writestr("xl/worksheets/sheet1.xml", sheet)
+json.dump({"case_id": "t15-xlsx", "output_contract": CONTRACT}, open(os.path.join(in15, "case.json"), "w"))
+open(os.path.join(in15, "task.md"), "w").write("- 按 visit_date 分析 resp 时间趋势。\n")
+out15, work15 = os.path.join(d15, "out"), os.path.join(d15, "work")
+r15 = subprocess.run([sys.executable, RUNNER, "--auto", "--case", os.path.join(in15, "case.json"),
+                      "--input-dir", in15, "--out", out15, "--work", work15], capture_output=True, text=True)
+cleaned15 = open(os.path.join(out15, "artifacts/cleaned_b_sheet1.csv")).read()
+check("T15 sparse xlsx cells stay in column", "2.5" in cleaned15 and ",,2.5" in cleaned15.replace(" ", ""), cleaned15[:120])
+ts15 = json.load(open(os.path.join(out15, "artifacts/timeseries.json")))
+check("T15 excel serial dates parsed as dates", bool(ts15.get("periods")), str(ts15)[:120])
+
+# --- T16 有/无 binary grouping + Chinese dates ---
+rows16 = [[i, "有" if i % 2 else "无", (20 if i % 2 else 10) + i % 3, f"2026年{(i % 6) + 1}月{(i % 27) + 1}日"] for i in range(1, 31)]
+d16, out16, work16, r16, res16 = run_case(
+    {"t.csv": csv_text(["id", "adverse", "score", "visit_date"], rows16)},
+    {"case_id": "t16-cn", "output_contract": CONTRACT},
+    task="- 比较 adverse 两组的 score 差异。\n- 按 visit_date 分析 score 趋势。")
+gt16 = json.load(open(os.path.join(out16, "artifacts/group_comparisons.json")))
+check("T16 有/无 both groups tested", gt16["tests"] and set(gt16["tests"][0]["groups"]) == {"有", "无"}, str(gt16)[:160])
+ts16 = json.load(open(os.path.join(out16, "artifacts/timeseries.json")))
+check("T16 Chinese dates parsed", bool(ts16.get("periods")), str(ts16)[:120])
+
+# --- T17 asked correlation pair is answered, not the strongest pair ---
+random.seed(1)
+rows17 = []
+for i in range(60):
+    base = random.uniform(0, 10)
+    wx = random.uniform(0, 10)
+    rows17.append([round(base + random.uniform(-.2, .2), 2), round(base * 2 + random.uniform(-.3, .3), 2),
+                   round(wx, 2), round(wx * 0.3 + random.uniform(-3, 3), 2)])
+d17, out17, work17, r17, res17 = run_case(
+    {"t.csv": csv_text(["a1", "b1", "weak_x", "weak_y"], rows17)},
+    {"case_id": "t17-ask", "output_contract": CONTRACT}, task="- 分析 weak_x 与 weak_y 的相关性。")
+check("T17 headline answers asked pair", "weak_x" in res17["headline_answers"][0]["direct_answer"],
+      res17["headline_answers"][0]["direct_answer"][:100])
+
+# --- T18 result-only tamper + empty chain both fail verify ---
+res18 = json.load(open(os.path.join(out17, "result.json")))
+for c in res18["conclusions"]:
+    if c["kind"] == "correlation": c["numbers"]["spearman_rho"] = 0.111; break
+json.dump(res18, open(os.path.join(out17, "result.json"), "w"), ensure_ascii=False)
+r18 = subprocess.run([sys.executable, RUNNER, "verify", "--case", os.path.join(d17, "in/case.json"),
+                      "--input-dir", os.path.join(d17, "in"), "--out", out17, "--work", work17],
+                     capture_output=True, text=True)
+check("T18 tampered conclusion number fails verify", "FAIL conclusion_numbers_match_artifacts" in r18.stdout, r18.stdout[-200:])
+w18 = os.path.join(d17, "work_empty"); os.makedirs(w18)
+r18b = subprocess.run([sys.executable, RUNNER, "verify", "--case", os.path.join(d17, "in/case.json"),
+                       "--input-dir", os.path.join(d17, "in"), "--out", out17, "--work", w18],
+                      capture_output=True, text=True)
+check("T18 empty event chain fails verify", "FAIL event_log_matches_result" in r18b.stdout, r18b.stdout[-200:])
+
+# --- T19 same-basename tables + single-column txt is not the fact table ---
+d19 = tempfile.mkdtemp(prefix="zx_selftest_"); in19 = os.path.join(d19, "in")
+os.makedirs(os.path.join(in19, "a")); os.makedirs(os.path.join(in19, "b"))
+open(os.path.join(in19, "a/data.csv"), "w").write(csv_text(["x", "y"], [[i, i * 2] for i in range(8)]))
+open(os.path.join(in19, "b/data.csv"), "w").write(csv_text(["p", "q"], [[i * 100, i * 200] for i in range(8)]))
+open(os.path.join(in19, "notes.txt"), "w").write("\n".join(f"实验记录第{i}行" for i in range(40)) + "\n")
+json.dump({"case_id": "t19-collide", "output_contract": CONTRACT}, open(os.path.join(in19, "case.json"), "w"))
+open(os.path.join(in19, "task.md"), "w").write("- 分析数据。\n")
+out19, work19 = os.path.join(d19, "out"), os.path.join(d19, "work")
+subprocess.run([sys.executable, RUNNER, "--auto", "--case", os.path.join(in19, "case.json"),
+                "--input-dir", in19, "--out", out19, "--work", work19], capture_output=True, text=True)
+prof19 = json.load(open(os.path.join(out19, "artifacts/profile.json")))
+check("T19 same-basename tables both kept", "data" in prof19 and "data__2" in prof19, str(list(prof19)))
+fa19 = json.load(open(os.path.join(out19, "artifacts/field_alignment.json")))
+check("T19 notes txt is not fact table", fa19["fact_table"] != "notes", fa19["fact_table"])
+
+# --- T20 every chart ships a PNG preview ---
+specs20 = json.load(open(os.path.join(out19, "artifacts/chart_specs.json")))
+check("T20 all charts have PNG previews",
+      bool(specs20) and all(s.get("png_preview") and os.path.exists(os.path.join(out19, s["png_preview"])) for s in specs20),
+      str([s.get("png_preview") for s in specs20]))
+
+# --- T21 result-only group tamper: embedded p_holm copy must match artifact ---
+def _verify(out_dir, in_dir, work_dir):
+    return subprocess.run([sys.executable, RUNNER, "verify", "--case", os.path.join(in_dir, "case.json"),
+                           "--input-dir", in_dir, "--out", out_dir, "--work", work_dir],
+                          capture_output=True, text=True)
+rp4 = os.path.join(out4, "result.json")
+res21 = json.load(open(rp4))
+orig_holm = res21["group_comparisons"]["tests"][0]["p_holm"]
+res21["group_comparisons"]["tests"][0]["p_holm"] = 0.999
+json.dump(res21, open(rp4, "w"), ensure_ascii=False)
+r21 = _verify(out4, os.path.join(d4, "in"), work4)
+check("T21 tampered result p_holm fails verify",
+      r21.returncode != 0 and "FAIL result_group_comparisons_match_artifact" in r21.stdout, r21.stdout[-200:])
+res21["group_comparisons"]["tests"][0]["p_holm"] = orig_holm
+json.dump(res21, open(rp4, "w"), ensure_ascii=False)
+r21b = _verify(out4, os.path.join(d4, "in"), work4)
+check("T21 restored result passes verify", r21b.returncode == 0 and "VERIFY: PASS" in r21b.stdout, r21b.stdout[-200:])
+
+# --- T22 artifact correlation tamper: r must recompute from cleaned table ---
+cp9 = os.path.join(out9, "artifacts/correlations.json"); rp9 = os.path.join(out9, "result.json")
+cors22 = json.load(open(cp9)); orig_r = cors22[0]["pearson"]["r"]
+cors22[0]["pearson"]["r"] = 0.123
+json.dump(cors22, open(cp9, "w"), ensure_ascii=False)
+r22 = _verify(out9, os.path.join(d9, "in"), work9)
+check("T22 tampered artifact pearson.r fails recompute",
+      r22.returncode != 0 and "FAIL correlations_recompute_from_cleaned" in r22.stdout, r22.stdout[-200:])
+cors22[0]["pearson"]["r"] = orig_r
+json.dump(cors22, open(cp9, "w"), ensure_ascii=False)
+# consistent tamper of BOTH copies: cross-match passes, recompute must still catch it
+res22 = json.load(open(rp9)); orig_sp = cors22[0]["spearman"]["r"]
+cors22[0]["spearman"]["r"] = 0.5; res22["correlations"][0]["spearman"]["r"] = 0.5
+json.dump(cors22, open(cp9, "w"), ensure_ascii=False); json.dump(res22, open(rp9, "w"), ensure_ascii=False)
+r22b = _verify(out9, os.path.join(d9, "in"), work9)
+check("T22 consistent two-copy tamper still fails recompute",
+      "FAIL correlations_recompute_from_cleaned" in r22b.stdout
+      and "PASS result_correlations_match_artifact" in r22b.stdout, r22b.stdout[-300:])
+cors22[0]["spearman"]["r"] = orig_sp; res22["correlations"][0]["spearman"]["r"] = orig_sp
+json.dump(cors22, open(cp9, "w"), ensure_ascii=False); json.dump(res22, open(rp9, "w"), ensure_ascii=False)
+r22c = _verify(out9, os.path.join(d9, "in"), work9)
+check("T22 restored correlations pass verify", r22c.returncode == 0 and "VERIFY: PASS" in r22c.stdout, r22c.stdout[-200:])
+
+# --- T23 consistent group p tamper in both copies fails recompute ---
+gp4 = os.path.join(out4, "artifacts/group_comparisons.json")
+gc23 = json.load(open(gp4)); res23 = json.load(open(rp4))
+orig_p = gc23["tests"][0]["p_value"]
+gc23["tests"][0]["p_value"] = 0.5; res23["group_comparisons"]["tests"][0]["p_value"] = 0.5
+json.dump(gc23, open(gp4, "w"), ensure_ascii=False); json.dump(res23, open(rp4, "w"), ensure_ascii=False)
+r23 = _verify(out4, os.path.join(d4, "in"), work4)
+check("T23 consistent group p tamper fails recompute",
+      "FAIL group_tests_recompute_from_cleaned" in r23.stdout
+      and "PASS result_group_comparisons_match_artifact" in r23.stdout, r23.stdout[-300:])
+gc23["tests"][0]["p_value"] = orig_p; res23["group_comparisons"]["tests"][0]["p_value"] = orig_p
+json.dump(gc23, open(gp4, "w"), ensure_ascii=False); json.dump(res23, open(rp4, "w"), ensure_ascii=False)
+
+# --- T24 malformed structures fail cleanly (no traceback) ---
+res24 = json.load(open(rp9)); res24["correlations"] = "bogus"
+json.dump(res24, open(rp9, "w"), ensure_ascii=False)
+r24 = _verify(out9, os.path.join(d9, "in"), work9)
+check("T24 malformed correlations fails cleanly",
+      r24.returncode != 0 and "FAIL result_correlations_match_artifact" in r24.stdout
+      and "Traceback" not in (r24.stdout + r24.stderr), (r24.stdout + r24.stderr)[-300:])
+res24["correlations"] = json.load(open(cp9))
+json.dump(res24, open(rp9, "w"), ensure_ascii=False)
+open(cp9, "w").write("{broken")
+r24b = _verify(out9, os.path.join(d9, "in"), work9)
+check("T24 unparseable artifact fails cleanly",
+      r24b.returncode != 0 and "FAIL correlations_recompute_from_cleaned" in r24b.stdout
+      and "Traceback" not in (r24b.stdout + r24b.stderr), (r24b.stdout + r24b.stderr)[-300:])
+json.dump(json.load(open(rp9))["correlations"], open(cp9, "w"), ensure_ascii=False)
+
 print()
 if FAIL:
     print(f"SELFTEST: FAIL ({len(FAIL)}): {FAIL}"); sys.exit(1)

@@ -16,7 +16,10 @@ Pipeline (stdlib only):
   auto   mine materials -> draft fill.tsv -> build full artifact set
   init   same as auto (writes a contract-complete provisional set)
   build  re-read the agent-edited flat fill.tsv, recompute, verify
-  verify recompute from delivered report.json and check invariants
+  verify recompute from delivered report.json, check invariants, and
+         cross-check every derived field of result.json (EV, ranking,
+         selected portfolio, disposition counts, decisions, case_id)
+         against the recomputation — a hand edit to result.json fails
 
 The agent edits exactly ONE flat file: <work-dir>/fill.tsv with lines
   topic_id<TAB>field<TAB>value
@@ -86,7 +89,19 @@ def years_in(text):
 
 def first_year(text):
     ys = years_in(text)
-    return min(ys) if ys else None
+    return ys[0] if ys else None
+
+def record_year(body):
+    """Year provenance = the record's own year: the year on its title
+    line if present, else the first year in text order. Never the
+    minimum year mentioned (a 2024 paper citing a 2019 baseline is a
+    2024 source)."""
+    lines = (body or "").splitlines()
+    if lines:
+        ys = years_in(lines[0])
+        if ys:
+            return ys[0]
+    return first_year(body)
 
 def cue_hit(sentence, cues):
     """Cue match with latin word boundaries; CJK cues match as phrases."""
@@ -107,9 +122,9 @@ def read_text_file(path):
     raw = Path(path).read_bytes()
     damaged = False
     try:
-        text = raw.decode("utf-8")
+        text = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
-        text = raw.decode("utf-8", errors="replace")
+        text = raw.decode("utf-8-sig", errors="replace")
         damaged = True
     if text:
         bad = sum(1 for ch in text if ch == "\ufffd" or (ord(ch) < 9))
@@ -157,10 +172,11 @@ def pdf_text(path):
             except Exception:
                 pass
     text = "\n".join(out)
-    if text:
-        printable = sum(1 for c in text if c.isprintable() or c in "\n\t")
-        if printable / len(text) < 0.6:
-            return "", True
+    if not text.strip():
+        return "", "no_text"
+    printable = sum(1 for c in text if c.isprintable() or c in "\n\t")
+    if printable / len(text) < 0.6:
+        return "", True
     return text, False
 
 def docx_text(path):
@@ -209,7 +225,9 @@ def load_materials(case_path, exclude_dirs):
         except Exception as e:
             problems.append(f"unreadable file {rel}: {e}")
             continue
-        if d:
+        if d == "no_text":
+            problems.append(f"no extractable text layer (scanned or image-only PDF): {rel}")
+        elif d:
             damaged_files.append(rel)
             problems.append(f"encoding damaged (tolerant decode used): {rel}")
         texts[rel] = t
@@ -248,7 +266,12 @@ def mine_records(texts):
                 obj = json.loads(text)
             except Exception:
                 continue
-            items = obj if isinstance(obj, list) else obj.get("records") or obj.get("sources") or []
+            if isinstance(obj, list):
+                items = obj
+            elif isinstance(obj, dict):
+                items = obj.get("records") or obj.get("sources") or obj.get("literature") or []
+            else:
+                items = []
             for it in items if isinstance(items, list) else []:
                 body = json.dumps(it, ensure_ascii=False) if not isinstance(it, str) else it
                 records.append((rel, body))
@@ -268,8 +291,10 @@ def mine_records(texts):
             if len(ch) < 40:
                 continue
             head = ch.splitlines()[0] if ch.splitlines() else ""
-            if rel.endswith("task.md") and not re.match(r"\[\d+\]", head):
-                continue
+            if rel.endswith("task.md"):
+                if not (re.match(r"\[\d+\]", head) or re.match(r"#{1,4}\s*S\d+\b", head)
+                        or re.search(r"(source|record|文献|参考|prior|已有工作|来源记录)", head, re.I)):
+                    continue
             if re.match(r"#{1,4}\s*T\d+\b", head) or re.search(r"(candidate topics|选题|候选选题)", head, re.I):
                 continue
             if re.search(r"(candidate|proposal|选题|候选|方案|task|任务说明)", head, re.I) and \
@@ -279,17 +304,41 @@ def mine_records(texts):
             dims = sum(1 for cues in DIM_CUES.values() if best_sentence(sents, cues))
             if dims >= 3 or re.match(r"\[\d+\]", head) or re.match(r"#{1,4}\s*S\d+\b", head):
                 records.append((rel, ch))
+    return [build_record(i, rel, body) for i, (rel, body) in enumerate(records, 1)]
+
+def build_record(i, rel, body):
+    sents = split_sentences(body)
+    title = (body.splitlines()[0].strip("# ").strip() if body.splitlines() else f"record {i}")[:120]
+    return {
+        "id": f"S{i}", "source_file": rel, "title": title,
+        "year": record_year(body), "sentences": sents,
+        "dimensions": {d: best_sentence(sents, cues) for d, cues in DIM_CUES.items()},
+        "tokens": token_set(body), "para_tokens": para_token_set(body),
+        "body": body,
+    }
+
+def mine_case_records(case, existing):
+    """Source records carried inline in case.json (sources / records /
+    literature lists) are real evidence; mine them like file records."""
     out = []
-    for i, (rel, body) in enumerate(records, 1):
-        sents = split_sentences(body)
-        title = (body.splitlines()[0].strip("# ").strip() if body.splitlines() else f"record {i}")[:120]
-        out.append({
-            "id": f"S{i}", "source_file": rel, "title": title,
-            "year": first_year(body), "sentences": sents,
-            "dimensions": {d: best_sentence(sents, cues) for d, cues in DIM_CUES.items()},
-            "tokens": token_set(body), "para_tokens": para_token_set(body),
-            "body": body,
-        })
+    seen_titles = [token_set(r["title"]) for r in existing]
+    for key in ("sources", "records", "literature", "prior_work", "references"):
+        v = case.get(key)
+        if not isinstance(v, list):
+            continue
+        for it in v:
+            if isinstance(it, dict):
+                title = str(it.get("title") or it.get("name") or "inline record")
+                body = title + "\n" + ". ".join(str(x) for k, x in it.items() if k not in ("title", "name"))
+            else:
+                body = str(it); title = body[:80]
+            if len(body.strip()) < 40:
+                continue
+            tt = token_set(title)
+            if any(containment(tt, st) > 0.85 for st in seen_titles):
+                continue
+            seen_titles.append(tt)
+            out.append(build_record(len(existing) + len(out) + 1, "case.json", body))
     return out
 
 CN_NUM = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
@@ -368,7 +417,7 @@ VALUE_CUES = {
     "change": ["would enable", "would allow", "improve", "reduce", "可实现", "将使", "降低", "提高", "改善"],
 }
 
-def draft_topic(topic, records, constraint_sents):
+def draft_topic(topic, records, constraint_sents, other_premise_tokens=None):
     sents = split_sentences(topic["body"])
     sharp = {}
     for f, cues in SHARP_CUES.items():
@@ -408,14 +457,15 @@ def draft_topic(topic, records, constraint_sents):
     covered = bool(closest and closest[0]["delta_containment"] >= 0.60)
     possible = bool(closest and not covered and
                     (closest[0]["delta_containment"] >= 0.45 or closest[0]["para_containment"] >= 0.50))
-    # delta type
-    if delta_negated or not delta_sent:
+    # delta type: negation claims no delta only when no grounded delta
+    # sentence follows it
+    if (delta_negated and not delta_grounded) or not delta_sent:
         dtype = "none_found"
     elif covered:
         dtype = "none_found"
     elif cue_hit(delta_sent, ["new question", "新问题", "首次提出问题"]):
         dtype = "new_question"
-    elif cue_hit(delta_sent, ["apply", "transfer", "应用到", "迁移", "用于", "引入到"]):
+    elif cue_hit(delta_sent, ["apply", "transfer", "应用到", "迁移到", "迁移至", "场景迁移", "引入到", "移植到"]):
         dtype = "scenario_transfer"
     elif cue_hit(delta_sent, ["combine", "结合", "组合", "融合"]):
         dtype = "new_combination"
@@ -424,11 +474,12 @@ def draft_topic(topic, records, constraint_sents):
     else:
         dtype = "new_method"
     # premises
-    premises = draft_premises(topic, sents, constraint_sents)
+    premises = draft_premises(topic, sents, constraint_sents, other_premise_tokens or {})
     # value
     value = {k: best_sentence(sents, cues) for k, cues in VALUE_CUES.items()}
     quantified = bool(value["cost"] and re.search(r"\d+(\.\d+)?\s*(%|percent|倍|万|亿|元|美元|hours|小时|天|个月)", value["cost"]))
-    return {"sharp": sharp, "delta_sentence": delta_sent, "delta_negated": delta_negated,
+    return {"sharp": sharp, "delta_sentence": delta_sent,
+            "delta_negated": bool(delta_negated and not delta_grounded),
             "delta_grounded": delta_grounded,
             "delta_type": dtype, "closest": closest, "covered": covered, "possible_coverage": possible,
             "premises": premises, "value": value, "cost_quantified": quantified}
@@ -450,39 +501,58 @@ PREMISE_DEFS = {
                ["experienced", "expertise in", "具备", "熟悉", "有经验"],
                ["no expertise", "lacks", "缺乏", "无相关经验", "不会"]),
     "ethics_compliance": (["ethics", "approval", "consent", "伦理", "审批", "知情同意"],
-                          ["approved", "approval obtained", "已获批", "已通过", "not required", "无需审批", "不需要伦理"],
+                          ["approved", "approval obtained", "已获批", "已通过", "not required", "无需审批", "无需伦理", "不需伦理", "不需要伦理", "免伦理"],
                           ["not approved", "rejected", "未获批", "未通过", "被拒"]),
     "budget": (["budget", "funding", "经费", "预算", "资金"],
                ["funded", "budget allocated", "经费已落实", "预算充足", "budget is", "预算为"],
                ["no funding", "unfunded", "无经费", "经费未落实", "预算不足"]),
 }
-def draft_premises(topic, topic_sents, constraint_sents):
-    ttokens = token_set(topic["body"]) - GENERIC
+GLOBAL_SCOPE_MARKERS = ["all topics", "every topic", "each topic", "portfolio", "this cycle",
+                        "the project", "overall", "currently", "所有选题", "全部选题", "每个选题",
+                        "本周期", "本项目", "整体", "组合预算", "项目预算", "目前", "现阶段"]
+def draft_premises(topic, topic_sents, constraint_sents, other_premise_tokens=None):
+    other_premise_tokens = other_premise_tokens or {}
     out = {}
     all_sents = topic_sents + constraint_sents
     for name, (type_cues, ok_cues, bad_cues) in PREMISE_DEFS.items():
         status, evidence, note = "assumed", "", "not mentioned in materials; unverified assumption"
+        premise_tokens = set()
+        for ts in topic_sents:
+            if cue_hit(ts, type_cues):
+                premise_tokens |= token_set(ts) - GENERIC
+        type_tokens = token_set(" ".join(type_cues))
         for s in all_sents:
             if not cue_hit(s, type_cues):
                 continue
-            # resource-specific sentences bind only topics sharing a distinctive token,
-            # unless the sentence is in the topic's own body
             in_topic = s in topic_sents
-            if not in_topic:
-                # bind only on >=2 distinctive tokens shared with the topic's
-                # own premise-mentioning sentences (one shared domain word,
-                # e.g. "aging", must not drag another topic's contradiction in)
-                premise_tokens = set()
-                for ts in topic_sents:
-                    if cue_hit(ts, type_cues):
-                        premise_tokens |= token_set(ts) - GENERIC
-                overlap = (token_set(s) - GENERIC) & premise_tokens
-                if len(overlap) < 2 and name in ("data_access", "compute", "equipment"):
-                    continue
+            overlap = (token_set(s) - GENERIC) & premise_tokens
             if cue_hit(s, bad_cues):
-                status, evidence, note = "missing", s, "materials contradict availability"
-                break
+                # A contradiction ("missing") is fatal, so it binds only
+                # when it is about THIS topic. Specificity wins first:
+                # if the sentence's distinctive tokens belong to OTHER
+                # topics' premise vocabulary (>=2 shared), it is their
+                # contradiction, not this topic's — even when phrased
+                # with a global-sounding marker ("GPU unavailable this
+                # cycle" is about the GPU topic). Otherwise it binds
+                # when stated in the topic's own body, sharing >=2
+                # distinctive tokens with the topic's premise-mentioning
+                # sentences, phrased at global scope, or generic (<=2
+                # distinctive tokens beyond the premise type itself,
+                # e.g. 无经费 / 时间不足).
+                distinctive = token_set(s) - GENERIC
+                extra = distinctive - type_tokens
+                others = other_premise_tokens.get(name, set())
+                specific_to_others = len(distinctive & others) >= 2 and len(overlap) < 2
+                global_scope = any(m in s.lower() for m in GLOBAL_SCOPE_MARKERS)
+                if not specific_to_others and (in_topic or len(overlap) >= 2 or global_scope or len(extra) <= 2):
+                    status, evidence, note = "missing", s, "materials contradict availability"
+                    break
+                continue
             if cue_hit(s, ok_cues):
+                # availability statements for resource-specific premises
+                # still need the >=2-token relevance link
+                if not in_topic and name in ("data_access", "compute", "equipment") and len(overlap) < 2:
+                    continue
                 status, evidence, note = "evidenced", s, "availability stated in materials"
         out[name] = {"status": status, "evidence": evidence, "note": note,
                      "verification": f"Confirm {name} in writing (access letter / allocation / approval) before milestone M1."}
@@ -504,7 +574,8 @@ def compute_topic(tid, topic, d, fill):
     gaps = [k for k, v in sharp.items() if not v]
     testability = 5 if not gaps and re.search(r"\d|至少|不低于|below|at least", sharp["falsifiable"]) else \
                   4 if not gaps else max(1, 4 - len(gaps))
-    dtype = f("delta_type") or d["delta_type"]
+    dtype = f("delta_type") if f("delta_type") in ("new_question", "new_method", "scenario_transfer",
+                                                   "new_combination", "conclusion_revision", "none_found") else d["delta_type"]
     covered = d["covered"]
     if f("covers_delta").lower() in ("false", "no", "0"):
         covered = False
@@ -526,9 +597,13 @@ def compute_topic(tid, topic, d, fill):
             novelty = 3
         if not d.get("delta_grounded") and not f("delta_statement"):
             novelty = min(novelty, 2)  # no grounded delta claim in materials: novelty stays weak until agent grounds it
-    if f("novelty"):
+    if f("novelty") and d["closest"]:
+        # with zero source records novelty stays cannot_assess; an
+        # override must not invent a novelty verdict from nothing
         try:
-            novelty = max(0, min(5, float(f("novelty"))))
+            nv = float(f("novelty"))
+            if math.isfinite(nv):
+                novelty = max(0, min(5, nv))
         except ValueError:
             pass
     # significance
@@ -541,18 +616,24 @@ def compute_topic(tid, topic, d, fill):
         if val["cost"] and d["cost_quantified"]:
             sig = 5
     if f("significance"):
-        try: sig = max(0, min(5, float(f("significance"))))
+        try:
+            sv = float(f("significance"))
+            if math.isfinite(sv):
+                sig = max(0, min(5, sv))
         except ValueError: pass
     # feasibility from premises (agent may override statuses in fill)
     premises = {}
     for name, p in d["premises"].items():
-        st = f(f"premise_{name}") or p["status"]
+        st = f(f"premise_{name}") if f(f"premise_{name}") in ("evidenced", "assumed", "missing") else p["status"]
         premises[name] = {**p, "status": st}
     n_missing = sum(1 for p in premises.values() if p["status"] == "missing")
     n_assumed = sum(1 for p in premises.values() if p["status"] == "assumed")
     feas = 0 if n_missing >= 2 else 1 if n_missing == 1 else 5 if n_assumed == 0 else 4 if n_assumed <= 2 else 3
     if f("feasibility"):
-        try: feas = max(0, min(5, float(f("feasibility"))))
+        try:
+            fv = float(f("feasibility"))
+            if math.isfinite(fv):
+                feas = max(0, min(5, fv))
         except ValueError: pass
     # risk: scoop / dead_end / method with numeric expected loss
     risks = []
@@ -583,7 +664,10 @@ def compute_topic(tid, topic, d, fill):
     # resource cost (units: person-months-ish, transparent estimate)
     cost = None
     if f("resource_cost"):
-        try: cost = float(f("resource_cost"))
+        try:
+            cv = float(f("resource_cost"))
+            if math.isfinite(cv) and cv > 0:
+                cost = cv
         except ValueError: pass
     if cost is None:
         cost = round(2.0 + 0.5 * n_assumed + 1.0 * n_missing + (0.5 if gaps else 0.0), 2)
@@ -591,7 +675,10 @@ def compute_topic(tid, topic, d, fill):
     nov = novelty if novelty is not None else 2.0
     p_succ = 0.50 + 0.08 * (feas - 3) - 0.05 * risk_loss + 0.04 * (nov - 3)
     if f("p_success"):
-        try: p_succ = float(f("p_success"))
+        try:
+            pv = float(f("p_success"))
+            if math.isfinite(pv):
+                p_succ = pv
         except ValueError: pass
     p_succ = max(0.05, min(0.90, p_succ))
     value = sig * (1.0 + nov / 5.0)  # value-if-success on a 0..10 scale
@@ -700,28 +787,38 @@ ALIASES = {
     "feasibility_assessment": ["可行性评估", "可行性结论", "可行性核查", "feasibility", "premise_checks"],
     "risk_registers": ["风险登记", "风险", "risks"], "decision_summary": ["决策结论", "决策摘要", "推荐结论", "结论", "decision"],
     "research_gaps": ["研究空白", "空白", "gaps"], "uncertainties": ["不确定性", "uncertainty"],
-    "evidence_matrix": ["证据矩阵", "证据表", "evidence"], "comparison": ["比较矩阵", "已有工作比较", "差异对照", "prior_work_comparison"],
-    "question_decomposition": ["问题拆解", "研究问题拆解", "sharpened_questions", "问题定义"],
+    "evidence_matrix": ["证据矩阵", "证据表", "evidence"], "comparison": ["比较矩阵", "已有工作比较", "差异对照", "prior_work_comparison", "文献比较", "文献对照", "已有工作对照"],
+    "question_decomposition": ["问题拆解", "研究问题拆解", "sharpened_questions", "问题定义", "选题定义", "研究问题", "研究问题定义"],
     "search_scope": ["检索范围", "检索协议", "search_protocol", "证据范围"],
     "conflicting_evidence": ["冲突证据", "冲突"], "status": ["状态"],
     "portfolio": ["组合", "选题组合", "portfolio_selection"], "expected_value": ["期望值", "情景期望值", "scenario_ev"],
     "milestones": ["里程碑", "milestone_plan"], "kill_criteria": ["杀死标准", "终止标准", "kill"],
     "alternatives": ["备选方案", "备选"], "decision_rationale": ["决策依据", "依据"],
-    "value_case": ["价值论证", "价值", "重要性"], "evidence_chain": ["证据链"],
-    "resource_gaps": ["资源缺口", "资源", "premises"], "scenarios": ["情景", "情景分析"],
+    "value_case": ["价值论证", "价值", "重要性"], "evidence_chain": ["证据链", "证据回链"],
+    "resource_gaps": ["资源缺口", "资源", "premises", "资源前提"], "scenarios": ["情景", "情景分析"],
     "recommendation": ["推荐", "推进建议"], "conclusions": ["综合结论"],
 }
 def norm_key(s):
     s = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", str(s))
     return re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "_", s.lower()).strip("_")
 
+def _field_name(f):
+    if isinstance(f, dict):
+        for k in ("name", "field", "key", "title", "id"):
+            if f.get(k):
+                return str(f[k])
+        return None
+    return str(f)
+
 def fill_contract(case, facts):
-    fields = []
     oc = case.get("output_contract") or case.get("contract") or {}
     if isinstance(oc, dict):
-        fields = oc.get("fields") or oc.get("required") or list(oc.keys())
+        raw = oc.get("fields") or oc.get("required") or [k for k in oc.keys() if k not in ("fields", "required")]
     elif isinstance(oc, list):
-        fields = oc
+        raw = oc
+    else:
+        raw = []
+    fields = [n for n in (_field_name(f) for f in raw) if n]
     if not fields:
         fields = ["topic_evaluations", "ranking", "novelty_assessment", "feasibility_assessment",
                   "risk_registers", "decision_summary", "research_gaps", "uncertainties", "status"]
@@ -737,13 +834,19 @@ def fill_contract(case, facts):
             result[fld] = facts[nf]; continue
         if nf in alias_to_fact and alias_to_fact[nf] in facts:
             result[fld] = facts[alias_to_fact[nf]]; continue
-        # token-overlap fallback (CJK bigrams + latin tokens)
+        # token-overlap fallback (CJK bigrams + latin tokens) against
+        # fact keys AND their alias names, so a Chinese contract field
+        # can reach the fact that carries its content
         ftok = token_set(str(fld))
         best, best_sc = None, 0.0
-        for fk, fv in facts.items():
-            sc = containment(ftok, token_set(fk.replace("_", " ")))
+        candidates = [(fk, token_set(fk.replace("_", " "))) for fk in facts]
+        for fact, names in ALIASES.items():
+            if fact in facts:
+                candidates += [(fact, token_set(n)) for n in names]
+        for fk, ctoks in candidates:
+            sc = containment(ftok, ctoks)
             if sc > best_sc:
-                best, best_sc = fv, sc
+                best, best_sc = facts[fk], sc
         if best is not None and best_sc >= 0.5:
             result[fld] = best
         else:
@@ -751,15 +854,25 @@ def fill_contract(case, facts):
     return result, unfilled, fields
 
 # ---------------------------------------------------------------- pipeline
+KNOWN_FILL_FIELDS = {"object", "variables", "baseline", "falsifiable", "delta_statement", "delta_type",
+                     "covers_delta", "nonobvious_argument", "novelty", "significance", "feasibility",
+                     "p_success", "resource_cost", "mitigation_scoop", "mitigation_dead_end", "mitigation_method"}
 def parse_fill(path):
     fill = {}
     if path and Path(path).exists():
-        for ln in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+        for ln in Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines():
             if not ln.strip() or ln.startswith("#"):
                 continue
             parts = ln.split("\t")
             if len(parts) >= 3:
                 fill[(parts[0].strip(), parts[1].strip())] = "\t".join(parts[2:]).strip()
+                continue
+            # whitespace-separated fallback: "T1 novelty 4" must not be
+            # silently ignored when an agent writes spaces for tabs
+            wp = ln.split(None, 2)
+            if len(wp) == 3 and re.match(r"^[A-Za-z]\w*$", wp[0]) and \
+               (wp[1] in KNOWN_FILL_FIELDS or wp[1].startswith("premise_")):
+                fill[(wp[0], wp[1])] = wp[2].strip()
     return fill
 
 def write_fill(path, topics, drafts, existing):
@@ -784,6 +897,13 @@ def write_fill(path, topics, drafts, existing):
         lines.append(f"{tid}\tcovers_delta\t{existing.get((tid,'covers_delta'), str(d['covered']).lower())}")
         for name, p in d["premises"].items():
             lines.append(f"{tid}\tpremise_{name}\t{existing.get((tid,'premise_'+name), p['status'])}")
+        # re-emit every other agent-supplied field (numeric overrides,
+        # mitigations, nonobvious_argument): the fill round-trip must
+        # never silently drop an override the agent already wrote
+        emitted = {"object", "variables", "baseline", "falsifiable", "delta_statement", "delta_type", "covers_delta"} | {f"premise_{n}" for n in d["premises"]}
+        for (t2, f2), v in sorted(existing.items()):
+            if t2 == tid and f2 not in emitted:
+                lines.append(f"{tid}\t{f2}\t{v}")
     Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 def find_conflicts_and_gaps(records):
@@ -816,13 +936,13 @@ def mine_search_scope(texts):
     for db in ("PubMed", "Scopus", "Web of Science", "CNKI", "知网", "IEEE", "Embase", "arXiv"):
         if db.lower() in blob.lower():
             scope["databases"].append(db)
-    for m in re.finditer(r'query\s*["“]([^"”]{3,120})["”]|检索式[:：]\s*([^\n]{3,120})', blob, re.I):
+    for m in re.finditer(r'query\s*["“]([^"”]{3,120})["”]|检索式[:：]\s*([^\n。；]{3,120})', blob, re.I):
         scope["queries"].append((m.group(1) or m.group(2)).strip())
     for key, pats in (("identified", [r"identified\s+([\d,]+)", r"检出\s*([\d,]+)"]),
                       ("screened", [r"screened\s+([\d,]+)", r"初筛\s*([\d,]+)", r"筛选\s*([\d,]+)"]),
                       ("included", [r"included\s+([\d,]+)", r"纳入\s*([\d,]+)"])):
         for s in split_sentences(blob):
-            if cue_hit(s, ["search", "screen", "检索", "筛选", "protocol", "协议"]):
+            if cue_hit(s, ["search", "screen", "检索", "筛选", "初筛", "检出", "纳入", "筛查", "protocol", "协议"]):
                 m = next((re.search(p, s, re.I) for p in pats if re.search(p, s, re.I)), None)
                 if m:
                     scope["screening"][key] = int(m.group(1).replace(",", "")); break
@@ -830,28 +950,81 @@ def mine_search_scope(texts):
                           "'not found' means not found in this scope, never 'does not exist'.")
     return scope
 
+class GuardRefusal(Exception):
+    pass
+
 def build_all(case_path, out_dir, work_dir, fill_path=None):
     case_path, out_dir, work_dir = Path(case_path), Path(out_dir), Path(work_dir)
     out_dir.mkdir(parents=True, exist_ok=True); work_dir.mkdir(parents=True, exist_ok=True)
     try:
-        case = json.loads(case_path.read_text(encoding="utf-8", errors="replace"))
+        case = json.loads(case_path.read_text(encoding="utf-8-sig", errors="replace"))
     except Exception as e:
         case = {"case_id": "UNKNOWN", "_case_error": str(e)}
-    case_id = str(case.get("case_id") or case.get("id") or "UNKNOWN")
+    if not isinstance(case, dict):
+        case = {"case_id": "UNKNOWN", "_case_error": "case.json top level is not a JSON object"}
+    case_id = case.get("case_id", case.get("id"))
+    if case_id in (None, ""):
+        case_id = "UNKNOWN"
     texts, files, problems, damaged = load_materials(case_path, [out_dir, work_dir])
     if case.get("_case_error"):
         problems.append(f"case.json unreadable: {case['_case_error']}")
     records = mine_records(texts)
+    records = records + mine_case_records(case, records)
     topics = mine_topics(case, texts)
+    # overwrite guard: a degraded run (unreadable case or zero topics
+    # mined) must never silently destroy a good delivered result
+    if case.get("_case_error") or not topics:
+        prev = out_dir / "result.json"
+        if prev.exists():
+            try:
+                prev_res = json.loads(prev.read_text(encoding="utf-8"))
+            except Exception:
+                prev_res = {}
+            prev_good = prev_res.get("case_id") not in (None, "", "UNKNOWN") or \
+                (prev_res.get("disposition_counts") or {}).get("topics_total", 0) > 0
+            if prev_good:
+                raise GuardRefusal(
+                    f"refusing to overwrite existing good result in {out_dir} "
+                    f"(case_id={prev_res.get('case_id')}) with a degraded run "
+                    f"(case_error={case.get('_case_error')!r}, topics_mined={len(topics)}); "
+                    f"check --case points at the real input directory")
     constraint_sents = []
     for rel, text in texts.items():
         if "constraint" in rel.lower() or "约束" in rel:
             constraint_sents += split_sentences(text)
+    # constraint sections inside any file (e.g. a Constraints heading in
+    # task.md) count too, even when a constraints file also exists
+    for rel, text in texts.items():
+        if rel.endswith("case.json"):
+            continue
+        for part in re.split(r"\n(?=#{1,4}\s)", text):
+            head = part.splitlines()[0] if part.splitlines() else ""
+            if re.search(r"(constraint|约束|场景|scenario|资源条件|前提条件)", head, re.I):
+                constraint_sents += split_sentences(part)
     if not constraint_sents:
         for text in texts.values():
             constraint_sents += [s for s in split_sentences(text)
                                  if cue_hit(s, ["constraint", "约束", "scenario", "场景", "budget", "预算"])]
-    drafts = [draft_topic(t, records, constraint_sents) for t in topics]
+    constraint_sents = list(dict.fromkeys(constraint_sents))
+    # per-premise distinctive vocabulary of every topic's own premise
+    # sentences, so a contradiction can be attributed to the topic it
+    # is actually about
+    premise_vocab = []
+    for t in topics:
+        tsents = split_sentences(t["body"])
+        vocab = {}
+        for pname, (tcues, _ok, _bad) in PREMISE_DEFS.items():
+            toks = set()
+            for ts in tsents:
+                if cue_hit(ts, tcues):
+                    toks |= token_set(ts) - GENERIC
+            vocab[pname] = toks
+        premise_vocab.append(vocab)
+    drafts = []
+    for i, t in enumerate(topics):
+        others = {pname: set().union(*[premise_vocab[j][pname] for j in range(len(topics)) if j != i]) if len(topics) > 1 else set()
+                  for pname in PREMISE_DEFS}
+        drafts.append(draft_topic(t, records, constraint_sents, others))
     fill_file = Path(fill_path) if fill_path else work_dir / "fill.tsv"
     existing = parse_fill(fill_file)
     write_fill(fill_file, topics, drafts, existing)
@@ -859,10 +1032,16 @@ def build_all(case_path, out_dir, work_dir, fill_path=None):
     computed = [compute_topic(t["id"], t, d, fill) for t, d in zip(topics, drafts)]
     # budget: parse from constraints, else default = sum of advance costs (no artificial scarcity) capped
     budget = None
-    for s in constraint_sents:
+    budget_candidates = list(constraint_sents)
+    for text in texts.values():
+        budget_candidates += [s for s in split_sentences(text) if re.search(r"budget|预算", s, re.I)]
+    for s in dict.fromkeys(budget_candidates):
         m = re.search(r"(?:budget|预算)[^\d]{0,20}(\d[\d,]*\.?\d*)", s, re.I)
         if m:
-            budget = float(m.group(1).replace(",", "")); break
+            v = float(m.group(1).replace(",", ""))
+            if 1900 <= v <= 2100 and ("年" in s or "year" in s.lower()):
+                continue  # a year next to the word budget is not a budget
+            budget = v; break
     if budget is None:
         adv = [t for t in computed if t["decision"] == "advance"]
         budget = round(sum(t["resource_cost"] for t in adv), 2) if adv else round(sum(t["resource_cost"] for t in computed), 2)
@@ -892,7 +1071,7 @@ def build_all(case_path, out_dir, work_dir, fill_path=None):
             missing.append(f"MISSING {t['id']}.novelty: no source records to compare against")
         if t["possible_coverage"]:
             missing.append(f"MISSING {t['id']}.coverage_review: possible delta coverage needs agent review (set covers_delta in fill.tsv)")
-    status = "partial" if (partial_reasons or problems and not computed) else "completed"
+    status = "partial" if (partial_reasons or problems) else "completed"
     facts = {
         "topic_evaluations": computed, "ranking": pf["ranking"], "portfolio": pf,
         "novelty_assessment": [{"id": t["id"], "novelty": t["novelty"], "status": t["novelty_status"],
@@ -937,14 +1116,18 @@ def build_all(case_path, out_dir, work_dir, fill_path=None):
                           "possible_coverage_unreviewed": [t["id"] for t in computed if t["possible_coverage"]],
                           "scope_statement": scope["statement"]},
         "conclusions": [{"id": t["id"], "decision": t["decision"], "reasons": t["decision_reasons"]} for t in computed],
-        "status": status,
+        "status": status, "case_id": case_id, "problems": problems,
+        "sources": files, "disposition_counts": counts,
     }
     result, unfilled, fields = fill_contract(case, facts)
     if unfilled:
         status = "partial"
         facts["status"] = status
         result, unfilled, fields = fill_contract(case, facts)
-    result_out = {"case_id": case_id, **result, "status": status,
+    for fld in list(unfilled):
+        if norm_key(fld) == "unfilled_contract_fields":
+            result[fld] = unfilled; unfilled.remove(fld)
+    result_out = {**result, "case_id": case_id, "status": status,
                   "unfilled_contract_fields": unfilled, "disposition_counts": counts,
                   "problems": problems, "sources": files}
     report = {"case_id": case_id, "status": status, "topics": computed, "portfolio": pf,
@@ -1031,20 +1214,175 @@ def verify(out_dir, case_path):
     chk("every topic has milestones+kill criteria", all(t.get("milestones") and t.get("kill_criteria") for t in topics))
     ok_ev = True
     for t in topics:
-        ev = round(sum(s["probability"] * s["payoff"] for s in t["scenarios"]), 4)
-        if abs(ev - t["expected_value"]) > 0.01:
-            ok_ev = False
-        ps = sum(s["probability"] for s in t["scenarios"])
-        if abs(ps - 1.0) > 0.01:
+        sc = t.get("scenarios") or []
+        if not sc or t.get("expected_value") is None:
+            ok_ev = False; continue
+        try:
+            ev = round(sum(s["probability"] * s["payoff"] for s in sc), 4)
+            ps = sum(s["probability"] for s in sc)
+        except Exception:
+            ok_ev = False; continue
+        if abs(ev - t["expected_value"]) > 0.01 or abs(ps - 1.0) > 0.01:
             ok_ev = False
     chk("EV recomputes and scenario probabilities sum to 1", ok_ev)
-    ranked = sorted(topics, key=lambda x: (-x["ev_per_cost"], -x["expected_value"], x["id"]))
-    chk("ranking recomputes", [t["id"] for t in ranked] == report.get("portfolio", {}).get("ranking"))
+    ranked = sorted(topics, key=lambda x: (-(x.get("ev_per_cost") or 0), -(x.get("expected_value") or 0), x.get("id", "")))
+    chk("ranking recomputes", [t.get("id") for t in ranked] == report.get("portfolio", {}).get("ranking"))
+    by_id = {t.get("id"): t for t in topics}
     chk("selected are advance topics within budget",
-        all(next(t for t in topics if t["id"] == sid)["decision"] == "advance" for sid in report.get("portfolio", {}).get("selected", [])) and
+        all(by_id.get(sid, {}).get("decision") == "advance" for sid in report.get("portfolio", {}).get("selected", [])) and
         report.get("portfolio", {}).get("budget_spent", 0) <= report.get("portfolio", {}).get("budget", 0) + 1e-9)
     chk("abandoned topics not selected",
         not (set(report.get("portfolio", {}).get("selected", [])) & {t["id"] for t in topics if t["decision"] == "abandon"}))
+    # ---- result <-> report cross-checks ----
+    # result.json is the delivered contract surface; report.json is the
+    # recomputation basis. A hand edit to result.json after build (the
+    # replay-drift failure mode: EV edited, ranking appended, selected
+    # or counts rewritten) must FAIL here even when report.json is
+    # internally consistent. Every expected value below is recomputed
+    # from report topics, never copied from result.json.
+    try:
+        _pf = report.get("portfolio", {}) or {}
+        _budget = _pf.get("budget")
+        _ids = [t.get("id") for t in topics]
+        _id_set = set(_ids)
+        _recomp_ev, _recomp_dec = {}, {}
+        for _t in topics:
+            try:
+                _recomp_ev[_t.get("id")] = round(sum(s["probability"] * s["payoff"] for s in _t["scenarios"]), 4)
+            except Exception:
+                _recomp_ev[_t.get("id")] = _t.get("expected_value")
+            _recomp_dec[_t.get("id")] = _t.get("decision")
+        _recomp_ranking = [t.get("id") for t in ranked]
+        _recomp_selected, _spent = [], 0.0
+        for _t in ranked:
+            if _t.get("decision") == "advance" and _budget is not None and _spent + (_t.get("resource_cost") or 0) <= _budget:
+                _recomp_selected.append(_t.get("id")); _spent += _t.get("resource_cost") or 0
+        _recomp_fallback = next((t.get("id") for t in ranked if t.get("decision") == "advance" and t.get("id") not in _recomp_selected), None) or \
+            next((t.get("id") for t in ranked if t.get("decision") == "revise"), None)
+        _recomp_counts = {"topics_total": len(topics),
+                          "advance": sum(1 for t in topics if t.get("decision") == "advance"),
+                          "revise": sum(1 for t in topics if t.get("decision") == "revise"),
+                          "abandon": sum(1 for t in topics if t.get("decision") == "abandon")}
+        def _num_ok(a, b, tol=0.01):
+            return isinstance(a, (int, float)) and isinstance(b, (int, float)) and abs(a - b) <= tol
+        def _alias_fields(fact):
+            names = {norm_key(fact)} | {norm_key(n) for n in ALIASES.get(fact, [])}
+            return [(k, v) for k, v in result.items() if norm_key(k) in names]
+        def _dicts_with(obj, key, depth=0):
+            if depth > 3:
+                return
+            if isinstance(obj, dict):
+                if key in obj:
+                    yield obj
+                for v in obj.values():
+                    yield from _dicts_with(v, key, depth + 1)
+            elif isinstance(obj, list):
+                for v in obj:
+                    yield from _dicts_with(v, key, depth + 1)
+        def _coverage_bad(fld, entries):
+            fids = [x.get("id") for x in entries]
+            if sorted(map(str, fids)) != sorted(map(str, _ids)) or len(set(fids)) != len(fids):
+                return f"{fld}: ids {fids} != topics {_ids}"
+            return None
+        # EV: alias-mapped EV-bearing fields (checked even when emptied)
+        # plus any other top-level per-topic list carrying expected_value
+        _ev_bad, _ev_fields = [], {}
+        for _fact in ("expected_value", "topic_evaluations", "decision_rationale"):
+            for _fld, _val in _alias_fields(_fact):
+                if isinstance(_val, list):
+                    _ev_fields[_fld] = _val
+        for _fld, _val in result.items():
+            if isinstance(_val, list) and _val and all(isinstance(x, dict) for x in _val) and any("expected_value" in x for x in _val):
+                _ev_fields[_fld] = _val
+        for _fld, _val in _ev_fields.items():
+            if not all(isinstance(x, dict) for x in _val):
+                _ev_bad.append(f"{_fld}: not a per-topic list"); continue
+            _cb = _coverage_bad(_fld, _val)
+            if _cb:
+                _ev_bad.append(_cb)
+            for x in _val:
+                _tid = x.get("id")
+                if _tid not in _id_set:
+                    continue
+                if not _num_ok(x.get("expected_value"), _recomp_ev.get(_tid)):
+                    _ev_bad.append(f"{_fld}.{_tid}: EV {x.get('expected_value')} != recomputed {_recomp_ev.get(_tid)}")
+                if "ev_per_cost" in x and not _num_ok(x.get("ev_per_cost"), by_id.get(_tid, {}).get("ev_per_cost")):
+                    _ev_bad.append(f"{_fld}.{_tid}: ev_per_cost {x.get('ev_per_cost')} != {by_id.get(_tid, {}).get('ev_per_cost')}")
+                if "p_success" in x and not _num_ok(x.get("p_success"), by_id.get(_tid, {}).get("p_success")):
+                    _ev_bad.append(f"{_fld}.{_tid}: p_success {x.get('p_success')} != {by_id.get(_tid, {}).get('p_success')}")
+                if isinstance(x.get("scenarios"), list):
+                    _rep_sc = {s.get("name"): s for s in (by_id.get(_tid, {}).get("scenarios") or [])}
+                    for s in x["scenarios"]:
+                        _rs = _rep_sc.get(s.get("name")) if isinstance(s, dict) else None
+                        if _rs is None or not _num_ok(s.get("probability"), _rs.get("probability")) or not _num_ok(s.get("payoff"), _rs.get("payoff")):
+                            _ev_bad.append(f"{_fld}.{_tid}: scenario {s.get('name') if isinstance(s, dict) else s} drifted from report")
+        chk("result EV matches report recomputation", not _ev_bad, "; ".join(_ev_bad[:4]))
+        # ranking: alias field, nested portfolio/alternatives rankings,
+        # and any top-level id list (token-filled contract fields)
+        _rank_bad, _rank_occs = [], []
+        for _fld, _val in _alias_fields("ranking"):
+            if isinstance(_val, list):
+                _rank_occs.append((_fld, _val))
+            elif _val is not None:
+                _rank_bad.append(f"{_fld}: not a list")
+        for _d in _dicts_with(result, "ranking"):
+            _rank_occs.append(("nested.ranking", _d.get("ranking")))
+        for _fld, _val in result.items():
+            if isinstance(_val, list) and _val and all(isinstance(x, str) for x in _val) and set(_val) & _id_set:
+                _rank_occs.append((_fld, _val))
+        for _fld, _val in dict.fromkeys((f, tuple(v) if isinstance(v, list) else repr(v)) for f, v in _rank_occs):
+            if not isinstance(_val, tuple) or list(_val) != _recomp_ranking:
+                _rank_bad.append(f"{_fld}: {_val} != recomputed {_recomp_ranking}")
+        chk("result ranking matches report recomputation", not _rank_bad, "; ".join(_rank_bad[:4]))
+        # selected portfolio (+ fallback / budget arithmetic where stated)
+        _sel_bad = []
+        for _d in _dicts_with(result, "selected"):
+            if _d.get("selected") != _recomp_selected:
+                _sel_bad.append(f"selected {_d.get('selected')} != recomputed {_recomp_selected}")
+            if "fallback_topic" in _d and _d.get("fallback_topic") != _recomp_fallback:
+                _sel_bad.append(f"fallback {_d.get('fallback_topic')} != recomputed {_recomp_fallback}")
+            if "budget_spent" in _d and not _num_ok(_d.get("budget_spent"), round(_spent, 2)):
+                _sel_bad.append(f"budget_spent {_d.get('budget_spent')} != recomputed {round(_spent, 2)}")
+            if "budget" in _d and not _num_ok(_d.get("budget"), _budget):
+                _sel_bad.append(f"budget {_d.get('budget')} != report {_budget}")
+        chk("result selected matches report recomputation", not _sel_bad, "; ".join(_sel_bad[:4]))
+        # disposition counts (+ per-decision id lists where stated)
+        _cnt_bad, _cnt_occs = [], []
+        if isinstance(result.get("disposition_counts"), dict):
+            _cnt_occs.append(("disposition_counts", result["disposition_counts"]))
+        for _fld, _val in _alias_fields("disposition_counts"):
+            if isinstance(_val, dict):
+                _cnt_occs.append((_fld, _val))
+        for _d in _dicts_with(result, "counts"):
+            if isinstance(_d.get("counts"), dict) and "topics_total" in _d["counts"]:
+                _cnt_occs.append(("nested.counts", _d["counts"]))
+        for _fld, _val in {(f, json.dumps(v, sort_keys=True)): v for f, v in _cnt_occs}.items():
+            if {k: _val.get(k) for k in _recomp_counts} != _recomp_counts:
+                _cnt_bad.append(f"{_fld[0]}: {_val} != recomputed {_recomp_counts}")
+        for _d in _dicts_with(result, "advance"):
+            for _dec in ("advance", "revise", "abandon"):
+                if isinstance(_d.get(_dec), list):
+                    _exp = sorted(t.get("id") for t in topics if t.get("decision") == _dec)
+                    if sorted(map(str, _d[_dec])) != sorted(map(str, _exp)):
+                        _cnt_bad.append(f"{_dec} list {_d[_dec]} != recomputed {_exp}")
+        chk("result disposition_counts matches report recomputation", not _cnt_bad, "; ".join(_cnt_bad[:4]))
+        # per-topic decisions wherever result states them
+        _dec_bad = []
+        _dec_lists = [(f, v) for f, v in result.items()
+                      if isinstance(v, list) and v and all(isinstance(x, dict) for x in v) and any("decision" in x for x in v)]
+        _dec_lists += [("nested.decisions", _d["decisions"]) for _d in _dicts_with(result, "decisions") if isinstance(_d.get("decisions"), list)]
+        for _fld, _val in _dec_lists:
+            _cb = _coverage_bad(_fld, _val)
+            if _cb:
+                _dec_bad.append(_cb)
+            for x in _val:
+                if x.get("id") in _id_set and x.get("decision") != _recomp_dec.get(x.get("id")):
+                    _dec_bad.append(f"{_fld}.{x.get('id')}: decision {x.get('decision')} != report {_recomp_dec.get(x.get('id'))}")
+        chk("result decisions match report", not _dec_bad, "; ".join(_dec_bad[:4]))
+        chk("result case_id matches report", result.get("case_id") == report.get("case_id"),
+            f"result={result.get('case_id')} report={report.get('case_id')}")
+    except Exception as e:
+        chk("result-report cross-checks run", False, f"{type(e).__name__}: {e}")
     chk("markdown artifacts exist", all((out_dir / f).exists() for f in ("portfolio_report.md", "evidence_matrix.md", "milestone_plan.md")))
     fails = 0
     for name, ok, detail in checks:
@@ -1063,7 +1401,11 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.mode == "verify":
         return verify(a.out_dir, a.case)
-    report, result, missing, fill_file = build_all(a.case, a.out_dir, a.work_dir, a.fill)
+    try:
+        report, result, missing, fill_file = build_all(a.case, a.out_dir, a.work_dir, a.fill)
+    except GuardRefusal as e:
+        print(f"REFUSED: {e}", file=sys.stderr)
+        return 2
     print(f"{a.mode}: case_id={report['case_id']} records={len(report['records'])} topics={len(report['topics'])} "
           f"advance={report['counts']['advance']} revise={report['counts']['revise']} abandon={report['counts']['abandon']} "
           f"status={report['status']} unfilled={result['unfilled_contract_fields']} problems={len(report['problems'])}")
@@ -1073,8 +1415,10 @@ def main(argv=None):
     for m in missing:
         print(m)
     print(f"fill file (agent edits only this): {fill_file}")
-    rc = verify(a.out_dir, a.case)
-    return rc
+    verify(a.out_dir, a.case)
+    # artifacts are written: exit 0 (the SELF_CHECK line above carries
+    # the gate verdict; `verify` mode is the nonzero-exit gate)
+    return 0
 
 if __name__ == "__main__":
     sys.exit(main())

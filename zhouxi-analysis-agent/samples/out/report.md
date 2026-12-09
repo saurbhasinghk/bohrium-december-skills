@@ -8,17 +8,17 @@
   - 回答：清洗按声明规则执行：共 49 行入、48 行保留，排除 1 行（精确重复）；IQR 异常与字典范围违规只标记不删除，缺失值保留并在各分析步用完整案例。
   - 证据：C01
 - **[answered] 比较三种 irrigation 的 yield_kg 是否有差异，给出效应量与不确定度。**
-  - 回答：未检测到 fertilizer_kg 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.02032）。这是“未检测到”，不是“无效应”的证明。
+  - 回答：yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。差异大小以效应量与 CI 为准，不等同于因果效应。
   - 证据：C05, C06, C07, C08, C09
 - **[answered] 分析 yield_kg 与 brix、fertilizer_kg 的相关性。**
-  - 回答：temp_c 与 humidity_pct：Spearman ρ=-0.938662（95% CI [-0.965336, -0.892584]，n=48），BH 校正后仍显著（q=0.0）。相关不等于因果。
-  - 证据：C10, C11, C12, C13, C14, C15
+  - 回答：yield_kg 与 brix：Spearman ρ=0.815742（95% CI [0.68848, 0.894271]，n=46），BH 校正后仍显著（q=0.0）。相关不等于因果。
+  - 证据：C10, C11, C12, C13, C14, C15, C16, C17
 - **[answered] 预测 yield_kg：建立回归模型并报告诊断。**
   - 回答：以 yield_kg 为因变量的 ridge_1 回归：R²=0.265167（调整 R²=0.193476，CV RMSE=3.203248，n=46）；VIF 标记共线性：无；Cook 影响点 1 个；Breusch-Pagan p=0.25406037。
-  - 证据：C16, report.md
+  - 证据：C18, report.md
 - **[answered] 按 harvest_date 分析 yield_kg 的时间趋势。**
   - 回答：yield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051。
-  - 证据：C18
+  - 证据：C20
 - **[answered] 画出合适的图表并说明选型理由。**
   - 回答：已生成 11 张图（SVG+PNG 预览），选型理由见 chart_specs.json。
   - 证据：charts:hist_fertilizer_kg,hist_temp_c,hist_humidity_pct, report.md
@@ -100,46 +100,56 @@ brix 在 irrigation 各组间存在统计学差异（One-way ANOVA，Holm 校正
 - 量级：large；支撑图：['heatmap_corr', 'class_scatter']；背景图：无
 - 溯源：事件序号 [17]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
 ### C10 [correlation] 强度：strong
-temp_c 与 humidity_pct：Spearman ρ=-0.938662（95% CI [-0.965336, -0.892584]，n=48），BH 校正后仍显著（q=0.0）。相关不等于因果。
-- 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。
-- 量级：strong；支撑图：['scatter_top_pair', 'heatmap_corr']；背景图：['hist_temp_c', 'hist_humidity_pct']
-- 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
-### C11 [correlation] 强度：strong
 yield_kg 与 brix：Spearman ρ=0.815742（95% CI [0.68848, 0.894271]，n=46），BH 校正后仍显著（q=0.0）。相关不等于因果。
 - 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。
 - 量级：strong；支撑图：['box_group', 'errorbar_group', 'heatmap_corr', 'residuals', 'class_scatter', 'trend_line']；背景图：['hist_yield_kg']
 - 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
-### C12 [correlation] 强度：weak
+### C11 [correlation] 强度：weak
 fertilizer_kg 与 yield_kg：Spearman ρ=0.328604（95% CI [0.04234, 0.565009]，n=46），仅原始 p 显著、BH 校正后不显著（q=0.0858934）。相关不等于因果。
 - 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。
 - 量级：weak；支撑图：['box_group', 'errorbar_group', 'heatmap_corr', 'residuals', 'class_scatter', 'trend_line']；背景图：['hist_fertilizer_kg', 'hist_yield_kg']
 - 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
-### C13 [correlation] 强度：weak
-fertilizer_kg 与 temp_c：Spearman ρ=-0.264962（95% CI [-0.510656, 0.020739]，n=48），未检测到显著相关（q=0.17189598）。相关不等于因果。
-- 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。
-- 量级：weak；支撑图：['scatter_top_pair', 'heatmap_corr', 'class_scatter']；背景图：['hist_fertilizer_kg', 'hist_temp_c']
-- 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
-### C14 [correlation] 强度：weak
-fertilizer_kg 与 humidity_pct：Spearman ρ=0.214646（95% CI [-0.074007, 0.470114]，n=48），未检测到显著相关（q=0.26660573）。相关不等于因果。
-- 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。
-- 量级：weak；支撑图：['scatter_top_pair', 'heatmap_corr', 'class_scatter']；背景图：['hist_fertilizer_kg', 'hist_humidity_pct']
-- 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
-### C15 [correlation] 强度：weak
+### C12 [correlation] 强度：weak
 fertilizer_kg 与 brix：Spearman ρ=0.20607（95% CI [-0.082925, 0.463094]，n=48），未检测到显著相关（q=0.26660573）。相关不等于因果。
 - 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。
 - 量级：weak；支撑图：['heatmap_corr', 'class_scatter']；背景图：['hist_fertilizer_kg']
 - 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
-### C16 [regression] 强度：weak
+### C13 [correlation] 强度：strong
+temp_c 与 humidity_pct：Spearman ρ=-0.938662（95% CI [-0.965336, -0.892584]，n=48），BH 校正后仍显著（q=0.0）。相关不等于因果。
+- 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。
+- 量级：strong；支撑图：['scatter_top_pair', 'heatmap_corr']；背景图：['hist_temp_c', 'hist_humidity_pct']
+- 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
+### C14 [correlation] 强度：weak
+fertilizer_kg 与 temp_c：Spearman ρ=-0.264962（95% CI [-0.510656, 0.020739]，n=48），未检测到显著相关（q=0.17189598）。相关不等于因果。
+- 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。
+- 量级：weak；支撑图：['scatter_top_pair', 'heatmap_corr', 'class_scatter']；背景图：['hist_fertilizer_kg', 'hist_temp_c']
+- 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
+### C15 [correlation] 强度：weak
+fertilizer_kg 与 humidity_pct：Spearman ρ=0.214646（95% CI [-0.074007, 0.470114]，n=48），未检测到显著相关（q=0.26660573）。相关不等于因果。
+- 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。
+- 量级：weak；支撑图：['scatter_top_pair', 'heatmap_corr', 'class_scatter']；背景图：['hist_fertilizer_kg', 'hist_humidity_pct']
+- 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
+### C16 [correlation] 强度：weak
+temp_c 与 yield_kg：Spearman ρ=0.133091（95% CI [-0.163531, 0.407644]，n=46），未检测到显著相关（q=0.49927029）。相关不等于因果。
+- 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。
+- 量级：negligible；支撑图：['box_group', 'errorbar_group', 'scatter_top_pair', 'heatmap_corr', 'residuals', 'trend_line']；背景图：['hist_temp_c', 'hist_yield_kg']
+- 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
+### C17 [correlation] 强度：weak
+humidity_pct 与 yield_kg：Spearman ρ=-0.12724（95% CI [-0.402669, 0.169318]，n=46），未检测到显著相关（q=0.49927029）。相关不等于因果。
+- 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。
+- 量级：negligible；支撑图：['box_group', 'errorbar_group', 'scatter_top_pair', 'heatmap_corr', 'residuals', 'trend_line']；背景图：['hist_humidity_pct', 'hist_yield_kg']
+- 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。
+### C18 [regression] 强度：weak
 以 yield_kg 为因变量的 ridge_1 回归：R²=0.265167（调整 R²=0.193476，CV RMSE=3.203248，n=46）；VIF 标记共线性：无；Cook 影响点 1 个；Breusch-Pagan p=0.25406037。
 - 方法：ridge_1 selected by 5-fold CV among OLS/ridge；理由：CV 在 OLS 与岭回归间选模，共线性时自动降级到岭回归；VIF/Cook/BP 诊断随结论交付。
 - 量级：weak fit；支撑图：['box_group', 'errorbar_group', 'heatmap_corr', 'residuals', 'trend_line']；背景图：['hist_yield_kg']
 - 溯源：事件序号 [21]；外部验证集或更贴合的函数形式（如对数变换）可改变 R² 档位。
-### C17 [classification] 强度：weak
+### C19 [classification] 强度：weak
 irrigation 分类（centroid，分层 5 折 CV）：平衡准确率 0.541667，准确率 0.541667（n=48，类别 ['drip', 'flood', 'sprinkler']）；最判别特征 brix。
 - 方法：stratified 5-fold CV among centroid/kNN/GNB；理由：分层 CV 保证每折类别比例；平衡准确率避免多数类掩盖少数类失败。
 - 量级：poor；支撑图：['box_group', 'errorbar_group', 'class_scatter']；背景图：无
 - 溯源：事件序号 [23]；独立测试集或更多少数类样本可改变可信档位。
-### C18 [time_trend] 强度：weak
+### C20 [time_trend] 强度：weak
 yield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051。
 - 方法：OLS trend on period means；理由：先按期聚合再拟合，避免逐行日期噪声主导趋势。
 - 量级：None；支撑图：['box_group', 'errorbar_group', 'heatmap_corr', 'residuals', 'trend_line']；背景图：['hist_yield_kg']
@@ -160,7 +170,7 @@ yield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 
 
 ## 6. 敏感性与不确定性
 - 敏感性检查 4 项，稳健 3 项（排除 IQR 异常 / 中位数填补两种替代口径）。
-- 结论强度分布：{'moderate': 4, 'weak': 10, 'strong': 4}。规则：strong=校正后显著或 R²≥0.7/平衡准确率≥0.9；moderate=校正后显著但有独立性警告或中等模型；weak=仅原始显著或未检测到；not_computable=声明规则下不可算
+- 结论强度分布：{'moderate': 4, 'weak': 12, 'strong': 4}。规则：strong=校正后显著或 R²≥0.7/平衡准确率≥0.9；moderate=校正后显著但有独立性警告或中等模型；weak=仅原始显著或未检测到；not_computable=声明规则下不可算
 
 ## 7. 异常、失败分支与限制
 - 无额外限制记录。

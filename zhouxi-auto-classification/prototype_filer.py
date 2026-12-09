@@ -60,7 +60,12 @@ def slug(s, maxw=8):
     t = unicodedata.normalize("NFKC", str(s or ""))
     t = re.sub(r"[^\w\u4e00-\u9fff]+", "-", t).strip("-")
     parts = [p for p in t.split("-") if p]
-    return "-".join(parts[:maxw]) or "untitled"
+    out = "-".join(parts[:maxw]) or "untitled"
+    # Byte cap: a spaceless CJK title is one huge token; filenames/folders
+    # must stay well under filesystem byte limits.
+    while len(out.encode("utf-8")) > 120 and len(out) > 1:
+        out = out[:-1].rstrip("-")
+    return out or "untitled"
 
 def sha256_bytes(b): return hashlib.sha256(b).hexdigest()
 
@@ -109,6 +114,65 @@ def decode_bytes(b):
     bad = sum(1 for c in t if 0x80 <= ord(c) <= 0x9F)
     return t, "latin-1-fallback", (bad / max(len(t), 1) + 0.02)
 
+def _literal_bytes(raw):
+    """Decode a PDF literal-string body (escapes resolved) to text."""
+    def _esc(m):
+        e = m.group(1)
+        if e.isdigit(): return bytes([int(e, 8) & 0xFF])
+        return {"n": b"\n", "r": b"\r", "t": b"\t", "b": b"\b", "f": b"\f"}.get(e, e.encode("latin-1", "ignore"))
+    b = re.sub(rb"\\([0-7]{1,3}|.)", _esc, raw, flags=re.S)
+    if b.startswith(b"\xfe\xff"):
+        return b[2:].decode("utf-16-be", "ignore")
+    return b.decode("utf-8", "ignore")
+
+def _parse_tounicode(streams):
+    """Build {code: text} from ToUnicode CMaps (bfchar/bfrange) in streams."""
+    cmap, width = {}, 2
+    def dst_text(hx):
+        hx = re.sub(r"\s", "", hx)
+        if not hx: return ""
+        raw = bytes.fromhex(hx) if len(hx) % 2 == 0 else b""
+        if len(raw) >= 2 and len(raw) % 2 == 0:
+            try: return raw.decode("utf-16-be")
+            except Exception: pass
+        return raw.decode("utf-8", "ignore")
+    for data in streams:
+        if b"beginbfchar" not in data and b"beginbfrange" not in data: continue
+        t = data.decode("latin-1", "ignore")
+        m = re.search(r"begincodespacerange\s*<([0-9A-Fa-f]+)>", t)
+        if m: width = max(1, len(m.group(1)) // 2)
+        for sec in re.findall(r"beginbfchar(.*?)endbfchar", t, re.S):
+            for src, dst in re.findall(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", sec):
+                cmap[int(src, 16)] = dst_text(dst)
+        for sec in re.findall(r"beginbfrange(.*?)endbfrange", t, re.S):
+            for lo, hi, dst in re.findall(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", sec):
+                lo_i, hi_i, base = int(lo, 16), int(hi, 16), dst_text(dst)
+                if base and hi_i - lo_i < 4096:
+                    for code in range(lo_i, hi_i + 1):
+                        cmap[code] = base[:-1] + chr(ord(base[-1]) + code - lo_i) if base else ""
+            for lo, hi, arr in re.findall(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\[(.*?)\]", sec, re.S):
+                lo_i = int(lo, 16)
+                for j, dst in enumerate(re.findall(r"<([0-9A-Fa-f]+)>", arr)):
+                    cmap[lo_i + j] = dst_text(dst)
+    return cmap, width
+
+def _hex_text(hx, cmap, width):
+    hx = re.sub(rb"\s", b"", hx)
+    if len(hx) % 2: hx += b"0"
+    if cmap:
+        step = width * 2
+        out = []
+        for i in range(0, len(hx) - step + 1, step):
+            try: out.append(cmap.get(int(hx[i:i+step], 16), ""))
+            except Exception: pass
+        return "".join(out)
+    try: raw = bytes.fromhex(hx.decode())
+    except Exception: return ""
+    if raw.startswith(b"\xfe\xff"): return raw[2:].decode("utf-16-be", "ignore")
+    if len(raw) >= 4 and len(raw) % 2 == 0 and raw[0] == 0:
+        return raw.decode("utf-16-be", "ignore")
+    return raw.decode("utf-8", "ignore")
+
 def pdf_text(b):
     out = []
     # Info dict (trailer-referenced object only, simplified: last /Info ref)
@@ -122,8 +186,7 @@ def pdf_text(b):
             if km:
                 raw = km.group(0)
                 inner = raw[raw.find(b"(")+1:-1]
-                inner = inner.replace(b"\\(", b"(").replace(b"\\)", b")").replace(b"\\\\", b"\\")
-                info[key.decode()] = inner.decode("utf-8", "ignore").strip()
+                info[key.decode()] = _literal_bytes(inner).strip()
     # XMP
     xm = re.search(rb"<x:xmpmeta.*?</x:xmpmeta>", b, re.S)
     if xm:
@@ -133,21 +196,26 @@ def pdf_text(b):
         d = re.search(r"prism:doi[^>]*>([^<]+)<", x)
         if d: info["DOI"] = d.group(1).strip()
     encrypted = b"/Encrypt" in b
+    streams = []
     for sm in re.finditer(rb"stream\r?\n(.*?)endstream", b, re.S):
         data = sm.group(1)
         try: data = zlib.decompress(data)
         except Exception: pass
+        streams.append(data)
+    cmap, width = _parse_tounicode(streams)
+    for data in streams:
+        if b"beginbfchar" in data or b"beginbfrange" in data: continue
         for tm in re.finditer(rb"\((?:\\.|[^\\()])*\)\s*Tj|<([0-9A-Fa-f\s]+)>\s*Tj|\[(.*?)\]\s*TJ", data, re.S):
             if tm.group(1):
-                hx = re.sub(rb"\s", b"", tm.group(1))
-                if len(hx) % 2: hx += b"0"
-                try: out.append(bytes.fromhex(hx.decode()).decode("utf-8", "ignore"))
-                except Exception: pass
+                out.append(_hex_text(tm.group(1), cmap, width))
+            elif tm.group(2) is not None:
+                for pm in re.finditer(rb"\((?:\\.|[^\\()])*\)|<([0-9A-Fa-f\s]+)>", tm.group(2), re.S):
+                    if pm.group(1): out.append(_hex_text(pm.group(1), cmap, width))
+                    else: out.append(_literal_bytes(pm.group(0)[1:-1]))
             else:
                 seg = tm.group(0)
                 for pm in re.finditer(rb"\((?:\\.|[^\\()])*\)", seg):
-                    inner = pm.group(0)[1:-1].replace(b"\\(", b"(").replace(b"\\)", b")")
-                    out.append(inner.decode("utf-8", "ignore"))
+                    out.append(_literal_bytes(pm.group(0)[1:-1]))
     text = " ".join(out)
     # glyph-noise gate: mostly non-word chars -> no text layer
     if text:
@@ -160,6 +228,19 @@ def docx_text(b):
         z = zipfile.ZipFile(io.BytesIO(b))
         xml = z.read("word/document.xml").decode("utf-8", "ignore")
         return re.sub(r"<[^>]+>", " ", xml)
+    except Exception:
+        return ""
+
+def office_zip_text(b, name_patterns):
+    """Text from OOXML parts (xlsx shared strings/sheets, pptx slides)."""
+    try:
+        z = zipfile.ZipFile(io.BytesIO(b))
+        parts = []
+        for name in z.namelist():
+            if any(re.match(pat, name) for pat in name_patterns):
+                xml = z.read(name).decode("utf-8", "ignore")
+                parts.append(re.sub(r"<[^>]+>", " ", xml))
+        return " ".join(parts)
     except Exception:
         return ""
 
@@ -188,7 +269,13 @@ def extract_year(text, fields):
         m = rx.search(text or "")
         if m: events[name] = int(m.group(1))
     if fields.get("year"):
-        return int(fields["year"]), "labeled_year_field", events
+        ly = int(fields["year"])
+        # A labeled year that merely repeats the reprint/received/accepted/
+        # copyright event loses to an explicit publication event.
+        if "published" in events and events["published"] != ly and \
+                ly in {events.get(k) for k in ("reprint", "received", "accepted", "copyright")}:
+            return events["published"], "year_event:published_over_labeled_event_year", events
+        return ly, "labeled_year_field", events
     for name in ("published", "accepted", "copyright", "received", "reprint"):
         if name in events:
             return events[name], f"year_event:{name}", events
@@ -206,8 +293,14 @@ def detect_version(text, fields):
     v = (fields.get("version") or "").casefold()
     for name, rx in VERSION_CUES:
         if rx.search(v): return name, "labeled_version_field"
-    for name, rx in VERSION_CUES:
-        if rx.search(text or ""): return name, "text_cue"
+    t = text or ""
+    # Text cues: "not peer reviewed" is a strong preprint signal; a stated
+    # published version / version of record beats a passing preprint mention
+    # (published papers routinely cite their own preprint).
+    if re.search(r"(?i)\bnot peer[- ]reviewed\b|未经同行评审", t): return "preprint", "text_cue"
+    cues = dict(VERSION_CUES)
+    for name in ("supplement", "revised", "published", "preprint"):
+        if cues[name].search(t): return name, "text_cue"
     return "unknown", None
 
 def parse_fields(text):
@@ -217,7 +310,7 @@ def parse_fields(text):
         if m: f[k] = m.group(1).strip()
     if "abstract" not in f and text:
         paras = [p.strip() for p in re.split(r"\n\s*\n", text) if len(p.strip()) > 80]
-        if paras: f["abstract"] = paras[0][:1200]
+        if paras: f["abstract"] = paras[0][:1200]; f["_abstract_source"] = "first_paragraph"
     if "title" not in f and text:
         lines = [l.strip() for l in text.splitlines() if l.strip()]
         if lines and len(lines[0]) < 200 and not lines[0].startswith("["):
@@ -252,8 +345,18 @@ def extract_file(path, rel):
             elif not text: note = "pdf-no-text-layer"
         elif ext in (".docx",):
             text, enc = docx_text(b), "docx-xml"
+            if not text.strip(): note = "office-no-text"
+        elif ext in (".xlsx",):
+            text, enc = office_zip_text(b, [r"xl/sharedStrings\.xml", r"xl/worksheets/.*\.xml"]), "xlsx-xml"
+            if not text.strip(): note = "office-no-text"
+        elif ext in (".pptx",):
+            text, enc = office_zip_text(b, [r"ppt/slides/.*\.xml", r"ppt/notesSlides/.*\.xml"]), "pptx-xml"
+            if not text.strip(): note = "office-no-text"
         elif ext in (".txt", ".md", ".csv", ".json", ".bib", ".ris", ".tex", ""):
-            text, enc, damaged = decode_bytes(b)
+            if b"\x00" in b[:8192]:
+                note = "binary_no_text"
+            else:
+                text, enc, damaged = decode_bytes(b)
         else:
             note = "unsupported_format"
     except Exception as e:
@@ -263,12 +366,13 @@ def extract_file(path, rel):
     if text:
         fields = bib_fields(text) if ext == ".bib" else parse_fields(text)
     # PDF metadata fills only what text lacks (records outrank it at merge)
+    pdf_fields = []
     for k, ik in (("title", "Title"), ("authors", "Author"), ("keywords", "Keywords"), ("doi", "DOI")):
         if k not in fields and info.get(ik):
             v = info[ik]
             if k == "title" and (len(v) < 8 or v.casefold().startswith(("microsoft word", "untitled")) or v == Path(rel).stem):
                 continue
-            fields[k] = v; fields[f"_src_{k}"] = "pdf_metadata"
+            fields[k] = v; fields[f"_src_{k}"] = "pdf_metadata"; pdf_fields.append(k)
     if "year" not in fields and info.get("CreationDate"):
         ym = re.search(r"(\d{4})", info["CreationDate"])
         if ym: fields["year"] = ym.group(1); fields["_src_year"] = "pdf_creation_date_fallback"
@@ -285,6 +389,12 @@ def extract_file(path, rel):
         "doi_valid": bool(doi and re.match(r"^10\.\d{4,9}/\S+$", doi)),
         "version_kind": version, "version_source": vsrc,
         "doc_type": guess_doc_type(rel, text, fields, version),
+        "_pdf_fields": pdf_fields,
+        # Weak extractions a case/sidecar record may override: PDF metadata
+        # plus first-line/first-paragraph heuristics (labeled fields win).
+        "_weak_fields": pdf_fields
+                        + (["title"] if fields.get("_title_source") == "first_line" else [])
+                        + (["abstract"] if fields.get("_abstract_source") == "first_paragraph" else []),
     })
     return rec
 
@@ -327,19 +437,37 @@ def centroid(vecs):
         for t, w in v.items(): acc[t] += w
     return {t: w / len(vecs) for t, w in acc.items()}
 
+def _phrase_regex(p):
+    """Word-boundary regex for a normalized phrase, with English plural
+    variants on the last word (battery -> battery/batteries, class ->
+    class/classes) so support/veto matching does not miss plurals."""
+    words = p.split(" ")
+    last = words[-1]
+    if len(last) > 1 and last.endswith("y") and last[-2] not in "aeiou":
+        last_pat = re.escape(last[:-1]) + r"(?:y|ies)"
+    elif re.search(r"(s|x|z|ch|sh)$", last):
+        last_pat = re.escape(last) + r"(?:es)?"
+    else:
+        last_pat = re.escape(last) + r"s?"
+    return r"(?<![\w])" + r"\s+".join([re.escape(w) for w in words[:-1]] + [last_pat]) + r"(?![\w])"
+
 def phrase_present(phrase, normed_text):
     """Word-boundary phrase match (anti-substring). CJK: substring on spaceless."""
     p = norm(phrase)
     if not p: return False
     if re.search(r"[\u4e00-\u9fff]", p):
         return p.replace(" ", "") in normed_text.replace(" ", "")
-    return re.search(r"(?<![\w])" + re.escape(p) + r"s?(?![\w])", normed_text) is not None
+    return re.search(_phrase_regex(p), normed_text) is not None
 
 NEG_CUES = re.compile(r"(?i)\b(not|no|never|without|excluding|exclude|excluded|non|isn't|doesn't|does not|is not|rather than|instead of)\b|不是|不含|排除|非|无")
 def negated_occurrence(phrase, text):
     """True if every occurrence of phrase sits in a negation window."""
     p = norm(phrase); t = norm(text)
-    occ = [m.start() for m in re.finditer(re.escape(p), t)] if p else []
+    if not p: return False
+    if re.search(r"[\u4e00-\u9fff]", p):
+        occ = [m.start() for m in re.finditer(re.escape(p.replace(" ", "")), t.replace(" ", ""))]
+    else:
+        occ = [m.start() for m in re.finditer(_phrase_regex(p), t)]
     if not occ: return False
     for pos in occ:
         window = t[max(0, pos-60):pos]
@@ -358,6 +486,48 @@ def quote_around(text, term, width=90):
     return re.sub(r"\s+", " ", t[s:e]).strip()
 
 # ---------------------------------------------------------------- taxonomy
+def _as_phrase_list(v):
+    if v is None: return []
+    if isinstance(v, str): return [s.strip() for s in re.split(r"[;,；、]", v) if s.strip()]
+    if isinstance(v, (list, tuple)): return [str(x).strip() for x in v if str(x).strip()]
+    return [str(v)]
+
+def normalize_taxonomy(raw):
+    """Tolerate supplied-taxonomy shape variance: categories may lack `id`
+    (name/label/title instead), use keyword-style field names, or arrive as
+    an id->category mapping. Returns None when nothing usable is present."""
+    if not isinstance(raw, dict): return None
+    cats_raw = raw.get("categories") or raw.get("classes") or raw.get("labels")
+    if isinstance(cats_raw, dict):
+        cats_raw = [{**({"id": k} if isinstance(v, dict) else {}), **(v if isinstance(v, dict) else {"label": str(v)})}
+                    for k, v in cats_raw.items()]
+    if not isinstance(cats_raw, list) or not cats_raw: return None
+    cats, seen = [], set()
+    for n, c in enumerate(cats_raw, 1):
+        if isinstance(c, str): c = {"label": c, "inclusion": [c]}
+        if not isinstance(c, dict): continue
+        label = c.get("label") or c.get("name") or c.get("title") or c.get("id") or f"Category {n}"
+        cid = c.get("id") or c.get("category_id") or slug(label)
+        base, k = cid, 2
+        while cid in seen: cid = f"{base}-{k}"; k += 1
+        seen.add(cid)
+        def pick(*keys):
+            for key in keys:
+                if c.get(key) is not None: return c[key]
+            return None
+        cats.append({
+            "id": cid, "label": str(label),
+            "definition": c.get("definition") or c.get("description"),
+            "boundary_rule": pick("boundary_rule", "boundary", "rule"),
+            "inclusion": _as_phrase_list(pick("inclusion", "inclusion_phrases", "include", "keywords", "key_phrases", "phrases")),
+            "exclusion": _as_phrase_list(pick("exclusion", "exclusion_phrases", "exclude", "excluded", "exclusion_keywords")),
+            "positive_examples": _as_phrase_list(pick("positive_examples", "examples", "positive", "seed_examples", "seeds")),
+            "negative_examples": _as_phrase_list(pick("negative_examples", "negative", "counter_examples")),
+        })
+    if not cats: return None
+    mode = raw.get("mode") if raw.get("mode") in ("multi_label", "single_label") else "multi_label"
+    return {"mode": mode, "categories": cats}
+
 def induce_l2(category, items, tfidf):
     """L2 subtopics: cluster the category's inclusion phrases by co-occurrence
     in seed items; fall back to one subtopic per strong phrase."""
@@ -494,11 +664,22 @@ def pick_l2(it, cat, subs):
     return best or (subs[0] if subs else {"id": "core", "label": "core", "phrases": []})
 
 # ---------------------------------------------------------------- placement
+PINYIN_SURNAMES = set("li wang zhang liu chen yang huang zhao wu zhou xu sun hu zhu guo he gao lin luo zheng liang xie song tang han feng yu dong xiao cheng cao yuan deng fu shen zeng peng lu su jiang cai jia ding wei xue ye yan pan du dai xia zhong ren jiang fan fang shi yao tan liao zou xiong jin lu hao kong bai cui kang mao qiu qin jiang shi gu hou shao meng long wan duan lei qian tang yin li yi chang wu mo he lai gong wen".split())
+
 def first_author_surname(authors):
+    """Surname for the author-year-title filename: 'Smith, John' -> smith;
+    pinyin family-first names ('Li Wei') -> li; Western order
+    ('John Smith') -> smith. A single CJK token is kept whole."""
     if not authors: return "unknown-author"
-    a = str(authors).split(";")[0].split(",")[0].strip()
-    parts = norm(a).split()
-    return slug(parts[0]) if parts else "unknown-author"
+    seg = re.split(r";|\s+and\s+", str(authors))[0].strip()
+    if "," in seg:
+        parts = norm(seg.split(",")[0]).split()
+        return slug(parts[-1]) if parts else "unknown-author"
+    parts = norm(seg).split()
+    if not parts: return "unknown-author"
+    if len(parts) == 1: return slug(parts[0])
+    if parts[0] in PINYIN_SURNAMES: return slug(parts[0])
+    return slug(parts[-1])
 
 def plan_placement(records):
     """Assign target folders/names; resolve collisions; return conflicts."""
@@ -508,22 +689,24 @@ def plan_placement(records):
         if r["placement"]["folder"] is None: continue
         base = f"{first_author_surname(r['authors'])}-{r['year'] or 'unknown-year'}-{slug(r['title'] or Path(r['path']).stem)}"
         ext = r["ext"] or ".txt"
+        while len((base + ext).encode("utf-8")) > 180 and len(base) > 1:
+            base = base[:-1].rstrip("-")
         name = base + ext
         key = (r["placement"]["folder"], name.casefold())
         if key in taken:
             other = taken[key]
+            n = 2
+            while (r["placement"]["folder"], f"{base}-v{n}{ext}".casefold()) in taken: n += 1
+            name = f"{base}-v{n}{ext}"
             if other["sha256"] == r["sha256"]:
                 r["placement"]["conflict"] = "same_target_same_hash"
                 conflicts.append({"item": r["id"], "kind": "same_target_same_hash", "with": other["id"],
-                                  "conclusion": "duplicate content at same target; second copy archived as duplicate"})
+                                  "conclusion": f"duplicate content at same target; filed as separate copy {name}"})
             else:
-                n = 2
-                while (r["placement"]["folder"], f"{base}-v{n}{ext}".casefold()) in taken: n += 1
-                name = f"{base}-v{n}{ext}"
                 r["placement"]["conflict"] = "name_collision_different_content"
                 conflicts.append({"item": r["id"], "kind": "name_collision_different_content", "with": other["id"],
                                   "conclusion": f"renamed to {name}; no overwrite"})
-                key = (r["placement"]["folder"], name.casefold())
+            key = (r["placement"]["folder"], name.casefold())
         taken[key] = r
         r["placement"]["filename"] = name
         r["placement"]["target_path"] = f"{r['placement']['folder']}/{name}"
@@ -554,7 +737,11 @@ def cluster_versions(records):
     out = []
     rank = {"published": 0, "unknown": 1, "revised": 1, "supplement": 2, "preprint": 3}
     for n, (root, members) in enumerate(sorted([c for c in clusters.items() if len(c[1]) > 1]), 1):
-        members_sorted = sorted(members, key=lambda r: (rank.get(r["version_kind"], 1),
+        # Canonical must be a filed member when one exists: an unfiled
+        # (rejected) published-version record must not push the only usable
+        # preprint copy into the archive.
+        members_sorted = sorted(members, key=lambda r: (0 if (r.get("placement") or {}).get("folder") else 1,
+                                                         rank.get(r["version_kind"], 1),
                                                          -(1 if r["doi_valid"] else 0), r["id"]))
         canon = members_sorted[0]
         roles = {}
@@ -575,6 +762,32 @@ def cluster_versions(records):
 # ---------------------------------------------------------------- case plumbing
 def read_case(case_path):
     case = load_json(case_path, {}) or {}
+    # task.md fallback: the runtime delivers case.json + task.md. When the
+    # case file omits search questions or a taxonomy, recover them from the
+    # sibling task.md (question lines; a fenced JSON block with categories)
+    # instead of silently running without them.
+    try:
+        task_md = Path(case_path).parent / "task.md"
+        if task_md.exists() and (not (case.get("questions") or case.get("search_questions") or case.get("queries"))
+                                 or not case.get("taxonomy")):
+            t = task_md.read_text(encoding="utf-8", errors="ignore")
+            if not (case.get("questions") or case.get("search_questions") or case.get("queries")):
+                qs = []
+                for line in t.splitlines():
+                    s = re.sub(r"^\s*(?:[-*+]|\d+[.)、])\s*", "", line).strip().strip("*`")
+                    if ("?" in s or "？" in s) and len(s) > 8 and s not in qs:
+                        qs.append(s)
+                if qs: case["questions"] = qs[:20]
+            if not case.get("taxonomy"):
+                for block in re.findall(r"```(?:json)?\s*(\{.*?\})\s*```", t, re.S):
+                    try: data = json.loads(block)
+                    except Exception: continue
+                    if isinstance(data, dict) and data.get("categories"):
+                        case["taxonomy"] = data; break
+                    if isinstance(data, dict) and isinstance(data.get("taxonomy"), dict):
+                        case["taxonomy"] = data["taxonomy"]; break
+    except Exception:
+        pass
     contract = case.get("output_contract") or case.get("contract") or []
     if isinstance(contract, dict): contract = list(contract.keys())
     contract = [str(c) for c in contract]
@@ -593,21 +806,31 @@ def inventory(case, input_dir):
         rel = str(p.relative_to(input_dir))
         name = p.name.casefold()
         if name in ("case.json", "task.md"): continue
-        if name.startswith("metadata") and p.suffix.casefold() in (".csv", ".json"):
+        # Sidecar detection stays narrow: a literature file whose name merely
+        # contains "admin"/"metadata" (administrative_reform.txt) is an item,
+        # not evidence furniture.
+        stem = p.stem.casefold()
+        if re.match(r"metadata([_.\-]|$)", name) and p.suffix.casefold() in (".csv", ".json"):
             sidecars.append(rel)
             try:
                 if p.suffix.casefold() == ".csv":
                     for row in csv.DictReader(io.StringIO(p.read_text(encoding="utf-8", errors="ignore"))):
-                        fn = (row.get("filename") or row.get("file") or "").strip()
-                        if fn: sidecar_meta[fn] = {k: v for k, v in row.items() if v}
+                        fn = (row.get("filename") or row.get("file") or row.get("path") or row.get("relative_path") or "").strip()
+                        if fn:
+                            meta_row = {k: v for k, v in row.items() if v}
+                            sidecar_meta[fn] = meta_row
+                            sidecar_meta.setdefault(Path(fn).name, meta_row)
                 else:
                     data = load_json(p, {})
                     if isinstance(data, dict):
                         for fn, meta in data.items():
-                            if isinstance(meta, dict): sidecar_meta[fn] = meta
+                            if isinstance(meta, dict):
+                                sidecar_meta[fn] = meta
+                                sidecar_meta.setdefault(Path(fn).name, meta)
             except Exception: pass
             continue
-        if "admin" in name and p.suffix.casefold() in (".md", ".txt"):
+        if p.suffix.casefold() in (".md", ".txt") and (
+                stem == "admin" or re.search(r"(^|[_\-])admin[_\- ]?notes?($|[_\-])", stem)):
             admin_notes.append({"path": rel, "text": p.read_text(encoding="utf-8", errors="ignore")[:4000]})
             sidecars.append(rel); continue
         records.append((p, rel))
@@ -629,13 +852,28 @@ def inventory(case, input_dir):
         for src in (case.get("items") or case.get("records") or []):
             if isinstance(src, dict) and (src.get("path") == rel or src.get("filename") == p.name):
                 embedded = src
-        meta = dict(sidecar_meta.get(p.name, {})); meta.update(embedded)
+        meta = dict(sidecar_meta.get(rel) or sidecar_meta.get(p.name, {})); meta.update(embedded)
         sources = {}
+        pdf_fields = set(rec.get("_pdf_fields") or [])
+        weak_fields = set(rec.get("_weak_fields") or []) | pdf_fields
         for k in ("title", "authors", "venue", "keywords", "abstract"):
-            if meta.get(k) and not rec.get(k): rec[k] = meta[k]; sources[k] = "case_or_sidecar_record"
-        if meta.get("year") and not rec.get("year"):
+            # Case/sidecar records outrank PDF Info/XMP metadata and
+            # first-line heuristics (documented precedence); text-labeled
+            # fields keep their priority.
+            if meta.get(k) and (not rec.get(k) or k in weak_fields):
+                rec[k] = meta[k]
+                sources[k] = ("case_or_sidecar_record_over_pdf_metadata" if k in pdf_fields
+                              else "case_or_sidecar_record_over_weak_extraction" if k in weak_fields
+                              else "case_or_sidecar_record")
+        if meta.get("year") and (not rec.get("year") or rec.get("year_source") == "pdf_creation_date_fallback"):
             try: rec["year"] = int(meta["year"]); rec["year_source"] = "case_or_sidecar_record"
             except Exception: pass
+        if meta.get("version"):
+            vk, _ = detect_version("", {"version": str(meta["version"])})
+            if vk != "unknown":
+                rec["version_kind"] = vk; rec["version_source"] = "case_or_sidecar_record"
+                sources["version"] = "case_or_sidecar_record"
+                rec["doc_type"] = guess_doc_type(rel, rec.get("text", ""), {}, vk)
         if meta.get("doi") and not rec.get("doi"):
             rec["doi"] = clean_doi(meta["doi"]); rec["doi_valid"] = bool(rec["doi"] and re.match(r"^10\.\d{4,9}/\S+$", rec["doi"]))
             sources["doi"] = "case_or_sidecar_record"
@@ -645,7 +883,8 @@ def inventory(case, input_dir):
 
 def search_answers(questions, records, tfidf, item_vecs):
     out = []
-    filed = [(r, v) for r, v in zip(records, item_vecs) if r["classification"]["conclusion"] != "rejected_insufficient_evidence"]
+    filed = [(r, v) for r, v in zip(records, item_vecs)
+             if r["classification"]["conclusion"] in ("classified", "classified_low_confidence")]
     for q in questions or []:
         qv = tfidf.vec(content_tokens(q))
         scored = sorted(((cosine(qv, v), r) for r, v in filed), key=lambda x: -x[0])
@@ -675,6 +914,9 @@ ALIASES = {
     "metadata": ["metadata", "元数据"],
     "file_types": ["file_types", "文件类型"],
     "permissions": ["permissions", "权限"],
+    "deliverable": ["deliverable", "资料结果", "资料清单", "library_result", "organized_library", "整理结果"],
+    "operation_evidence": ["operation_evidence", "操作证据", "evidence_and_sources", "操作记录与证据", "hashes_and_logs"],
+    "failure_recovery": ["failure_recovery", "失败与恢复", "failure_and_recovery", "failures", "recovery", "跳过与冲突", "skipped_and_conflicts"],
 }
 def fill_contract(contract, facts):
     result, unfilled = {}, []
@@ -696,9 +938,28 @@ def fill_contract(contract, facts):
 
 # ---------------------------------------------------------------- pipeline
 def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
-    work_dir, output_dir = Path(work_dir), Path(output_dir)
-    work_dir.mkdir(parents=True, exist_ok=True); output_dir.mkdir(parents=True, exist_ok=True)
+    work_dir, output_dir, input_dir = Path(work_dir), Path(output_dir), Path(input_dir)
+    # Misdirection guards, checked before anything is written: organized
+    # copies must never land inside the input tree (a re-run would then
+    # inventory its own output), and an empty/wrong input dir must never
+    # overwrite a good earlier result set.
+    try:
+        out_res, in_res = output_dir.resolve(), input_dir.resolve()
+        if out_res == in_res or in_res in out_res.parents:
+            raise SystemExit(f"REFUSED: output dir {output_dir} is inside input dir {input_dir}; "
+                             "choose an output dir outside the input tree. Nothing was written.")
+    except SystemExit:
+        raise
+    except Exception:
+        pass
     items, sidecars, admin_notes = inventory(case, input_dir)
+    if not items:
+        prev = load_json(output_dir / "result.json", {}) or {}
+        if (prev.get("summary") or {}).get("items"):
+            raise SystemExit(f"REFUSED: input dir {input_dir} yielded no literature items, but {output_dir} "
+                             f"already holds a result set with {prev['summary']['items']} items. "
+                             "Existing outputs left untouched; check --input-dir.")
+    work_dir.mkdir(parents=True, exist_ok=True); output_dir.mkdir(parents=True, exist_ok=True)
     docs_tokens = [content_tokens((it.get("title") or "") + " " + (it.get("keywords") or "") + " " +
                                   (it.get("abstract") or "") + " " + (it.get("text") or "")) for it in items]
     tfidf = Tfidf(docs_tokens)
@@ -707,9 +968,7 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
         boost = {t: 3.0 for t in content_tokens(it.get("title") or "")}
         boost.update({t: 2.0 for t in content_tokens(it.get("keywords") or "")})
         item_vecs.append(tfidf.vec(toks, boost))
-    taxonomy = case.get("taxonomy") or induce_taxonomy(items, tfidf, item_vecs)
-    if not taxonomy.get("categories"):
-        taxonomy = induce_taxonomy(items, tfidf, item_vecs)
+    taxonomy = normalize_taxonomy(case.get("taxonomy")) or induce_taxonomy(items, tfidf, item_vecs)
     taxonomy.setdefault("mode", "multi_label")
     protos = build_prototypes(taxonomy, items, tfidf, item_vecs)
     l2_map = {c["id"]: induce_l2(c, items, tfidf) for c in taxonomy["categories"]}
@@ -723,18 +982,37 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
     for it, vec in zip(items, item_vecs):
         cls = classify_item(it, vec, taxonomy, protos)
         d = dec_by_id.get(it["id"]) or {}
+        rationale = str(d.get("rationale") or "").strip()
+        quote = str(d.get("evidence_quote") or "").strip()
+        # A review override is only a review when it carries its grounds:
+        # primary_category without a rationale (e.g. a template value echoed
+        # back by an untouched build) must not promote a low-confidence
+        # filing to review_confirmed, and a quoted "evidence" string that
+        # does not occur in the item is fabrication, not evidence.
         if d.get("primary_category") and d["primary_category"] in cat_by_id:
-            cls = {"conclusion": "classified", "primary": d["primary_category"],
-                   "labels": d.get("labels") or [d["primary_category"]],
-                   "confidence": "review_confirmed", "runner_up": cls.get("runner_up"),
-                   "margin": cls.get("margin"), "primary_score": cls.get("primary_score"),
-                   "scores": cls["scores"], "review_rationale": d.get("rationale"),
-                   "review_evidence_quote": d.get("evidence_quote")}
-            change_log.append({"event": "review_override", "item": it["id"], "to": d["primary_category"]})
+            haystack = norm((it.get("text") or "") + " " + (it.get("title") or "") + " " + it["path"])
+            if not rationale:
+                change_log.append({"event": "review_override_ignored", "item": it["id"],
+                                   "detail": "primary_category set without rationale; original conclusion kept"})
+            elif quote and norm(quote).replace(" ", "") not in haystack.replace(" ", ""):
+                change_log.append({"event": "review_override_ignored", "item": it["id"],
+                                   "detail": "evidence_quote not found in the item; original conclusion kept"})
+            else:
+                cls = {"conclusion": "classified", "primary": d["primary_category"],
+                       "labels": d.get("labels") or [d["primary_category"]],
+                       "confidence": "review_confirmed", "runner_up": cls.get("runner_up"),
+                       "margin": cls.get("margin"), "primary_score": cls.get("primary_score"),
+                       "scores": cls["scores"], "review_rationale": d.get("rationale"),
+                       "review_evidence_quote": d.get("evidence_quote")}
+                change_log.append({"event": "review_override", "item": it["id"], "to": d["primary_category"]})
         elif d.get("decision") == "reject":
-            cls = {**cls, "conclusion": "rejected_by_review", "primary": None, "labels": [],
-                   "reason": d.get("rationale") or "rejected in review"}
-            change_log.append({"event": "review_reject", "item": it["id"]})
+            if not rationale:
+                change_log.append({"event": "review_reject_ignored", "item": it["id"],
+                                   "detail": "decision=reject without rationale; original conclusion kept"})
+            else:
+                cls = {**cls, "conclusion": "rejected_by_review", "primary": None, "labels": [],
+                       "reason": rationale}
+                change_log.append({"event": "review_reject", "item": it["id"]})
         for corr in decisions.get("metadata_corrections") or []:
             if corr.get("id") == it["id"] and corr.get("source"):
                 for k in ("title", "authors", "year", "venue", "doi"):
@@ -823,7 +1101,8 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
             entry["hash_verified"] = entry["sha256_after"] == r["sha256"]
         manifest.append(entry)
     # index + search
-    questions = case.get("questions") or case.get("search_questions") or []
+    questions = (case.get("questions") or case.get("search_questions") or case.get("queries")
+                 or ((case.get("search") or {}).get("questions") if isinstance(case.get("search"), dict) else None)) or []
     search = search_answers(questions, records, tfidf, item_vecs)
     index_rows = [{"item": r["id"], "title": r["title"], "authors": r["authors"], "year": r["year"],
                    "primary_category": r["classification"]["primary"], "labels": r["classification"]["labels"],
@@ -868,7 +1147,10 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
                             "evidence_anchors": r["evidence_anchors"],
                             "scores": [{k: s[k] for k in ("category", "score", "centroid_cosine", "negative_cosine", "vetoed", "support_phrases")} for s in r["scores"]]}
                            for r in records],
-        "placement_plan": [{"item": r["id"], "source": r["path"], **r["placement"]} for r in records],
+        "placement_plan": [{"item": r["id"], "source": r["path"], **r["placement"],
+                            "sha256_before": m["sha256_before"], "sha256_after": m.get("sha256_after"),
+                            "hash_verified": m.get("hash_verified"), "op": m["op"], "inverse": m["inverse"]}
+                           for r, m in zip(records, manifest)],
         "duplicates_and_versions": clusters,
         "conflicts": conflicts,
         "search_results": search,
@@ -884,6 +1166,22 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
         "file_types": file_types,
         "permissions": [{"item": r["id"], "mode_octal": r["mode_octal"], "readable": r["readable"], "writable": r["writable"]} for r in records],
     }
+    # The three required result blocks, assembled from the same generated
+    # facts (no new product types): deliverable / operation evidence /
+    # failure & recovery.
+    facts["deliverable"] = {"classification": facts["classification"],
+                            "placement_plan": facts["placement_plan"],
+                            "duplicates_and_versions": clusters,
+                            "index_rows": index_rows,
+                            "organized_library": "library/ (hash-verified copies; originals untouched)"}
+    facts["operation_evidence"] = {"inventory": facts["inventory"], "manifest": manifest,
+                                   "permissions": facts["permissions"], "change_log": change_log,
+                                   "prototypes": facts["prototypes"]}
+    facts["failure_recovery"] = {"uncertainties": uncertainties, "conflicts": conflicts,
+                                 "rejected": [{"item": r["id"], "conclusion": r["classification"]["conclusion"],
+                                               "reason": r["classification"].get("reason")}
+                                              for r in records if r["classification"]["conclusion"].startswith("rejected")],
+                                 "rollback": "Delete the organized copies listed in the manifest; originals were never moved or deleted."}
     result, unfilled = fill_contract(contract, facts)
     result["case_id"] = case.get("case_id")
     missing = []
@@ -901,6 +1199,7 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
             status = "completed" if not missing else "partial"
             result["status"] = status
     result["_status"] = status
+    result["status"] = status  # honest status is always present, contract or not
     result["unfilled_contract_fields"] = unfilled
     result["missing"] = missing
     # write outputs
@@ -926,12 +1225,29 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
     audit += ["", "## Conflicts"] + ([f"- {c['item']}: {c['kind']} — {c['conclusion']}" for c in conflicts] or ["- none"])
     audit += ["", "## Rollback", "Delete organized copies listed in placement_plan.json manifest; originals were never moved."]
     (output_dir / "audit_report.md").write_text("\n".join(audit) + "\n", encoding="utf-8")
-    # work files: flat decisions template for the agent
+    # work files: flat decisions template for the agent. primary_category
+    # starts null (current_primary is information only) so an untouched
+    # build can never masquerade as a review. Re-running init preserves
+    # agent edits already made instead of silently discarding them.
     dec_path = work_dir / "decisions.json"
     if not dec_path.exists() or decisions.get("_regenerate"):
-        write_json(dec_path, {"items": [{"id": u["item"], "primary_category": u["primary"],
-                                         "rationale": "", "evidence_quote": ""} for u in uncertainties],
-                              "metadata_corrections": []})
+        existing = load_json(dec_path, {}) or {}
+        def _agent_set(d):
+            return bool(d.get("primary_category") or d.get("decision")
+                        or str(d.get("rationale") or "").strip() or str(d.get("evidence_quote") or "").strip())
+        kept = {d["id"]: d for d in (existing.get("items") or []) if isinstance(d, dict) and d.get("id") and _agent_set(d)}
+        template_items = []
+        for u in uncertainties:
+            if u["item"] in kept:
+                entry = dict(kept.pop(u["item"])); entry["current_primary"] = u["primary"]
+                template_items.append(entry)
+            else:
+                template_items.append({"id": u["item"], "current_primary": u["primary"],
+                                       "primary_category": None, "decision": "",
+                                       "rationale": "", "evidence_quote": ""})
+        template_items += list(kept.values())
+        write_json(dec_path, {"items": template_items,
+                              "metadata_corrections": existing.get("metadata_corrections") or []})
     write_json(work_dir / "state.json", {"case_id": case.get("case_id"), "items": len(records),
                                          "contract": contract, "input_dir": str(input_dir)})
     return {"records": records, "missing": missing, "status": status, "unfilled": unfilled, "counts": dict(counts)}
@@ -944,6 +1260,18 @@ def print_missing(out):
     else:
         print("MISSING: none")
 
+def _result_matches_records(result, records):
+    """result.json's classification block (when contract-shaped as a list of
+    per-item dicts) must agree with classification.json record by record."""
+    block = result.get("classification")
+    if isinstance(block, dict): block = block.get("classification")
+    if not isinstance(block, list) or not block or not isinstance(block[0], dict) or "item" not in block[0]:
+        return True  # contract mapped the field elsewhere; other checks cover presence
+    by_item = {r["id"]: r["classification"] for r in records}
+    if {b.get("item") for b in block} != set(by_item): return False
+    return all(b.get("primary") == by_item[b["item"]]["primary"]
+               and b.get("conclusion") == by_item[b["item"]]["conclusion"] for b in block)
+
 def verify(case, contract, work_dir, output_dir):
     output_dir = Path(output_dir); checks = []
     result = load_json(output_dir / "result.json", {})
@@ -951,8 +1279,18 @@ def verify(case, contract, work_dir, output_dir):
     plan = load_json(output_dir / "placement_plan.json", {})
     records = cls.get("records") or []
     checks.append(("result_exists", bool(result)))
-    checks.append(("case_id_matches", result.get("case_id") == case.get("case_id")))
+    checks.append(("case_id_matches", bool(case.get("case_id")) and result.get("case_id") == case.get("case_id")))
     checks.append(("contract_fields_present", all(f in result for f in contract)))
+    unfilled = result.get("unfilled_contract_fields") or []
+    checks.append(("contract_fields_nonnull_or_listed",
+                   all(result.get(f) is not None or f in unfilled for f in contract)))
+    checks.append(("status_consistent",
+                   result.get("status") in ("completed", "partial")
+                   and (result.get("status") == "completed") == (not result.get("missing") and not unfilled)))
+    checks.append(("result_matches_classification", _result_matches_records(result, records)))
+    manifest_targets = {e["item"]: e.get("target") for e in (plan.get("manifest") or [])}
+    checks.append(("manifest_matches_placement",
+                   bool(records) and all(manifest_targets.get(r["id"]) == r["placement"]["target_path"] for r in records)))
     checks.append(("every_item_has_final_conclusion",
                    bool(records) and all(r["classification"]["conclusion"] in
                        ("classified", "classified_low_confidence", "rejected_insufficient_evidence", "rejected_by_review") for r in records)))

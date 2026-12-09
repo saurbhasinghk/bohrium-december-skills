@@ -155,8 +155,9 @@ def mann_whitney(a,b):
 def anova(groups):
     ks=list(groups); allx=[x for g in groups.values() for x in g]
     N=len(allx); k=len(ks); gm=mean(allx)
-    ssb=sum(len(groups[g])*(mean(groups[g])-gm)**2 for g in ks)
-    ssw=sum(sum((x-mean(groups[g]))**2 for x in groups[g]) for g in ks)
+    gmeans={g:mean(groups[g]) for g in ks}  # precompute: per-element mean() is O(n^2)
+    ssb=sum(len(groups[g])*(gmeans[g]-gm)**2 for g in ks)
+    ssw=sum(sum((x-gmeans[g])**2 for x in groups[g]) for g in ks)
     if ssw==0: raise ValueError("zero within-group variance")
     F=(ssb/(k-1))/(ssw/(N-k)); p=f_p(F,k-1,N-k)
     eta2=ssb/(ssb+ssw)
@@ -217,7 +218,8 @@ def bh(pvals):
         i=order[rank]; v=min(nxt,pvals[i]*m/(rank+1)); nxt=v; adj[i]=min(1.0,v)
     return [round(x,8) for x in adj]
 def brown_forsythe(groups):
-    dev={g:[abs(x-median(v)) for x in v] for g,v in groups.items()}
+    meds={g:median(v) for g,v in groups.items()}  # precompute: per-element median() is O(n^2 log n)
+    dev={g:[abs(x-meds[g]) for x in v] for g,v in groups.items()}
     try:
         r=anova(dev); return {"test":"Brown-Forsythe","statistic":r["statistic"],"p_value":r["p_value"],
                                "homogeneous": bool(r["p_value"]>=0.05)}
@@ -359,6 +361,19 @@ def classify_report(X,labels,names):
     classes=sorted(set(labels),key=str)
     if len(classes)<2: raise ValueError("single class")
     if min(labels.count(c) for c in classes)<2: raise ValueError("class with <2 rows")
+    # kNN CV is O(n^2); cap the CV evaluation set with a deterministic
+    # stratified subsample so large tables finish instead of hanging
+    n_total=len(labels); n_cv=n_total
+    if n_total>3000:
+        from collections import defaultdict
+        by=defaultdict(list)
+        for i,l in enumerate(labels): by[l].append(i)
+        rng=random.Random(11); keep=[]
+        for l,idx in by.items():
+            idx=idx[:]; rng.shuffle(idx)
+            keep+=idx[:max(2,int(3000*len(idx)/n_total))]
+        keep=sorted(keep)
+        X=[X[i] for i in keep]; labels=[labels[i] for i in keep]; n_cv=len(labels)
     mus,sds=_std_params(X); Xs=_std(X,mus,sds)
     folds=stratified_folds(labels,5)
     def pred_centroid(tr,te):
@@ -418,5 +433,6 @@ def classify_report(X,labels,names):
         try: ranking.append({"feature":nm,"f_statistic":anova(groups)["statistic"]})
         except Exception: ranking.append({"feature":nm,"f_statistic":None})
     ranking.sort(key=lambda d:-(d["f_statistic"] or 0))
-    return {"classes":[str(c) for c in classes],"n":len(labels),"models":results,
+    return {"classes":[str(c) for c in classes],"n":len(labels),"n_total":n_total,"n_cv":n_cv,
+            "cv_subsampled": bool(n_cv<n_total),"models":results,
             "selected_model":best,"feature_ranking":ranking}

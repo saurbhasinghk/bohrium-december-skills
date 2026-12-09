@@ -54,7 +54,12 @@ never claim a check that did not pass).
    closed verdict — `采纳-证据充分` / `采纳-条件限定` / `存疑-证据冲突`
    / `驳回-与原文矛盾` / `无法定位-已结案` — with a conclusion sentence.
    There is no pending bucket: unlocatable annotations are closed as
-   `无法定位-已结案` with the reason, not left dangling.
+   `无法定位-已结案` with the reason, not left dangling. `存疑-证据冲突`
+   is triggered mechanically when two adopted triads assert opposite
+   directions on the same metric under the same conditions (both are
+   downgraded with the opposing triad and locator named), or when a
+   quote occurs cleanly on several pages with no page hint to
+   disambiguate (anchor status `ambiguous`).
 2. **概念图 (concept graph).** Concepts come from explicit
    definitions, quoted terms, measured nouns and organism terms;
    each carries an anchored definition or an honest
@@ -78,37 +83,62 @@ never claim a check that did not pass).
   lines, 又名/别名 statements); alias documents are consolidated into
   their canonical document with provenance; unreadable files are
   recorded, never fatal.
-- **Extract per carrier** — PDF (stdlib: annotation layer with
-  kind/rect/contents, text runs, covered text mapped under each
-  rect, margin marks to the nearest line); DOCX comments; HTML
-  `<mark>` (including nested) + title; JSON/CSV/TSV annotation
-  exports (Zotero/Chinese field names, BOM/GB18030); Markdown/TXT
-  `==highlight==` and `[批注 p.N]` margin lines; page markers
-  `[p.3]`/`第3页` give per-sentence pages; DOI/year/authors recovered
-  from stated text with provenance when sidecars lack them.
-- **Anchor with traps guarded** — verbatim substring first, but a
-  quote embedded in a compound （固碳速率提高 inside 提高率…下降） or
-  whose sentence asserts the opposite direction （并未提高） is
-  `contested`, never silently verified; drifted quotes re-anchor by
-  token overlap ≥0.60 (CJK bigrams + EN tokens); below threshold the
-  triad closes as unlocated with the best score named. Duplicates
-  merge by (canonical doc, normalized quote) keeping every locator.
+- **Extract per carrier** — PDF (stdlib, page-aware: page order from
+  the `/Kids` list, each annotation keeps the page whose `/Annots`
+  references it, covered text mapped from that page's runs under the
+  rect, margin marks to the nearest line, Tj/TJ/hex strings with
+  ToUnicode maps); DOCX comments with their ranged quote
+  (`commentRangeStart/End`); HTML `<mark>` (including nested, script/
+  style excluded) + title; JSON/CSV/TSV annotation exports
+  (Zotero/Chinese field names, nested annotation lists flattened,
+  BOM/UTF-16/GB18030); text-bearing JSON treated as a document, not a
+  sidecar; Markdown/TXT `==highlight==` and `[批注 p.N]` margin lines
+  (a margin note anchors to the nearest preceding sentence); page
+  markers `[p.3]`/`第3页` give per-sentence pages; DOI/year/authors
+  recovered from stated text with provenance when sidecars lack them.
+  `doc_id` stays unique across versions and duplicate downloads (the
+  stem is only the version-grouping key).
+- **Anchor with traps guarded** — every verbatim occurrence is
+  evaluated: a clean later occurrence beats a trapped first one, the
+  annotation's page hint breaks ties, and a quote spanning a sentence
+  boundary anchors to the joined sentences (never a verified anchor
+  with an empty sentence). A quote embedded in a compound （固碳速率
+  提高 inside 提高率…下降） or whose sentence asserts the opposite
+  direction （并未提高/未提高， negation-prefix aware) is `contested`,
+  never silently verified; a quote occurring cleanly on several pages
+  with no page hint is `ambiguous` → `存疑-证据冲突`. Drifted quotes
+  re-anchor by token overlap ≥0.60 (CJK bigrams + EN tokens + numeric
+  tokens, ties broken by page hint); below threshold the triad closes
+  as unlocated with the best score named. Duplicates merge by
+  (document sha256, normalized quote) keeping every locator, so a
+  duplicate download never splits one annotation into two.
 - **Answer** — case questions are answered from triads (negation
   preserved: a "did it increase?" question over a 并未提高 sentence
   answers with the negation) and from computed library facts
   (duplicates, aliases/versions, metadata gaps, permissions,
-  coverage, failures); a question whose core tokens are absent from
-  the triad index is `unanswerable` with the absent tokens named —
+  coverage, failures); a top hit whose verdict is `存疑-证据冲突`
+  yields a `partial` answer naming the conflict; a question whose
+  core tokens are mostly absent from the triad index is
+  `unanswerable` with the absent tokens named and no citations —
   weak generic hits never pose as answers. A retrieval test and a
   same-input gain comparison (raw grep baseline vs triad index,
   anchor rate) are recorded.
 - **Contract** — `result.json` fills every `output_contract` field
-  from an artifact pool (exact → ZH/EN alias → token overlap);
-  fields without an honest source stay `null`, are named in
-  `unfilled_contract_fields`, print as `MISSING:`, and downgrade
-  status to 部分完成. Verify independently recomputes contract
-  completeness, closed verdicts, conclusions, annotation↔triad
-  coverage, graph basis, card completeness and artifact presence.
+  from an artifact pool (exact → alias matched against field name
+  *and* description, ASCII aliases as whole tokens so `log` never
+  fires inside `catalog` → token overlap); case parsing tolerates
+  `case_id`/`id` keys, contract lists of `{field, description}`
+  objects and questions as `{id, question}` objects (provided qids
+  are preserved). Fields without an honest source stay `null`, are
+  named in `unfilled_contract_fields`, print as `MISSING:`, and
+  downgrade status to 部分完成 (a run with documents but zero triads
+  never claims 成功）. Verify independently recomputes contract
+  completeness and unfilled-list consistency, evidence-quote support
+  inside its sentence, page/year types, duplicate-count consistency,
+  coverage counts, graph endpoints and basis, card cloze integrity
+  and adopted-only sourcing, answer counts and citation validity,
+  status honesty, and cross-artifact consistency (tampering with
+  `triads.json` or fabricating an evidence sentence fails).
 
 ## Failure handling
 
@@ -124,7 +154,14 @@ never claim a check that did not pass).
   into the canonical record.
 - Empty or unreadable input → a contract-complete shell result with
   status 无法判断/部分完成 and named failures. Zero artifacts is
-  never an outcome.
+  never an outcome; an unexpected pipeline exception also degrades
+  to the shell (every case question closed as `unanswerable` with
+  the failure named), and a missing input directory is recorded as
+  an inventory failure, never silent.
+- Mispointed rerun guard — when the input has no files and the
+  output directory already holds a good result, `run-case` (and
+  `build` without work state) refuses to overwrite it, prints a
+  `GUARD:` line, and verifies the preserved result instead.
 
 ## Schemas (summary)
 
@@ -158,9 +195,12 @@ the negation triad （缺氧并未提高 → 采纳-条件限定）, the substri
 (3 locators → 1 triad), a drifted quote re-anchored, an unlocatable
 annotation closed with reason, and case answers
 answered/answered/answered/unanswerable. `sample/selftest.py`
-(33 assertions) adds GBK/damaged encodings, a corrupt PDF, a
+(56 assertions) adds GBK/damaged encodings, a corrupt PDF, a
 synthetic annotated PDF, determinism, the agent-flat build, the
-empty-input fallback, and a platform-layout run. See `self-test.md`.
+empty-input fallback, a platform-layout run, and the v2 regression
+set (negation prefixes, multi-page PDF provenance, DOCX ranged
+quotes, ambiguous/conflict verdicts, the overwrite guard, and
+verify tamper detection). See `self-test.md`.
 
 ## Bundled resources
 

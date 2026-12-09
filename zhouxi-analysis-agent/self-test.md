@@ -42,22 +42,28 @@ python3 scripts/notebook_runner.py --auto --case samples/in_tmp/case.json --inpu
 Real console output:
 
 ```
-PASS case_id_present: zhouxi-greenhouse-sample
+PASS case_id_present: zhouxi-greenhouse-sample case_problems=[]
 PASS contract_fields_present: missing=[]
 PASS contract_fields_derived: derived=20/21 unfilled=['sponsor_notes']
-PASS event_hash_chain: chain ok, 36 events, head=6c2e6cba06ce03c8
+PASS event_hash_chain: chain ok, 36 events, head=93aea3dba641fa51
+PASS event_log_matches_result: result n_events=36 chain n_events=36
 PASS conservation_accounting: {'greenhouse': {'rows_in': 49, 'rows_cleaned': 48, 'excluded': {'DUP_EXACT': 1}, 'n_flags': 3, 'conservation': '49 = 48 + 1'}}
 PASS headline_stats_recompute: means/n match cleaned tables
 PASS dag_all_nodes_concluded: pending=[]
-PASS conclusions_traceable: n=18 bad=[]
-PASS conclusions_graded: graded=18/18
-PASS charts_valid: charts=11
-PASS report_contains_conclusions: report_chars=11443
+PASS conclusions_traceable: n=20 bad=[]
+PASS conclusion_numbers_match_artifacts: mismatched=[]
+PASS result_group_comparisons_match_artifact: tests=5 result copy == artifact
+PASS result_correlations_match_artifact: pairs=10 result copy == artifact
+PASS correlations_recompute_from_cleaned: pairs=10 r/p/q recompute from cleaned table (tol 1e-3)
+PASS group_tests_recompute_from_cleaned: tests=5 p/effect/Holm recompute from cleaned table (tol 1e-3)
+PASS conclusions_graded: graded=20/20
+PASS charts_valid: charts=11 node=passed
+PASS report_contains_conclusions: report_chars=12297
 PASS multiplicity_consistency: adjusted p >= raw p everywhere
 PASS headline_answers_present: asks=8
 VERIFY: PASS
 MISSING: sponsor_notes
-RUN: status=partial conclusions=18 charts=11 nodes={'passed': 17, 'recovered': 0, 'not_computable': 0, 'failed': 0} unfilled=['sponsor_notes']
+RUN: status=partial conclusions=20 charts=11 nodes={'passed': 17, 'recovered': 0, 'not_computable': 0, 'failed': 0} unfilled=['sponsor_notes']
 ```
 
 **建包 trace 与运行时事件链的区别**：包根目录的
@@ -69,7 +75,7 @@ RUN: status=partial conclusions=18 charts=11 nodes={'passed': 17, 'recovered': 0
 失败时含 `node_failed`/`node_recovered`）写入运行目录的
 `work/events.jsonl`，摘要（事件数、head hash、文件清单）在
 `samples/out/result.json` 的 `event_log` 字段中（n_events=36，
-head=6c2e6cba06ce03c8）；上文控制台输出中的
+head=93aea3dba641fa51）；上文控制台输出中的
 `PASS event_hash_chain: chain ok, 36 events` 即 verify 对该运行时
 事件链的复算结果。样本事件链证据以 `result.json` 的 `event_log`
 为准，建包 trace 不冒充运行时日志。
@@ -81,17 +87,17 @@ Real headline conclusions (from `samples/out/result.json`):
   eta-squared=0.551717 → strong.
 - C05–C07 fertilizer/temp/humidity by irrigation: not detected
   (Holm p=1.0), worded as 未检测到， never "no effect".
-- C10 temp_c~humidity_pct Spearman ρ=-0.938662 (BH q=0.0) — the
-  planted collinearity, also visible as VIF ≈7.5 in regression
-  diagnostics. C11 yield~brix ρ=0.815742 (q=0.0). C12
-  fertilizer~yield ρ=0.328604 is raw-significant only (q=0.0859) →
-  weak, labeled as such.
-- C16 regression ridge_1 R²=0.265167 (n=46), Cook influential
+- Task-asked pairs lead the correlation conclusions: C10
+  yield~brix ρ=0.815742 (q=0.0), C11 fertilizer~yield ρ=0.328604
+  raw-significant only (q=0.0859) → weak, labeled as such. C13
+  temp_c~humidity_pct Spearman ρ=-0.938662 (BH q=0.0) — the planted
+  collinearity, also visible as VIF ≈7.5 in regression diagnostics.
+- C18 regression ridge_1 R²=0.265167 (n=46), Cook influential
   points=1, Breusch-Pagan p=0.254. Sensitivity: regression R² is
   **fragile** — excluding IQR outliers moves it to 0.686173
   (3/4 checks robust), disclosed in `sensitivity.json` and the
   report instead of reporting a single fragile number.
-- C18 time trend: yield slope +0.090087/period over 2026-03..08,
+- C20 time trend: yield slope +0.090087/period over 2026-03..08,
   trend R²=0.022 → weak (honest: the planted drift is weak).
 - Status `partial` solely because `sponsor_notes` has no honest
   source (explicit null + listed); 20/21 contract fields derived.
@@ -139,7 +145,27 @@ Coverage mandated for this package, each with a ground-truth fixture:
   delivered cleaned CSV makes `verify` FAIL on headline
   recomputation.
 - **T11 Determinism**: rerunning T4 reproduces `result.json`
-  byte-for-byte (73854 bytes both runs).
+  byte-for-byte (74765 bytes both runs).
+- **T12–T20 (v2 defect regressions)**: empty input delivers an honest
+  partial (exit 0); misdirect guard refuses to overwrite a good
+  result (exit 3, bytes unchanged); `build` preserves the regression
+  target and a differing grouping override truly recomputes; XLSX
+  sparse cells stay in their columns and Excel serial dates parse as
+  dates; 有/无 binary groups both test and Chinese dates parse; the
+  headline answer addresses the asked correlation pair; result-only
+  tampering and an empty event chain both FAIL verify; same-basename
+  tables both survive and a single-column notes.txt never becomes the
+  fact table; every chart ships a PNG preview.
+- **T21–T24 (cross-check regressions)**: editing only the embedded
+  `result.json` copy of `group_comparisons.tests[0].p_holm` FAILs
+  `result_group_comparisons_match_artifact`; editing
+  `artifacts/correlations.json` `pearson.r` FAILs
+  `correlations_recompute_from_cleaned`; editing BOTH copies of a
+  Spearman r (or a group p-value) consistently still FAILs the
+  cleaned-table recompute while the copy-vs-artifact check passes;
+  malformed structures (correlations replaced by a string, broken
+  artifact JSON) FAIL cleanly with no traceback. Restoring the
+  originals returns VERIFY PASS in each case.
 
 Final suite line: `SELFTEST: ALL PASS`.
 
@@ -160,3 +186,143 @@ across groups) — such comparisons are reported with statistics and
 left to the reader. XLSX reading is a minimal stdlib parser (shared/
 inline strings, numeric cells); heavily formatted workbooks with
 formulas return cached values only where present.
+
+## v2 保守缺陷修复记录（2026-12-09，只修可确证缺陷，未改结构与产物类型）
+
+每条格式：缺陷 → 复现证据 → 修复 → 复测结果。全部复测为真实运行
+（对抗性输入脚本 + `samples/selftest.py` 新增 T12–T20，ALL PASS）。
+
+1. **空输入崩溃、无 result.json** → 只有 case+task、无数据文件时
+   v1 以 `AttributeError: 'Ctx' object has no attribute 'fact'` 退出 1
+   且不产出 result.json（违背「空输入诚实 partial、exit 0」承诺）。
+   → `ctx.fact` 恒定义、fact 辅助函数空安全、align/describe/
+   assumptions/charts 无数据时记 not_computable 并写产物、结论合成
+   兜底一条可溯源的 data_quality 诚实结论、DAG 恢复分支的
+   `_status` 被尊重（恢复也可结论 not_computable）。→ 复测：exit 0，
+   status=partial，1 条诚实结论，VERIFY PASS（T12）。
+2. **误指输入目录静默毁好产物** → 好运行后把 --input-dir 指向空目录
+   重跑，v1 删除 events.jsonl、覆盖 data_dictionary.json 后崩溃，
+   旧 result.json 与新事件链脱节。→ `--auto` 预检（case 可读且含
+   case_id/contract、input-dir 至少一个数据文件）；预检失败且 --out
+   已有带结论的 result.json 时打印 GUARD、exit 3、零改动；无旧产物
+   时走诚实 partial。→ 复测：exit 3 且 result.json 字节不变，
+   旧产物 verify 仍 PASS（T13）。
+3. **case 文件缺失被当完整成功** → --case 指向不存在文件时 v1
+   case_id=unknown-case、status=complete、VERIFY PASS（0/0 契约空过）。
+   → case_problems 显式记录（缺失/解析失败/无 case_id/无 contract，
+   含嵌套 fields 与 caseId 变体），写入 limitations、强制 partial，
+   verify 的 case_id_present 在有 case_problems 时 FAIL。→ 复测：
+   status=partial，verify FAIL 于 case_id_present 并给出问题清单。
+4. **`build` 丢回归目标与 limitations、override 静默无效** → v1
+   build 后 summary.target 变 None、limitations 被重置为空；填
+   grouping_override=cultivar 后 build 仍报旧分组 irrigation。
+   → run_log.json 持久化 target/grouping/fact/limitations，build
+   恢复之；override 与既有口径不同时 build 自动全量重跑并打印
+   说明。→ 复测：build 后 target=yield_kg、limitations 原样保留、
+   override 后 grouping=cultivar（T14）。
+5. **XLSX 稀疏单元格错位（静默毁数据）** → 只有 A、C 列有值的行，
+   v1 把 resp 值写进 dose 列（`1,9.5,`）。→ 按单元格 `r="C5"` 引用
+   定位列；日期命名列的 Excel 序列号（20000–80000）转 ISO 日期。
+   → 复测：`1,,9.5` 列位正确，序列日期产出月度趋势（T15）。
+6. **同名表互相覆盖 + 单列文本误当主表** → a/data.csv 与 b/data.csv
+   只剩一张表；60 行 notes.txt 成为 fact 表。→ 表名唯一化
+   （data、data__2）；单列 .txt/.dat 按文档处理；fact 优先多列
+   表再比行数。→ 复测：两表都在、fact=data（T19）。
+7. **中文输入误判** → 「无」在缺失词表里使有/无二值分组只剩一组、
+   组间检验为空；`2026年3月4日` 日期不解析、趋势 not_computable。
+   → 「无」移出缺失词（数值解析不受影响）；日期支持
+   `YYYY年M月D日` 与 `YYYY.MM.DD`。→ 复测：有/无两组均检验
+   （Welch p≈0）、中文日期产出趋势（T16）。
+8. **任务点名相关对被最强对挤掉、headline 答错问** → 任务问
+   weak_x~weak_y，v1 结论只有 Top6 强对、headline 回答 a1~b1。
+   → 相关结论先收任务点名对再按 |ρ| 补至 8 条；headline 按与问句
+   列名的重合度选证据结论；趋势变量取趋势问句点名的列。→ 复测：
+   headline 直接回答 weak_x~weak_y（T17）；样例趋势回到 yield_kg。
+9. **verify 放过篡改与空链** → 改 result.json 中结论 p_holm 后 v1
+   verify 仍 PASS；--work 指向空目录时空事件链「chain ok, 0
+   events」也 PASS。→ 新增 event_log_matches_result（result 的
+   event_log 必须与当前链的事件数/head 一致）、结论 event_seqs
+   必须落在链内、conclusion_numbers_match_artifacts（组间
+   p/effect、相关 ρ/q、回归 R²、分类平衡准确率、趋势斜率逐项对
+   artifacts 复算）。→ 复测：三类篡改均精确 FAIL（T18、T10）。
+10. **not_computable 节点无产物、契约字段落空** → 单测量列时
+    regression 字段为 null 且 regression.json 不存在；无失败节点时
+    失败分支字段落空。→ regression/classification/timeseries 的
+    提前返回统一写 ctx 记录 + 产物；semantic 层对
+    charts/statistics/profile/uncertainty/failure_branches 给诚实
+    not_computable/none 记录，build 与 verify 口径一致；fact 表
+    0 行时 status=partial。→ 复测：regression 字段为
+    not_computable 记录、unfilled 为空（T3 亦恢复 partial）。
+11. **大数据挂死** → 60k 行 v1 在 group_tests 无限挂起：ANOVA 与
+    Brown-Forsythe 对每个元素重算 mean/median（O(n²)），kNN CV
+    O(n²)、散点 SVG 无上限。→ 组均值/中位数预计算；分类 CV 超
+    3000 行走确定性分层子样本并披露 n_cv/n_total；散点绘制上限
+    2000 点（总数记录）；SQLite 读取上限 200000 行并披露截断。
+    → 复测：60k 行 44s 完成、VERIFY PASS、散点 SVG 132KB。
+12. **图表 PNG 预览缺失** → v1 只有直方图有 PNG，其余 7 类图
+    png_preview=None，与「SVG+PNG」声明不符。→ report_builder
+    新增 box/errorbar/scatter/heatmap/line 的 PNG 渲染（由各自
+    图表数据绘制），每图必有 PNG 预览。→ 复测：样例 11 图全有
+    PNG（T20）。
+13. **其余确证小缺陷** → 15 水平分组列被判 text（阈值放宽至
+    ≤30 且 ≤25% 非缺失）；预测变量上限按列序截断丢真驱动（改按
+    任务点名 + |Spearman| 排序，复测 driver 入选 R²=0.999）；
+    CSV 标题前导行被当表头、字段数不一致行静默截断（前导行跳过、
+    ragged 行计数披露）；清洗异常 row_index 在去重后漂移（改记
+    原始行号）；task 文本只认 task.md（扩 TASK.md/task.txt/
+    任务说明.md 与 case 的 task_description 等键）；verify 失败时
+    result.json 的 verification 字段过期（改为恒刷新）。复测均
+    见对抗性脚本 R17–R21 与 selftest 全绿。
+
+与 v1 的差异面：DAG 17 节点、产物类型、契约映射、统计方法与
+样例数据均未变；改动限于上述缺陷修复与既有产物内加固
+（verify 新增两项复算检查、run_log 增加状态字段、图表补 PNG
+预览）。样例结论由 18 条变 20 条（相关结论收点名对后补至 8
+条），其余头条数字不变。
+
+## v2 验收后小修复记录（2026-12-09，verify 交叉核对缺口，只加校验）
+
+缺陷 → 复现证据 → 修复 → 复测结果。改动限于 `verify` 新增交叉核对
+与畸形结构干净 FAIL，未改产物结构、统计逻辑、DAG 与结论合成。
+
+1. **result.json 内嵌统计副本与 artifacts 无交叉核对** → 干净目录
+   `--auto` 后（VERIFY PASS）把 `result.json` 的
+   `group_comparisons.tests[0].p_holm` 由 1.0 改为 0.999，
+   `verify` 仍 PASS、exit 0：既有
+   `conclusion_numbers_match_artifacts` 只核结论数字对 artifacts，
+   不核 result 内嵌的 group_comparisons/correlations 副本。
+   → 新增 `result_group_comparisons_match_artifact` 与
+   `result_correlations_match_artifact`：从磁盘读 artifact 文件，
+   逐变量/逐对核对 test、p_value、p_holm、effect_size、statistic、
+   estimate、显著性标记与 Pearson/Spearman r、p、BH q、n
+   （容差 1e-6），变量/配对集合须完全一致，not_computable 占位
+   归一化处理。→ 复测：p_holm 改 0.999 后精确 FAIL
+   `fertilizer_kg:p_holm`、exit 1；恢复后 PASS（T21）。
+2. **correlations 产物与清洗表无重算核对** → 把
+   `artifacts/correlations.json` 第一条 `pearson.r` 由 -0.211385
+   改为 0.123，`verify` 仍 PASS：结论核对只看 Spearman ρ/q，
+   Pearson 从未被复算。→ 新增
+   `correlations_recompute_from_cleaned` 与
+   `group_tests_recompute_from_cleaned`：从交付的
+   `artifacts/cleaned_<fact>.csv` 完整案例重算 Pearson/Spearman
+   r、p、n 与 BH q，以及组间检验（复用生产路径的
+   `run_group_test` + 秩检验恢复分支、Holm 校正、组 n/均值/
+   中位数），容差 1e-3。→ 复测：pearson.r 改 0.123 后两项
+   检查均 FAIL（recompute=-0.211385）；把 Spearman r 或组间
+   p_value 在 result 与 artifact 两份副本中一致改动时，副本
+   核对 PASS 而重算核对仍 FAIL（T22、T23）；恢复后 PASS。
+   对照组不变：改清洗表数值仍由 `headline_stats_recompute`
+   抓 FAIL（T10）。
+3. **畸形结构干净 FAIL** → result.json 不可解析、artifact JSON
+   损坏、correlations 被替换为字符串、p_holm 为字符串时，
+   verify 均以对应检查 FAIL + exit 1 结束，输出无 traceback
+   （result/artifact 读取与 verify_only 的工件加载均改为防御式，
+   结论与多重性循环对非 dict 条目做守卫）。→ 复测见 T24 与
+   干净目录埋错实测；误指目录 guard 复测仍 exit 3 且
+   result.json md5 不变（ab17dad7…）。
+
+复测汇总：干净目录主路径 `--auto` VERIFY PASS、exit 0（19 项
+检查全 PASS，事件链 head 仍为 93aea3dba641fa51）；
+`samples/selftest.py` 新增 T21–T24 共 8 条断言，全部 PASS
+（SELFTEST: ALL PASS）。样例 `samples/out/` 已按原裁剪清单
+刷新（verification.json 现含 19 项检查）。

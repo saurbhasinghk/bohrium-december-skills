@@ -3,8 +3,10 @@
 All samples are constructed. Sources in `sample/example-input/`
 are fictional placeholders about perovskite photovoltaics; no real
 novelty claim rests on them. Every number below is from a real run
-of `sample/selftest.py` (40 assertions, all passing) plus the
-engine's own 12-gate verify.
+of `sample/selftest.py` (66 assertions after the v3 round,
+all passing) plus the
+engine's own 18-gate verify (12 report-internal gates + 6
+result↔report cross-check gates added in v3).
 
 ## How this package differs from the sibling line (topic-evaluation)
 
@@ -169,3 +171,265 @@ Planted-defect hits, all asserted:
 - PDF mining covers the text layer (literal/hex strings,
   UTF-16BE, basic ToUnicode); scanned PDFs yield a named
   unreadable result, not invented text.
+
+## v2 conservative defect-fix round (2026-12-09)
+
+Scope discipline: defect fixes and in-artifact hardening only — no
+new artifact types, no structural redesign. The bundled sample's
+deliverables are unchanged by this round: v2 `report.json` and
+`fill.tsv` are byte-identical to v1 on the sample, `result.json`
+differs only in `case_id` key position (decisions 1/1/4, T1 EV
+3.1533, all numbers identical). The assertion suite grew from 40
+to 59 (`sample/selftest.py`, all passing); each fix below has a
+regression assertion. Method: pull the #31 statement criteria,
+audit the code against them, then run adversarial inputs (empty
+input, missing fields, boundary values, Chinese inputs,
+misdirected directories, tampered artifacts).
+
+### Defects found, reproduced, fixed, re-tested
+
+1. **Misdirected input silently destroyed a good result.**
+   Repro: run `auto` on the sample, then re-run with
+   `--case /nonexistent/case.json` (or an empty `{}` case) into
+   the same `--out-dir` → v1 overwrote `result.json` with
+   `case_id=UNKNOWN`, exit 0. Fix: overwrite guard — a degraded
+   run (unreadable case or zero topics mined) refuses (exit 2)
+   when the output dir already holds a good result, leaving
+   artifacts untouched. Retest: guard refuses, md5 of the good
+   `result.json` unchanged; fresh-dir runs unaffected.
+2. **Contract field `case_id` corrupted the delivered case_id;
+   meta fields broke verify.** Repro: add `case_id`, `problems`,
+   `sources` to the sample contract → v1 filled `case_id` with
+   the value_case list (token fallback matched "case") and listed
+   `problems`/`sources` as unfilled while writing non-null
+   values, so verify FAILed and `auto` exited 1 after writing
+   `result.json`. Fix: `case_id`/`problems`/`sources`/
+   `disposition_counts` are first-class facts; `case_id` is
+   written last and preserved verbatim. Retest: real case_id
+   kept, verify PASS, exit 0.
+3. **Nonzero exit after artifacts written.** Same repro as (2):
+   v1 `auto` returned the internal verify rc (1) although
+   `result.json` was delivered. Fix: `auto`/`build` exit 0 once
+   artifacts are written (the `SELF_CHECK` line carries the
+   verdict); `verify` mode keeps FAIL → exit 1.
+4. **Dict-style contract fields crashed the run.** Repro:
+   `output_contract.fields = [{"name": "选题评估"}, …]` → v1
+   `TypeError: unhashable type: 'dict'`, no artifacts. Fix:
+   field entries may be strings or dicts (`name`/`field`/`key`/
+   `title`/`id`); empty field lists fall back to defaults.
+   Retest: dict-style fields + BOM case.json parse cleanly.
+5. **BOM case.json became UNKNOWN.** Repro: prepend a UTF-8 BOM
+   to the sample `case.json` → v1 `case_id=UNKNOWN`, contract
+   lost. Fix: decode with `utf-8-sig` (case read, materials,
+   fill). Retest: case_id and contract intact.
+6. **Crash on non-object JSON.** Repro: top-level list
+   `case.json` → v1 `AttributeError`, no artifacts; a JSON
+   material whose top level is a string crashed record mining
+   the same way. Fix: non-dict case becomes an honest partial
+   (materials still mined); non-list/dict JSON materials yield
+   no records instead of crashing. Retest: artifacts produced,
+   status partial.
+7. **Textless PDF silently skipped.** Repro: add an image-only
+   PDF → v1 reported no problem at all (contradicting the
+   documented "named unreadable result"). Fix: PDFs with no
+   extractable text layer are named in `problems`. Retest:
+   problem named, artifacts still produced.
+8. **Sources inside task.md never mined.** Repro: single-file
+   case with `## S1 …` records inside `task.md` → v1
+   records=0, every novelty `cannot_assess`. Fix: task.md
+   chunks with S-headings, `[n]` references, or source-section
+   headings are mined as records (topic/task chunks stay
+   excluded). Retest: 1 record mined, covered delta detected.
+9. **Inline case.json sources never mined.** Repro: `sources`
+   list inside `case.json` → v1 records=0. Fix: inline
+   `sources`/`records`/`literature` lists are mined as records
+   with year provenance. Retest: record mined, year 2024,
+   novelty assessed.
+10. **Budget in task.md missed when a constraints file exists.**
+    Repro: budget sentence only in `task.md`, `constraints.md`
+    present without a budget → v1 fell back to summed advance
+    cost. Fix: constraint sections in any file are collected,
+    and the budget search covers budget sentences anywhere
+    (constraint sentences first; a year next to the word
+    "budget" is not a budget). Retest: budget 2.0 parsed.
+11. **Year provenance used the minimum cited year.** Repro:
+    record "## S9 New method (2024) … improves over the 2019
+    baseline" → v1 year=2019, so a covering 2024 paper would be
+    attributed to 2019. Fix: record year = title-line year, else
+    first year in text order. Retest: 2024. (The v1 selftest
+    assertion enshrining min-year was corrected.)
+12. **A negated sentence killed a later genuine delta.** Repro:
+    prepend "We do not propose a new method for data
+    collection." to T1's delta → v1 `delta_type=none_found`,
+    abandon. Fix: negation claims no delta only when no
+    grounded delta sentence follows. Retest: T1 advances.
+13. **Topic-specific contradictions sank unrelated topics.**
+    Repro: constraints reject the animal study's ethics
+    approval → v1 marked the unrelated materials topic's ethics
+    premise `missing` → abandon (the ≥2-token guard covered
+    only data/compute/equipment, and only for availability).
+    Fix: contradiction binding is specificity-first for every
+    premise type — a sentence whose distinctive vocabulary
+    belongs to other topics' premise sentences never binds;
+    otherwise binding needs in-topic statement, ≥2 shared
+    distinctive tokens, global scope, or a generic phrasing.
+    Retest: animal topic `missing`, materials topic untouched;
+    sample T3/T5 still bind, T1 still evidenced.
+14. **fill.tsv round-trip silently dropped numeric overrides.**
+    Repro: append `T1 resource_cost 1.5`, `T4 novelty 5`,
+    mitigation text → v1 `build` rewrote fill.tsv without those
+    lines and recomputed with defaults (the v1 "optimistic
+    overrides cannot rescue a covered delta" check passed
+    vacuously). Fix: `write_fill` re-emits every agent-supplied
+    field. Retest: cost 1.5 and custom mitigation survive.
+15. **Invalid overrides silently upgraded premises / corrupted
+    pricing.** Repro (reachable once (14) is fixed):
+    `premise_data_access=ok` flipped T3 to advance;
+    `delta_type=banana` was kept verbatim; `resource_cost=-5`
+    and a `novelty=5` override with zero source records would
+    price/invent from nothing. Fix: premise statuses and
+    delta types are whitelisted (invalid → draft kept), cost
+    must be finite and > 0, numeric overrides must be finite,
+    and a novelty override is ignored when no source records
+    exist (cannot_assess is preserved). Retest: T3 stays
+    abandon, cannot_assess kept.
+16. **Space-separated fill lines silently ignored.** Repro:
+    `T4 variables The outcome variable is …` (spaces, no tabs)
+    → v1 kept the gap with no signal. Fix: whitespace fallback
+    parsing for known fields. Retest: gap closed.
+17. **Chinese contract variants left null despite content.**
+    Repro: add 选题定义 / 文献比较 / 资源前提 / 证据回链 → v1
+    unfilled. Fix: alias additions plus token-overlap fallback
+    scored against alias names (CJK bigrams), not only English
+    fact keys; the planted `journal_submission_id` still stays
+    null. Retest: all four fill.
+18. **Skipped material yet status=completed.** Repro: fully
+    fillable contract + an unsupported `.xlsx` → v1
+    `status=completed` (precedence bug: `partial_reasons or
+    problems and not computed`). Fix: any recorded problem
+    forces `partial`. Retest: partial with the problem named.
+19. **verify crashed on tampered artifacts.** Repro: set
+    `portfolio.selected=["T99"]` → v1 `StopIteration` traceback
+    instead of FAIL. Fix: defensive checks (missing ids /
+    scenarios FAIL cleanly). Retest: `SELF_CHECK: FAIL`, exit 1,
+    no traceback. EV tampering (99.99) still FAILs the EV gate.
+20. **Chinese cue brittleness (found by a full Chinese case).**
+    Repro: Chinese end-to-end case → v1 left T1 at revise:
+    "无需伦理审批" missed the ethics ok-cue "无需审批", and
+    "卤化物迁移动力学" (halide-migration physics) fired the
+    scenario-transfer cue "迁移", capping novelty; screening
+    counts "检出500条，初筛120条，纳入2条" were missed and the
+    query regex swallowed the counts. Fix: ethics ok-cues
+    （无需伦理 etc.), transfer cues tightened to 迁移到/迁移至/
+    场景迁移 (bare 迁移/用于 dropped), screening cues
+    （初筛/检出/纳入/筛查） and query stop at 。；. Retest: ZH
+    T1 advance, T2 covered by the 2024 source → abandon,
+    screening 500/120/2 mined.
+
+### v2 retest summary (real runs)
+
+- `sample/selftest.py`: 59 assertions, ALL PASS (40 v1
+  assertions kept, year assertion corrected per defect 11, 19
+  v2 regression assertions added).
+- Clean-directory main path (SKILL.md command, fresh /tmp
+  output/work dirs): exit 0, `SELF_CHECK: PASS`, contract
+  fields all present, only the planted `journal_submission_id`
+  null and listed, case_id consistent, disposition 1/1/4.
+- Misdirected-directory guard: refused with exit 2, good
+  `result.json` md5 unchanged.
+- Tamper: EV edited to 99.99 → verify FAILs the EV gate,
+  exit 1.
+- Sample invariance vs v1: `report.json` and `fill.tsv`
+  byte-identical; `result.json` identical except `case_id`
+  key position. No artifact types added or removed; the
+  pipeline shape (mine → price → gate → select), decision
+  vocabulary, EV formula and milestone structure are unchanged.
+
+## v3 cross-check fix round (2026-12-09)
+
+Scope discipline: one leftover defect from the v2 acceptance
+review, validation only — no artifact structure, decision
+logic, EV formula or pipeline change.
+
+### Defect: verify could not see result.json drift
+
+`verify` recomputed everything from `report.json` alone (EV
+recomputation, ranking recomputation, budget compliance all
+read `report.json`), and never compared the derived fields of
+the delivered `result.json` against that recomputation. A
+replay agent that hand-edited `result.json` after `build`
+would drift silently.
+
+Reproduction (pre-fix, clean /tmp dirs, SKILL.md main path):
+`auto` on the sample → exit 0, `SELF_CHECK: PASS`. Then edit
+`/app/output/result.json`: set `情景期望值[0].expected_value`
+to 99.99 and append `"T99"` to `排名`, then run
+`portfolio_eval.py verify` → **still `SELF_CHECK: PASS`,
+exit 0** (all 12 gates green). Control: the same 99.99 edit
+in `report.json` FAILs the EV recompute gate with exit 1 —
+that side already worked and is untouched.
+
+### Fix
+
+`verify` gains six result↔report cross-check gates (18 gates
+total). Every expected value is recomputed from `report.json`
+topics, never copied from `result.json`:
+
+- **result EV matches report recomputation** — every
+  per-topic list in `result.json` carrying `expected_value`
+  (情景期望值 / 选题评估 / 决策依据， located by contract alias
+  plus structural scan, so token-filled field names and
+  minimal contracts are covered) must cover exactly the
+  report topic ids, and each `expected_value` must match the
+  EV recomputed from the report scenarios (tolerance 0.01);
+  `ev_per_cost`, `p_success` and per-scenario
+  probability/payoff are compared where stated.
+- **result ranking matches report recomputation** — the
+  排名 field, nested portfolio/alternatives rankings, and any
+  top-level topic-id list must equal the ranking recomputed
+  from report topics (order and membership; an appended
+  `T99` fails).
+- **result selected matches report recomputation** — every
+  `selected` list in `result.json` must equal the selection
+  recomputed from report topics under the report budget;
+  `fallback_topic`, `budget_spent` and `budget` are compared
+  where stated.
+- **result disposition_counts matches report recomputation**
+  — `disposition_counts`, nested `counts`, and per-decision
+  id lists （推荐） must equal the counts recomputed from
+  report decisions.
+- **result decisions match report** — every per-topic
+  `decision` stated in `result.json` must cover all topics
+  and match the report decision.
+- **result case_id matches report**.
+
+Any mismatch FAILs that gate and `verify` exits 1. The whole
+cross-check block is defensive: malformed shapes FAIL
+cleanly, never traceback (v2 defect-19 discipline kept).
+
+### Retest (real runs)
+
+- Clean-directory main path: exit 0, all 18 gates PASS.
+- Planted-error matrix on `result.json` (13 cases, each
+  restored afterwards): EV→99.99 FAIL exit 1; ranking append
+  `T99` FAIL; ranking order swapped FAIL; `selected`→`["T3"]`
+  FAIL; `disposition_counts.advance`→99 FAIL; decision flip
+  in 选题评估 FAIL; EV entry deleted FAIL; scenario payoff
+  tampered FAIL; `case_id` tampered FAIL; combined EV+T99
+  (the acceptance repro) FAIL on both gates; restored file
+  PASS exit 0. Control: `report.json` EV→99.99 still FAILs
+  the original EV gate, exit 1.
+- Misdirected-directory guard retest: `--case` pointing at a
+  nonexistent file into the good output dir → refused,
+  exit 2, `result.json` md5 unchanged.
+- No false positives: minimal contract （选题评估+status
+  only), English contract field names, and a zero-topics
+  partial all verify PASS; an EV tamper inside 选题评估
+  under the minimal contract still FAILs (structural scan).
+- `sample/selftest.py`: 66 assertions, ALL PASS (59 kept, 7
+  v3 cross-check regressions added: untouched PASS, EV
+  99.99 FAIL, ranking swap FAIL, ranking +T99 FAIL, selected
+  FAIL, counts FAIL, restored PASS).
+- Sample invariance vs v2: `result.json`, `report.json` and
+  `fill.tsv` byte-identical (md5-checked) — validation only,
+  no artifact or decision change.

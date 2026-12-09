@@ -260,10 +260,10 @@
       "status": "passed",
       "has_recovery_branch": false,
       "detail": {
-        "conclusions": 18,
+        "conclusions": 20,
         "grades": {
           "moderate": 4,
-          "weak": 10,
+          "weak": 12,
           "strong": 4
         }
       }
@@ -292,7 +292,7 @@
       "status": "passed",
       "has_recovery_branch": false,
       "detail": {
-        "report_chars": 11443,
+        "report_chars": 12297,
         "sections": 9
       }
     }

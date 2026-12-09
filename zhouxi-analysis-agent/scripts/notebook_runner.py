@@ -16,8 +16,11 @@ from dag_engine import Dag, Node
 import stats_core as S
 import report_builder as R
 
-VERSION = "zhouxi-event-notebook-1.0"
-MISS_TOKENS = {"", "na", "n/a", "null", "none", "nan", "-", "--", "?", "missing", "缺失", "无"}
+VERSION = "zhouxi-event-notebook-1.1"
+# NOTE: "无" is deliberately NOT a missing token: in Chinese research tables
+# 有/无 is a legitimate binary category; numeric parsing already maps any
+# non-numeric cell to None, so numeric missing handling is unaffected.
+MISS_TOKENS = {"", "na", "n/a", "null", "none", "nan", "-", "--", "?", "missing", "缺失"}
 
 # ---------------- IO helpers ----------------
 def read_bytes(path):
@@ -55,14 +58,16 @@ def is_missing(v):
     if isinstance(v, float) and math.isnan(v): return True
     return str(v).strip().lower() in MISS_TOKENS
 
-DATE_RE = re.compile(r"^(\d{4})[-/](\d{1,2})[-/](\d{1,2})")
-DATE_RE2 = re.compile(r"^(\d{4})[-/](\d{1,2})$")
+DATE_RE = re.compile(r"^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})")
+DATE_RE2 = re.compile(r"^(\d{4})[-/.](\d{1,2})$")
+DATE_CN_RE = re.compile(r"^(\d{4})年(\d{1,2})月(?:(\d{1,2})日)?")
 def parse_date(v):
     if v is None: return None
     s = str(v).strip()
-    m = DATE_RE.match(s)
+    m = DATE_RE.match(s) or DATE_CN_RE.match(s)
     if m:
-        y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        y, mo = int(m.group(1)), int(m.group(2))
+        d = int(m.group(3)) if m.group(3) else 1
         if 1 <= mo <= 12 and 1 <= d <= 31: return (y, mo, d, s[:10])
         return None
     m = DATE_RE2.match(s)
@@ -80,17 +85,39 @@ def load_case(case_path):
             case = {"_case_parse_error": str(e)}
     return case
 
+def case_problems(case_path, case):
+    """Honest case-file problems; a missing/broken case must never look complete."""
+    probs = []
+    if not case_path or not os.path.exists(case_path):
+        probs.append(f"case 文件不存在（{case_path}），case_id 与 output_contract 无从读取")
+    elif case.get("_case_parse_error"):
+        probs.append(f"case 文件解析失败：{case['_case_parse_error']}")
+    else:
+        if not (case.get("case_id") or case.get("id") or case.get("caseId") or case.get("caseID")):
+            probs.append("case 文件缺少 case_id")
+        if not contract_fields(case):
+            probs.append("case 文件缺少 output_contract 字段清单")
+    return probs
+
+def _contract_from_list(v):
+    out = []
+    for item in v:
+        if isinstance(item, str): out.append(item)
+        elif isinstance(item, dict):
+            out.append(item.get("field") or item.get("name") or item.get("key") or str(item))
+    return out
+
 def contract_fields(case):
     for key in ("output_contract", "outputContract", "contract", "required_outputs", "outputs"):
         v = case.get(key)
         if isinstance(v, list):
-            out = []
-            for item in v:
-                if isinstance(item, str): out.append(item)
-                elif isinstance(item, dict):
-                    out.append(item.get("field") or item.get("name") or item.get("key") or str(item))
+            out = _contract_from_list(v)
             if out: return out
         if isinstance(v, dict) and v:
+            for sub in ("fields", "required", "items"):
+                if isinstance(v.get(sub), list):
+                    out = _contract_from_list(v[sub])
+                    if out: return out
             return list(v.keys())
     return []
 
@@ -99,17 +126,35 @@ def rows_from_delimited(text, delim):
     rdr = csv.reader(io.StringIO(text), delimiter=delim)
     rows = [r for r in rdr]
     if not rows: return [], []
-    header = [h.strip() or f"col_{i+1}" for i, h in enumerate(rows[0])]
+    # title/preamble line: a lone first line followed by a real multi-field
+    # header is a document title, not the header row
+    start = 0
+    while start + 1 < len(rows) and len(rows[start]) <= 1 and len(rows[start + 1]) > 1 \
+            and rows[start] and rows[start][0].strip():
+        start += 1
+    header = [h.strip() or f"col_{i+1}" for i, h in enumerate(rows[start])]
     # de-duplicate header names deterministically
     seen = Counter(); hdr = []
     for h in header:
         seen[h] += 1
         hdr.append(h if seen[h] == 1 else f"{h}__{seen[h]}")
     out = []
-    for r in rows[1:]:
+    for r in rows[start + 1:]:
         if not r or all(not c.strip() for c in r): continue
         out.append({hdr[i]: (r[i].strip() if i < len(r) else "") for i in range(len(hdr))})
     return hdr, out
+
+def ragged_count(text, delim):
+    """Rows whose field count differs from the header (silent-truncation guard)."""
+    rdr = csv.reader(io.StringIO(text), delimiter=delim)
+    rows = [r for r in rdr if r and any(c.strip() for c in r)]
+    if len(rows) < 2: return 0
+    start = 0
+    while start + 1 < len(rows) and len(rows[start]) <= 1 and len(rows[start + 1]) > 1 \
+            and rows[start][0].strip():
+        start += 1
+    n = len(rows[start])
+    return sum(1 for r in rows[start + 1:] if len(r) != n)
 
 def load_xlsx(path):
     """Minimal XLSX reader (shared strings + inline strings, first-pass)."""
@@ -121,23 +166,35 @@ def load_xlsx(path):
             xml = z.read("xl/sharedStrings.xml").decode("utf-8", "ignore")
             shared = [re.sub(r"<[^>]+>", "", m) for m in re.findall(r"<si>(.*?)</si>", xml, re.S)]
         sheets = [n for n in names if re.match(r"xl/worksheets/sheet\d+\.xml", n)]
+        def col_index(ref):
+            m = re.match(r"([A-Z]+)", ref or "")
+            if not m: return None
+            n = 0
+            for ch in m.group(1): n = n * 26 + (ord(ch) - 64)
+            return n - 1
         for si, sn in enumerate(sorted(sheets)):
             xml = z.read(sn).decode("utf-8", "ignore")
             grid = []
             for row_xml in re.findall(r"<row[^>]*>(.*?)</row>", xml, re.S):
+                # XLSX omits empty cells; position comes from the r="C5"
+                # reference, never from cell order (sparse rows must not shift)
                 cells = []
-                for cm in re.finditer(r'<c[^>]*?(?:\st="(\w+)")?[^>]*>(.*?)</c>', row_xml, re.S):
-                    typ, inner = cm.group(1), cm.group(2)
+                for cm in re.finditer(r'<c\s+([^>]*)>(.*?)</c>', row_xml, re.S):
+                    attrs, inner = cm.group(1), cm.group(2)
+                    tm = re.search(r'\st="(\w+)"', attrs); typ = tm.group(1) if tm else None
+                    rm = re.search(r'(?:^|\s)r="([A-Z]+\d+)"', attrs)
+                    ci = col_index(rm.group(1)) if rm else len(cells)
                     vm = re.search(r"<v>(.*?)</v>", inner, re.S)
                     im = re.search(r"<is>.*?<t[^>]*>(.*?)</t>", inner, re.S)
-                    if im: cells.append(re.sub(r"<[^>]+>", "", im.group(1)))
+                    if im: val = re.sub(r"<[^>]+>", "", im.group(1))
                     elif vm:
                         val = vm.group(1)
                         if typ == "s":
                             try: val = shared[int(val)]
                             except Exception: pass
-                        cells.append(val)
-                    else: cells.append("")
+                    else: val = ""
+                    while len(cells) <= ci: cells.append("")
+                    cells[ci] = val
                 if cells: grid.append(cells)
             if grid:
                 hdr = [str(h).strip() or f"col_{i+1}" for i, h in enumerate(grid[0])]
@@ -145,6 +202,18 @@ def load_xlsx(path):
                 for h in hdr:
                     seen[h] += 1; hdr2.append(h if seen[h] == 1 else f"{h}__{seen[h]}")
                 rows = [{hdr2[i]: (r[i] if i < len(r) else "") for i in range(len(hdr2))} for r in grid[1:]]
+                # Excel serial dates: a date-named column of serial-range
+                # numbers is dates, not measurements (epoch 1899-12-30)
+                import datetime as _dt
+                for h in hdr2:
+                    if re.search(r"date|time|日期|时间|日$", h, re.I):
+                        vals = [r.get(h, "") for r in rows]
+                        nums = [parse_number(v) for v in vals if str(v).strip()]
+                        if nums and all(v is not None and 20000 <= v <= 80000 for v in nums):
+                            for r in rows:
+                                v = parse_number(r.get(h, ""))
+                                if v is not None:
+                                    r[h] = (_dt.date(1899, 12, 30) + _dt.timedelta(days=int(v))).isoformat()
                 tables[f"sheet{si+1}"] = (hdr2, rows)
     return tables
 
@@ -186,7 +255,9 @@ def column_roles(cols, rows):
                 role = "identifier"
             else:
                 role = "measurement"
-        elif uniq <= 12 and len(nonmiss) >= 5:
+        elif len(nonmiss) >= 5 and (uniq <= 12 or (uniq <= 30 and uniq <= 0.25 * len(nonmiss))):
+            # repeated-level columns (e.g. 15 sites) are categorical even
+            # beyond 12 levels; near-unique free text stays text
             role = "categorical"
         else:
             role = "text"
@@ -233,19 +304,24 @@ def build_context(args):
     ctx = Ctx()
     ctx.args = args
     ctx.case = load_case(args.case)
-    ctx.case_id = ctx.case.get("case_id") or ctx.case.get("id") or "unknown-case"
+    ctx.case_id = ctx.case.get("case_id") or ctx.case.get("id") or ctx.case.get("caseId") or ctx.case.get("caseID") or "unknown-case"
     ctx.contract = contract_fields(ctx.case)
+    ctx.case_problems = case_problems(args.case, ctx.case)
     ctx.out = args.out; ctx.work = args.work; ctx.input_dir = args.input_dir
     os.makedirs(ctx.out, exist_ok=True); os.makedirs(ctx.work, exist_ok=True)
     os.makedirs(os.path.join(ctx.out, "artifacts"), exist_ok=True)
     os.makedirs(os.path.join(ctx.out, "artifacts", "charts"), exist_ok=True)
     ctx.store = EventStore(os.path.join(ctx.work, "events.jsonl"))
     ctx.task_text = ""
-    tp = os.path.join(args.input_dir, "task.md")
-    if os.path.exists(tp):
-        ctx.task_text = read_bytes(tp).decode("utf-8", "ignore")
-    elif ctx.case.get("task"):
-        ctx.task_text = str(ctx.case["task"])
+    for cand in ("task.md", "TASK.md", "task.txt", "任务.md", "任务说明.md", "task_description.md"):
+        tp = os.path.join(args.input_dir, cand)
+        if os.path.exists(tp):
+            ctx.task_text = read_bytes(tp).decode("utf-8", "ignore")
+            break
+    if not ctx.task_text:
+        for key in ("task", "task_description", "prompt", "instruction", "description"):
+            if ctx.case.get(key):
+                ctx.task_text = str(ctx.case[key]); break
     ctx.tables = {}; ctx.inventory = []; ctx.dictionary = {}
     ctx.cleaned = {}; ctx.cleaning = {}; ctx.profile = {}
     ctx.conclusions = []; ctx.limitations = []; ctx.charts = []; ctx.report_text = ""
@@ -253,6 +329,9 @@ def build_context(args):
     ctx.classification = {}; ctx.timeseries = {}; ctx.sensitivity = {}; ctx.assumptions = {}
     ctx.coverage = []; ctx.headline = []; ctx.uncertainty = {}; ctx.chart_map = []
     ctx.anomalies = []; ctx.joins = []; ctx.independence_warnings = []; ctx.grouping = None; ctx.target = None
+    ctx.fact = ""  # always defined: no-table runs must still deliver a partial result
+    for prob in ctx.case_problems:
+        ctx.limitations.append(f"case 问题：{prob}。")
     ctx.agent_notes = {}
     anp = os.path.join(ctx.work, "agent_notes.json")
     if os.path.exists(anp):
@@ -279,6 +358,13 @@ def add_conclusion(ctx, kind, claim, numbers, method, rationale, event_seqs, gra
     return c
 
 # ---- DAG node implementations ----
+def uniq_table_name(ctx, base):
+    """Same-basename files in different folders must not overwrite each other."""
+    name = base or "table"; i = 2
+    while name in ctx.tables:
+        name = f"{base}__{i}"; i += 1
+    return name
+
 def n_ingest(ctx):
     files = []
     for root, _, fns in os.walk(ctx.input_dir):
@@ -303,14 +389,21 @@ def n_ingest(ctx):
                 txt, enc, bad = decode_text(data)
                 delim = "\t" if ext in (".tsv", ".tab") else sniff_delim(txt)
                 hdr, rows = rows_from_delimited(txt, delim)
-                if hdr and rows:
-                    name = re.sub(r"[^0-9A-Za-z_\u4e00-\u9fff]", "_", os.path.splitext(os.path.basename(p))[0])
+                ragged = ragged_count(txt, delim)
+                if ragged:
+                    entry["ragged_rows"] = ragged
+                    ctx.limitations.append(f"表 {rel} 有 {ragged} 行字段数与表头不一致，缺字段按空、超字段已截断并在此披露。")
+                if hdr and rows and ext in (".txt", ".dat") and len(hdr) < 2:
+                    # a single-column text file is prose notes, not a data table
+                    entry.update(kind="document", note="single-column text treated as document, not a table")
+                elif hdr and rows:
+                    name = uniq_table_name(ctx, re.sub(r"[^0-9A-Za-z_\u4e00-\u9fff]", "_", os.path.splitext(os.path.basename(p))[0]))
                     ctx.tables[name] = {"columns": hdr, "rows": rows, "source": rel,
                                         "encoding": enc, "corrupt_chars": bad, "delimiter": delim}
                     entry.update(kind="table", table=name, rows=len(rows), columns=hdr, encoding=enc, corrupt_chars=bad)
                     ntab += 1
                 elif hdr:
-                    name = re.sub(r"[^0-9A-Za-z_\u4e00-\u9fff]", "_", os.path.splitext(os.path.basename(p))[0])
+                    name = uniq_table_name(ctx, re.sub(r"[^0-9A-Za-z_\u4e00-\u9fff]", "_", os.path.splitext(os.path.basename(p))[0]))
                     ctx.tables[name] = {"columns": hdr, "rows": [], "source": rel, "encoding": enc, "corrupt_chars": bad}
                     entry.update(kind="table_empty", table=name, rows=0, columns=hdr, encoding=enc)
                     ctx.limitations.append(f"表 {rel} 只有表头、无数据行，相关分析记为 not_computable。")
@@ -320,7 +413,7 @@ def n_ingest(ctx):
                 tabs = load_xlsx(p)
                 for sn, (hdr, rows) in tabs.items():
                     name = f"{os.path.splitext(os.path.basename(p))[0]}_{sn}"
-                    name = re.sub(r"[^0-9A-Za-z_\u4e00-\u9fff]", "_", name)
+                    name = uniq_table_name(ctx, re.sub(r"[^0-9A-Za-z_\u4e00-\u9fff]", "_", name))
                     ctx.tables[name] = {"columns": hdr, "rows": rows, "source": rel, "encoding": "xlsx"}
                     ntab += 1
                 entry.update(kind="xlsx", sheets=list(tabs.keys()))
@@ -331,10 +424,13 @@ def n_ingest(ctx):
                 sql_log = []
                 for typ, nm, sql in objs:
                     cols = [r[1] for r in cur.execute(f'PRAGMA table_info("{nm}")').fetchall()]
-                    rows = cur.execute(f'SELECT * FROM "{nm}"').fetchall()
-                    sql_log.append(f'SELECT * FROM "{nm}";  -- {len(rows)} rows')
+                    total = cur.execute(f'SELECT COUNT(*) FROM "{nm}"').fetchone()[0]
+                    rows = cur.execute(f'SELECT * FROM "{nm}" LIMIT 200000').fetchall()
+                    sql_log.append(f'SELECT * FROM "{nm}" LIMIT 200000;  -- {len(rows)} of {total} rows')
+                    if total > len(rows):
+                        ctx.limitations.append(f"SQLite 表 {nm} 共 {total} 行，超出 200000 行上限，本次分析基于前 {len(rows)} 行并在此披露。")
                     rdicts = [{cols[i]: ("" if v is None else str(v)) for i, v in enumerate(r)} for r in rows]
-                    name = re.sub(r"[^0-9A-Za-z_\u4e00-\u9fff]", "_", nm)
+                    name = uniq_table_name(ctx, re.sub(r"[^0-9A-Za-z_\u4e00-\u9fff]", "_", nm))
                     ctx.tables[name] = {"columns": cols, "rows": rdicts, "source": rel, "encoding": "sqlite", "sql_schema": sql}
                     ntab += 1
                 con.close()
@@ -355,7 +451,7 @@ def n_ingest(ctx):
                     for k in r:
                         if k not in cols: cols.append(k)
                 rows = [{c: ("" if r.get(c) is None else str(r.get(c))) for c in cols} for r in flat]
-                name = re.sub(r"[^0-9A-Za-z_\u4e00-\u9fff]", "_", os.path.splitext(os.path.basename(p))[0])
+                name = uniq_table_name(ctx, re.sub(r"[^0-9A-Za-z_\u4e00-\u9fff]", "_", os.path.splitext(os.path.basename(p))[0]))
                 if rows:
                     ctx.tables[name] = {"columns": cols, "rows": rows, "source": rel, "encoding": enc}
                     entry.update(kind="table", table=name, rows=len(rows), columns=cols); ntab += 1
@@ -379,7 +475,7 @@ def n_ingest_recovery(ctx, exc):
                 txt = read_bytes(p).decode("latin-1")
                 hdr, rows = rows_from_delimited(txt, sniff_delim(txt))
                 if hdr and rows:
-                    name = "recovered_" + re.sub(r"[^0-9A-Za-z_]", "_", os.path.splitext(fn)[0])
+                    name = uniq_table_name(ctx, "recovered_" + re.sub(r"[^0-9A-Za-z_]", "_", os.path.splitext(fn)[0]))
                     ctx.tables[name] = {"columns": hdr, "rows": rows, "source": fn, "encoding": "latin-1(recovery)"}
     if not ctx.tables:
         ctx.limitations.append("输入中无可解析表格：交付 partial 结果并说明缺口。")
@@ -426,7 +522,13 @@ def n_dictionary(ctx):
 
 def n_align_join(ctx):
     # cross-table key alignment by exact name + value containment; join dims onto largest fact
-    names = sorted(ctx.tables, key=lambda k: -len(ctx.tables[k]["rows"]))
+    if not ctx.tables:
+        wjson(ctx, "artifacts/field_alignment.json", {"fact_table": "", "joins": [],
+              "status": "not_computable", "reason": "no parseable tables"})
+        return {"_status": "not_computable", "reason": "no parseable tables"}
+    # fact table: prefer multi-column tables, then most rows (a 1-column
+    # notes table must never become the analysis fact)
+    names = sorted(ctx.tables, key=lambda k: (len(ctx.tables[k]["columns"]) >= 2, len(ctx.tables[k]["rows"])), reverse=True)
     ctx.fact = names[0]
     joins = []
     if len(names) > 1:
@@ -469,7 +571,7 @@ def n_align_join(ctx):
 def n_clean(ctx):
     anomalies = []
     for name, t in ctx.tables.items():
-        rows = t["rows"]; seen = {}; kept = []; excluded = Counter()
+        rows = t["rows"]; seen = {}; kept = []; kept_idx = []; excluded = Counter()
         for i, r in enumerate(rows):
             key = tuple(str(r.get(c, "")) for c in t["columns"])
             if key in seen:
@@ -477,8 +579,9 @@ def n_clean(ctx):
                 anomalies.append({"table": name, "row_index": i, "code": "DUP_EXACT",
                                   "detail": f"exact duplicate of row {seen[key]}"})
                 continue
-            seen[key] = i; kept.append(dict(r))
-        # flags (kept, not deleted)
+            seen[key] = i; kept.append(dict(r)); kept_idx.append(i)
+        # flags (kept, not deleted); row_index always refers to the ORIGINAL
+        # source row so flags trace back to the raw table
         flags = []
         for c in t["columns"]:
             vals = [parse_number(r.get(c)) for r in kept]
@@ -487,14 +590,14 @@ def n_clean(ctx):
                 d = S.describe(nums); lo, hi = d["iqr_fences"]
                 for i, v in enumerate(vals):
                     if v is not None and (v < lo or v > hi):
-                        flags.append({"table": name, "row_index": i, "column": c, "value": v,
+                        flags.append({"table": name, "row_index": kept_idx[i], "column": c, "value": v,
                                       "code": "OUTLIER_IQR_FLAG", "fences": [lo, hi], "action": "flagged_kept"})
             ent = ctx.dictionary.get(c)
             if ent and ent.get("valid_range"):
                 lo, hi = ent["valid_range"]
                 for i, v in enumerate(vals):
                     if v is not None and (v < lo or v > hi):
-                        flags.append({"table": name, "row_index": i, "column": c, "value": v,
+                        flags.append({"table": name, "row_index": kept_idx[i], "column": c, "value": v,
                                       "code": "RANGE_VIOLATION", "valid_range": [lo, hi], "action": "flagged_kept"})
             nmiss = sum(1 for r in kept if is_missing(r.get(c)))
             if nmiss:
@@ -525,9 +628,9 @@ def n_clean(ctx):
         [ev], {"conservation_ok": True})
     return {"tables": ctx.cleaning}
 
-def fact_rows(ctx): return ctx.cleaned[ctx.fact]
-def fact_cols(ctx): return ctx.tables[ctx.fact]["columns"]
-def fact_roles(ctx): return ctx.tables[ctx.fact]["roles"]
+def fact_rows(ctx): return ctx.cleaned.get(ctx.fact, [])
+def fact_cols(ctx): return ctx.tables.get(ctx.fact, {}).get("columns", [])
+def fact_roles(ctx): return ctx.tables.get(ctx.fact, {}).get("roles", {})
 
 def pick_grouping(ctx):
     rows = fact_rows(ctx); roles = fact_roles(ctx)
@@ -536,8 +639,12 @@ def pick_grouping(ctx):
         m = exact_col_match(str(override), fact_cols(ctx))
         if m: return m
     mentioned = mentioned_cols(ctx.task_text, fact_cols(ctx))
-    for c in mentioned:
-        if roles[c]["role"] == "categorical": return c
+    # among task-mentioned categoricals prefer the one named earliest in the
+    # task text (the comparison subject is usually named first)
+    low = ctx.task_text.lower()
+    mentioned_cat = [c for c in mentioned if roles[c]["role"] == "categorical"]
+    if mentioned_cat:
+        return min(mentioned_cat, key=lambda c: low.find(c.lower()))
     cands = [c for c in fact_cols(ctx) if roles[c]["role"] == "categorical"]
     if not cands: return None
     # prefer low-cardinality balanced grouping
@@ -595,6 +702,10 @@ def n_profile(ctx):
 
 def n_describe(ctx):
     rows = fact_rows(ctx); roles = fact_roles(ctx)
+    if not ctx.fact:
+        ctx.describe = {"status": "not_computable", "reason": "no fact table"}
+        wjson(ctx, "artifacts/describe.json", ctx.describe)
+        return {"_status": "not_computable", "reason": "no fact table"}
     desc = {}
     for c in fact_cols(ctx):
         if roles[c]["role"] == "measurement":
@@ -615,6 +726,11 @@ def n_describe(ctx):
 
 def n_assumptions(ctx):
     rows = fact_rows(ctx); roles = fact_roles(ctx)
+    if not ctx.fact:
+        ctx.assumptions = {"per_column": {}, "independence_warnings": [],
+              "status": "not_computable", "reason": "no fact table"}
+        wjson(ctx, "artifacts/assumptions.json", ctx.assumptions)
+        return {"_status": "not_computable", "reason": "no fact table"}
     assum = {"per_column": {}, "independence_warnings": ctx.independence_warnings}
     for c in fact_cols(ctx):
         if roles[c]["role"] == "measurement":
@@ -743,7 +859,13 @@ def n_correlations(ctx):
     ctx.correlations = pairs
     wjson(ctx, "artifacts/correlations.json", pairs)
     ev = ctx.store.events[-1]["seq"]
-    for p in sorted(ok, key=lambda d: -abs(d["spearman"]["r"]))[:6]:
+    # conclusions: task-mentioned pairs first (the asked pair must be answered
+    # even when it is weak), then strongest pairs fill up to 8
+    mentioned = set(mentioned_cols(ctx.task_text, fact_cols(ctx)))
+    ranked = sorted(ok, key=lambda d: -abs(d["spearman"]["r"]))
+    asked_pairs = [p for p in ranked if p["x"] in mentioned and p["y"] in mentioned]
+    chosen = asked_pairs + [p for p in ranked if p not in asked_pairs]
+    for p in chosen[:8]:
         sp = p["spearman"]
         verdict = "BH 校正后仍显著" if p["significant_bh"] else ("仅原始 p 显著、BH 校正后不显著" if p["significant_raw"] else "未检测到显著相关")
         add_conclusion(ctx, "correlation",
@@ -772,11 +894,23 @@ def n_regression(ctx):
     target = pick_target(ctx, meas)
     ctx.target = target
     if not target or len(meas) < 2:
+        ctx.regression = {"status": "not_computable", "reason": "no regression target/predictors (needs >=2 measurement columns)"}
+        wjson(ctx, "artifacts/regression.json", ctx.regression)
         return {"_status": "not_computable", "reason": "no regression target/predictors"}
     predictors = [c for c in meas if c != target]
-    # cap predictors for stability, prefer task-mentioned then variance
+    # cap predictors for stability: task-mentioned first, then strongest
+    # |Spearman| with the target (column order must not drop the true driver)
     mentioned = [c for c in mentioned_cols(ctx.task_text, fact_cols(ctx)) if c in predictors]
     rest = [c for c in predictors if c not in mentioned]
+    def _strength(c):
+        xs, ys = [], []
+        for r in fact_rows(ctx):
+            x, y = parse_number(r.get(c)), parse_number(r.get(target))
+            if x is not None and y is not None: xs.append(x); ys.append(y)
+        if len(xs) < 5: return 0.0
+        try: return abs(S.spearman(xs, ys)["r"])
+        except Exception: return 0.0
+    rest.sort(key=_strength, reverse=True)
     predictors = (mentioned + rest)[:10]
     X, y, idx = build_xy(ctx, target, predictors)
     if len(y) < len(predictors) + 5:
@@ -850,6 +984,8 @@ def n_classification(ctx):
         if 2 <= len(cnt) <= 8 and min(cnt.values()) >= 3:
             cands.append(c)
     if not cands or len(meas) < 2:
+        ctx.classification = {"status": "not_computable", "reason": "no classification target with >=3 rows/class or <2 features"}
+        wjson(ctx, "artifacts/classification.json", ctx.classification)
         return {"_status": "not_computable", "reason": "no classification target with >=3 rows/class or <2 features"}
     mentioned = [c for c in mentioned_cols(ctx.task_text, fact_cols(ctx)) if c in cands]
     label_like = [c for c in cands if TARGET_HINT.search(c)]
@@ -864,6 +1000,8 @@ def n_classification(ctx):
         if any(v is None for v in pv): continue
         X.append(pv); labels.append(str(r.get(target)))
     if len(labels) < 10:
+        ctx.classification = {"status": "not_computable", "reason": f"only {len(labels)} complete labeled rows"}
+        wjson(ctx, "artifacts/classification.json", ctx.classification)
         return {"_status": "not_computable", "reason": f"only {len(labels)} complete labeled rows"}
     rep = S.classify_report(X, labels, feats)
     rep.update(target=target, features=feats,
@@ -872,8 +1010,9 @@ def n_classification(ctx):
     wjson(ctx, "artifacts/classification.json", rep)
     ev = ctx.store.events[-1]["seq"]
     best = rep["models"][rep["selected_model"]]
+    sub_note = f"（CV 在分层子样本 n={rep['n_cv']}/{rep['n_total']} 上评估，大数据防 O(n²) 挂死）" if rep.get("cv_subsampled") else ""
     add_conclusion(ctx, "classification",
-        f"{target} 分类（{rep['selected_model']}，分层 5 折 CV）：平衡准确率 {best['balanced_accuracy']}，准确率 {best['accuracy']}（n={rep['n']}，类别 {rep['classes']}）；最判别特征 {rep['feature_ranking'][0]['feature'] if rep['feature_ranking'] else '无'}。",
+        f"{target} 分类（{rep['selected_model']}，分层 5 折 CV）：平衡准确率 {best['balanced_accuracy']}，准确率 {best['accuracy']}（n={rep['n']}，类别 {rep['classes']}）；最判别特征 {rep['feature_ranking'][0]['feature'] if rep['feature_ranking'] else '无'}。{sub_note}",
         {"target": target, "model": rep["selected_model"], "balanced_accuracy": best["balanced_accuracy"],
          "accuracy": best["accuracy"], "n": rep["n"], "classes": rep["classes"],
          "feature_ranking": rep["feature_ranking"][:5]},
@@ -887,9 +1026,19 @@ def n_timeseries(ctx):
     dcols = [c for c in fact_cols(ctx) if roles[c]["role"] == "datetime"]
     meas = [c for c in fact_cols(ctx) if roles[c]["role"] == "measurement"]
     if not dcols or not meas:
+        ctx.timeseries = {"status": "not_computable", "reason": "no datetime column or no measurement"}
+        wjson(ctx, "artifacts/timeseries.json", ctx.timeseries)
         return {"_status": "not_computable", "reason": "no datetime column or no measurement"}
     dc = dcols[0]
-    vc = getattr(ctx, "target", None) or meas[0]
+    # trend variable: the measurement named in a trend-context ask wins;
+    # otherwise the regression target (the task's outcome variable)
+    vc = None
+    for line in ctx.task_text.splitlines():
+        if any(k in line.lower() for k in ("趋势", "trend", "时间", "time")):
+            in_line = [c for c in mentioned_cols(line, fact_cols(ctx)) if c in meas]
+            if in_line: vc = in_line[0]; break
+    if vc is None:
+        vc = getattr(ctx, "target", None) or meas[0]
     per = defaultdict(list); years = Counter()
     for r in rows:
         d = parse_date(r.get(dc)); v = parse_number(r.get(vc))
@@ -897,6 +1046,8 @@ def n_timeseries(ctx):
             per[f"{d[0]:04d}-{d[1]:02d}"].append(v); years[d[0]] += 1
     periods = sorted(per)
     if len(periods) < 3:
+        ctx.timeseries = {"status": "not_computable", "reason": f"only {len(periods)} periods"}
+        wjson(ctx, "artifacts/timeseries.json", ctx.timeseries)
         return {"_status": "not_computable", "reason": f"only {len(periods)} periods"}
     means = [S.mean(per[p]) for p in periods]
     X = [[i] for i in range(len(periods))]
@@ -924,8 +1075,9 @@ def n_charts(ctx):
     rows = fact_rows(ctx); roles = fact_roles(ctx)
     chart_dir = os.path.join(ctx.out, "artifacts", "charts")
     specs = []
-    def add(cid, svg, ctype, rationale, variables, png_bins=None, data=None):
-        sp, pp = R.write_chart(chart_dir, cid, svg, png_bins)
+    def add(cid, svg, ctype, rationale, variables, png_spec=None, data=None):
+        if isinstance(data, dict): data.pop("png_points", None)
+        sp, pp = R.write_chart(chart_dir, cid, svg, png_spec)
         specs.append({"chart_id": cid, "type": ctype, "svg": f"artifacts/charts/{cid}.svg",
                       "png_preview": f"artifacts/charts/{cid}.png" if pp else None,
                       "selection_rationale": rationale, "variables": variables, "data": data})
@@ -935,16 +1087,16 @@ def n_charts(ctx):
         vals = [v for v in numeric_col(rows, c) if v is not None]
         if len(vals) >= 5:
             svg, data = R.histogram_svg(vals, f"{c} 分布")
-            add(f"hist_{c}", svg, "histogram", "连续变量先看分布形状（偏态/双峰）再决定检验族", [c], data.get("bins"), data)
+            add(f"hist_{c}", svg, "histogram", "连续变量先看分布形状（偏态/双峰）再决定检验族", [c], ("bars", data.get("bins")), data)
     gcol = getattr(ctx, "grouping", None)
     if gcol and meas:
         vcol = getattr(ctx, "target", None) or meas[0]
         groups = group_data(ctx, gcol, vcol)
         if len(groups) >= 2:
             svg, data = R.boxplot_svg(groups, f"{vcol} 按 {gcol} 分组")
-            add("box_group", svg, "boxplot", "分组分布比较用箱线图呈现中位数/IQR/异常，不被均值误导", [vcol, gcol], None, data)
+            add("box_group", svg, "boxplot", "分组分布比较用箱线图呈现中位数/IQR/异常，不被均值误导", [vcol, gcol], ("box", groups), data)
             svg, data = R.errorbar_svg(groups, f"{vcol} 组均值 ±95% CI")
-            add("errorbar_group", svg, "mean_ci_errorbar", "效应精度用均值±95%CI 误差棒，与组间检验同源", [vcol, gcol], None, data)
+            add("errorbar_group", svg, "mean_ci_errorbar", "效应精度用均值±95%CI 误差棒，与组间检验同源", [vcol, gcol], ("errorbar", groups), data)
     # scatter for strongest correlation
     ok = [p for p in getattr(ctx, "correlations", []) if "spearman" in p]
     if ok:
@@ -954,7 +1106,7 @@ def n_charts(ctx):
             x, y = parse_number(r.get(p["x"])), parse_number(r.get(p["y"]))
             if x is not None and y is not None: xs.append(x); ys.append(y)
         svg, data = R.scatter_svg(xs, ys, f"{p['x']} vs {p['y']}", p["x"], p["y"])
-        add("scatter_top_pair", svg, "scatter", "最强相关对用散点核查单调性与异常点影响", [p["x"], p["y"]], None, data)
+        add("scatter_top_pair", svg, "scatter", "最强相关对用散点核查单调性与异常点影响", [p["x"], p["y"]], ("scatter", tuple(data["png_points"])), data)
     if len(meas) >= 3:
         names = meas[:10]
         matrix = []
@@ -970,11 +1122,11 @@ def n_charts(ctx):
                 except Exception: row.append(0.0)
             matrix.append(row)
         svg, data = R.heatmap_svg(names, matrix, "Spearman 相关热图")
-        add("heatmap_corr", svg, "correlation_heatmap", "多变量共线性块用热图一眼定位，与 VIF 诊断互证", names, None, data)
+        add("heatmap_corr", svg, "correlation_heatmap", "多变量共线性块用热图一眼定位，与 VIF 诊断互证", names, ("heatmap", (names, matrix)), data)
     if getattr(ctx, "regression", None) and getattr(ctx, "reg_fitted", None):
         svg, data = R.scatter_svg(ctx.reg_fitted, ctx.reg_resid, "残差 vs 拟合值", "fitted", "residual")
-        add("residuals", svg, "residual_diagnostics", "残差图核查异方差与非线性，与 BP 检验互证", [ctx.target], None, data)
-    if getattr(ctx, "classification", None):
+        add("residuals", svg, "residual_diagnostics", "残差图核查异方差与非线性，与 BP 检验互证", [ctx.target], ("scatter", tuple(data["png_points"])), data)
+    if getattr(ctx, "classification", None) and ctx.classification.get("feature_ranking"):
         rep = ctx.classification
         top2 = [f["feature"] for f in rep["feature_ranking"][:2]]
         if len(top2) == 2:
@@ -984,12 +1136,14 @@ def n_charts(ctx):
                 if x is not None and y is not None and not is_missing(r.get(rep["target"])):
                     xs.append(x); ys.append(y); labs.append(str(r.get(rep["target"])))
             svg, data = R.scatter_svg(xs, ys, f"类别散点 {top2[0]} vs {top2[1]}", top2[0], top2[1], labs)
-            add("class_scatter", svg, "class_scatter", "前两判别特征的类别散点核查可分性", top2 + [rep["target"]], None, data)
-    if getattr(ctx, "timeseries", None):
+            add("class_scatter", svg, "class_scatter", "前两判别特征的类别散点核查可分性", top2 + [rep["target"]], ("scatter", tuple(data["png_points"])), data)
+    if getattr(ctx, "timeseries", None) and ctx.timeseries.get("period_means"):
         ts = ctx.timeseries
         svg, data = R.line_svg(ts["periods"], ts["period_means"], f"{ts['value_column']} 月均值趋势")
-        add("trend_line", svg, "line", "时间趋势用折线呈现期均值，与趋势斜率同源", [ts["value_column"], ts["date_column"]], None, data)
+        add("trend_line", svg, "line", "时间趋势用折线呈现期均值，与趋势斜率同源", [ts["value_column"], ts["date_column"]], ("line", ts["period_means"]), data)
     wjson(ctx, "artifacts/chart_specs.json", specs)
+    if not specs:
+        return {"_status": "not_computable", "reason": "no chartable data (no fact table or no measurement columns)"}
     return {"charts": len(specs), "chart_ids": [s["chart_id"] for s in specs]}
 
 def n_charts_recovery(ctx, exc):
@@ -1131,6 +1285,14 @@ def interpret(c):
             "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"}
 
 def n_conclusions(ctx):
+    if not ctx.conclusions:
+        # every run ends with at least one honest, traceable conclusion
+        ev = ctx.store.events[-1]["seq"] if ctx.store.events else 0
+        add_conclusion(ctx, "data_quality",
+            "本次运行未能产出统计结论：输入中无可解析的数据表或主分析表为空。各 DAG 节点的 not_computable 原因与 limitations 已逐项记录，补齐可解析表格后重跑即可得到完整分析。",
+            {"tables_found": len(ctx.tables), "fact_table": ctx.fact or None},
+            "honest not_computable conclusion", "无数据时以可溯源的诚实结论收尾，不留空结论集。",
+            [ev], {"reason": "no_conclusions_produced"})
     grade_conclusions(ctx)
     # chart-conclusion map
     cmap = []
@@ -1206,9 +1368,18 @@ def n_coverage(ctx):
     by_id = {c["id"]: c for c in ctx.conclusions}
     for item in cov:
         ans = ""
+        # prefer the evidence conclusion that actually addresses the columns
+        # named in this ask, not merely the first of the right kind
+        ask_cols = set(mentioned_cols(item["ask"], fact_cols(ctx)))
+        best_id, best_score = None, -1
         for e in item["evidence"]:
             if e in by_id:
-                ans = by_id[e]["claim"]; break
+                n = by_id[e].get("numbers", {})
+                cvars = {n.get(k) for k in ("variable", "x", "y", "target", "value_column", "column") if n.get(k)}
+                score = len(cvars & ask_cols)
+                if score > best_score: best_score, best_id = score, e
+        if best_id:
+            ans = by_id[best_id]["claim"]
         if not ans and "charts" in str(item["evidence"]):
             ans = f"已生成 {len(ctx.charts)} 张图（SVG+PNG 预览），选型理由见 chart_specs.json。"
         if not ans and "report.md" in item["evidence"]:
@@ -1327,12 +1498,12 @@ def semantic_values(ctx):
                     "headline_answers": getattr(ctx, "headline", [])},
         "cleaned_data": {"tables": {k: {"file": f"artifacts/cleaned_{k}.csv", "rows": len(v)} for k, v in ctx.cleaned.items()},
                          "cleaning_ledger": ctx.cleaning},
-        "statistics": getattr(ctx, "describe", {}),
+        "statistics": getattr(ctx, "describe", {}) or {"status": "not_computable", "reason": "no measurement columns to describe"},
         "group_comparisons": {"grouping": getattr(ctx, "grouping", None), "tests": getattr(ctx, "group_tests", [])},
         "correlations": getattr(ctx, "correlations", []) or [{"status": "not_computable", "reason": "测量列不足两列或完整配对不足"}],
-        "regression": getattr(ctx, "regression", {"status": "not_computable"}),
-        "classification": getattr(ctx, "classification", {"status": "not_computable"}),
-        "charts": ctx.charts,
+        "regression": getattr(ctx, "regression", {}) or {"status": "not_computable", "reason": "regression node blocked or produced no record; see DAG node status"},
+        "classification": getattr(ctx, "classification", {"status": "not_computable"}) or {"status": "not_computable", "reason": "classification node produced no record"},
+        "charts": ctx.charts or [{"status": "not_computable", "reason": "no charts produced; see chart recovery branch / DAG node status"}],
         "report": {"path": "report.md", "markdown": getattr(ctx, "report_text", "")},
         "quality_checks": {"cleaning_conservation": ctx.cleaning, "sensitivity": getattr(ctx, "sensitivity", {}),
                            "independence_warnings": ctx.independence_warnings},
@@ -1350,12 +1521,12 @@ def semantic_values(ctx):
         "sensitivity": getattr(ctx, "sensitivity", {}),
         "assumptions": getattr(ctx, "assumptions", {}),
         "task_coverage": getattr(ctx, "coverage", []) or [{"status": "not_computable", "reason": "任务文本未提取到可映射问句"}],
-        "uncertainty": getattr(ctx, "uncertainty", {}),
+        "uncertainty": getattr(ctx, "uncertainty", {}) or {"status": "not_computable", "reason": "conclusions node produced no grading record"},
         "chart_conclusion_map": getattr(ctx, "chart_map", []) or [{"status": "not_computable", "reason": "无图表产出，见图表恢复分支"}],
-        "failure_branches": fail_nodes,
+        "failure_branches": fail_nodes or {"status": "none", "detail": "本次运行无失败、恢复或 not_computable 节点，全部 DAG 节点正常通过"},
         "dictionary": {"dictionary": ctx.dictionary, "joins": getattr(ctx, "joins", [])},
-        "profile": ctx.profile,
-        "timeseries": getattr(ctx, "timeseries", {"status": "not_computable"}),
+        "profile": ctx.profile or {"status": "not_computable", "reason": "no tables profiled"},
+        "timeseries": getattr(ctx, "timeseries", {}) or {"status": "not_computable", "reason": "timeseries node blocked or produced no record; see DAG node status"},
         "verification": getattr(ctx, "verification", {"note": "see verify command output"}),
     }
 
@@ -1406,9 +1577,11 @@ def build_result(ctx):
     result["uncertainty"] = getattr(ctx, "uncertainty", {})
     result["change_records"] = [{"event_seq": e["seq"], "type": e["type"], "node": e["node"]} for e in ctx.store.events]
     if result["unfilled_contract_fields"] or ctx.limitations:
-        # partial only when a contract field is honestly unfillable or a node failed hard
+        # partial when a contract field is honestly unfillable, a node failed
+        # hard, the case file is broken, or no data table was analyzable
         hard_fail = any(n["status"] == "failed" for n in getattr(ctx, "dag_summary", {}).get("nodes", {}).values())
-        if result["unfilled_contract_fields"] or hard_fail:
+        fact_n = len(ctx.cleaned.get(ctx.fact, [])) if getattr(ctx, "fact", "") else 0
+        if result["unfilled_contract_fields"] or hard_fail or getattr(ctx, "case_problems", []) or fact_n == 0:
             result["status"] = "partial"
     wjson(ctx, "result.json", result)
     return result
@@ -1421,6 +1594,209 @@ def print_missing(ctx, result):
         print("MISSING: none (all contract fields filled with derived content)")
     return missing
 
+# ---------------- verify cross-checks ----------------
+# result.json embeds copies of the group-test and correlation statistics.
+# conclusion_numbers_match_artifacts only ties CONCLUSION numbers to the
+# in-memory/artifact statistics, so a hand-edited result.json copy (or a
+# hand-edited correlations.json) could drift while verify still passed.
+# The checks below close that gap: result copies must equal the artifact
+# files, and the artifact statistics must recompute from the delivered
+# cleaned table. Malformed structures FAIL cleanly (detail, no traceback).
+def _num_close(a, b, tol):
+    if a is None or b is None: return a is None and b is None
+    if isinstance(a, bool) or isinstance(b, bool): return a == b
+    if not isinstance(a, (int, float)) or not isinstance(b, (int, float)): return False
+    if isinstance(a, float) and math.isnan(a): return False
+    if isinstance(b, float) and math.isnan(b): return False
+    return abs(a - b) <= tol
+
+def _load_artifact_json(ctx, rel):
+    p = os.path.join(ctx.out, rel)
+    if not os.path.exists(p): return None, f"missing artifact {rel}"
+    try:
+        with open(p, encoding="utf-8") as f: return json.load(f), None
+    except Exception as e:
+        return None, f"unparseable artifact {rel}: {type(e).__name__}: {e}"
+
+def _read_cleaned_fact(ctx):
+    if not getattr(ctx, "fact", ""): return None, None, "no fact table recorded"
+    p = os.path.join(ctx.out, "artifacts", f"cleaned_{ctx.fact}.csv")
+    if not os.path.exists(p): return None, None, f"missing cleaned table artifacts/cleaned_{ctx.fact}.csv"
+    try:
+        hdr, rows = rows_from_delimited(read_bytes(p).decode("utf-8", "ignore"), ",")
+    except Exception as e:
+        return None, None, f"unreadable cleaned table: {type(e).__name__}: {e}"
+    return hdr, rows, None
+
+def _group_tests_of(obj):
+    """(grouping, tests, error) from a group_comparisons-shaped object."""
+    if not isinstance(obj, dict): return None, None, "group_comparisons is not an object"
+    tests = obj.get("tests")
+    if not isinstance(tests, list): return None, None, "group_comparisons.tests is not a list"
+    for t in tests:
+        if not isinstance(t, dict): return None, None, "group_comparisons.tests entry is not an object"
+    return obj.get("grouping"), tests, None
+
+def _corr_pairs_of(obj):
+    """(computable pairs by (x,y), error); not_computable placeholders are
+    normalized away only when no computable pair is claimed."""
+    if not isinstance(obj, list): return None, "correlations is not a list"
+    pairs = {}
+    for p in obj:
+        if not isinstance(p, dict): return None, "correlations entry is not an object"
+        if "x" not in p and "y" not in p:
+            if p.get("status") == "not_computable": continue
+            return None, "correlations entry lacks x/y"
+        if not isinstance(p.get("x"), str) or not isinstance(p.get("y"), str):
+            return None, "correlations entry x/y is not a string"
+        pairs[(p["x"], p["y"])] = p
+    return pairs, None
+
+def _chk_result_group_vs_artifact(ctx, result):
+    art, err = _load_artifact_json(ctx, "artifacts/group_comparisons.json")
+    if err: return False, err
+    a_grouping, a_tests, err = _group_tests_of(art)
+    if err: return False, f"artifact malformed: {err}"
+    r_grouping, r_tests, err = _group_tests_of(result.get("group_comparisons"))
+    if err: return False, f"result malformed: {err}"
+    bad = []
+    if r_grouping != a_grouping: bad.append(f"grouping result={r_grouping!r} artifact={a_grouping!r}")
+    a_by = {t.get("variable"): t for t in a_tests}
+    r_by = {t.get("variable"): t for t in r_tests}
+    if set(r_by) != set(a_by):
+        bad.append(f"variables result={sorted(str(k) for k in r_by)} artifact={sorted(str(k) for k in a_by)}")
+    for var, at in a_by.items():
+        rt = r_by.get(var)
+        if rt is None: continue
+        if at.get("status") == "not_computable" or rt.get("status") == "not_computable":
+            if at.get("status") != rt.get("status"): bad.append(f"{var}:status")
+            continue
+        if rt.get("test") != at.get("test"): bad.append(f"{var}:test")
+        for field in ("p_value", "p_holm", "effect_size", "statistic", "estimate"):
+            if field in at or field in rt:
+                if not _num_close(rt.get(field), at.get(field), 1e-6): bad.append(f"{var}:{field}")
+        for field in ("significant_raw", "significant_holm"):
+            if field in at and rt.get(field) != at.get(field): bad.append(f"{var}:{field}")
+    return not bad, f"mismatched={bad}" if bad else f"tests={len(a_tests)} result copy == artifact"
+
+def _chk_result_corr_vs_artifact(ctx, result):
+    art, err = _load_artifact_json(ctx, "artifacts/correlations.json")
+    if err: return False, err
+    a_pairs, err = _corr_pairs_of(art)
+    if err: return False, f"artifact malformed: {err}"
+    r_pairs, err = _corr_pairs_of(result.get("correlations"))
+    if err: return False, f"result malformed: {err}"
+    bad = []
+    if set(r_pairs) != set(a_pairs):
+        bad.append(f"pairs result={sorted(r_pairs)} artifact={sorted(a_pairs)}")
+    for pair, ap in a_pairs.items():
+        rp = r_pairs.get(pair)
+        if rp is None: continue
+        tag = f"{pair[0]}~{pair[1]}"
+        if ap.get("status") == "not_computable" or rp.get("status") == "not_computable":
+            if ap.get("status") != rp.get("status"): bad.append(f"{tag}:status")
+            continue
+        if rp.get("n") != ap.get("n"): bad.append(f"{tag}:n")
+        for kind in ("pearson", "spearman"):
+            ak, rk = ap.get(kind), rp.get(kind)
+            if not isinstance(ak, dict) or not isinstance(rk, dict):
+                bad.append(f"{tag}:{kind}"); continue
+            for field in ("r", "p_value"):
+                if not _num_close(rk.get(field), ak.get(field), 1e-6): bad.append(f"{tag}:{kind}.{field}")
+        if "spearman_q_bh" in ap or "spearman_q_bh" in rp:
+            if not _num_close(rp.get("spearman_q_bh"), ap.get("spearman_q_bh"), 1e-6):
+                bad.append(f"{tag}:spearman_q_bh")
+        for field in ("significant_raw", "significant_bh"):
+            if field in ap and rp.get(field) != ap.get(field): bad.append(f"{tag}:{field}")
+    return not bad, f"mismatched={bad}" if bad else f"pairs={len(a_pairs)} result copy == artifact"
+
+def _chk_corr_recompute(ctx):
+    art, err = _load_artifact_json(ctx, "artifacts/correlations.json")
+    if err: return False, err
+    pairs, err = _corr_pairs_of(art)
+    if err: return False, f"artifact malformed: {err}"
+    computable = {k: p for k, p in pairs.items() if p.get("status") != "not_computable"}
+    if not computable: return True, "no computable correlation pairs to recompute"
+    hdr, rows, err = _read_cleaned_fact(ctx)
+    if err: return False, err
+    bad = []; sp_ps = []
+    ordered = [p for p in art if isinstance(p, dict) and p.get("status") != "not_computable"
+               and (p.get("x"), p.get("y")) in computable]
+    for p in ordered:
+        x, y = p["x"], p["y"]; tag = f"{x}~{y}"
+        if x not in hdr or y not in hdr:
+            bad.append(f"{tag}:column-missing"); sp_ps.append(None); continue
+        xs, ys = [], []
+        for r in rows:
+            xv, yv = parse_number(r.get(x)), parse_number(r.get(y))
+            if xv is not None and yv is not None: xs.append(xv); ys.append(yv)
+        if p.get("n") != len(xs): bad.append(f"{tag}:n artifact={p.get('n')} recompute={len(xs)}")
+        try:
+            pe = S.pearson(xs, ys); sp = S.spearman(xs, ys)
+        except Exception as e:
+            bad.append(f"{tag}:recompute-failed {type(e).__name__}"); sp_ps.append(None); continue
+        sp_ps.append(sp["p_value"])
+        for kind, rec in (("pearson", pe), ("spearman", sp)):
+            ak = p.get(kind)
+            if not isinstance(ak, dict):
+                bad.append(f"{tag}:{kind}"); continue
+            if not _num_close(ak.get("r"), rec["r"], 1e-3): bad.append(f"{tag}:{kind}.r artifact={ak.get('r')} recompute={rec['r']}")
+            if not _num_close(ak.get("p_value"), rec["p_value"], 1e-3): bad.append(f"{tag}:{kind}.p_value")
+            if ak.get("n") != rec["n"]: bad.append(f"{tag}:{kind}.n")
+    if all(v is not None for v in sp_ps) and sp_ps:
+        qs = S.bh(sp_ps)
+        for p, q in zip(ordered, qs):
+            if "spearman_q_bh" in p and not _num_close(p.get("spearman_q_bh"), q, 1e-3):
+                bad.append(f"{p['x']}~{p['y']}:spearman_q_bh artifact={p.get('spearman_q_bh')} recompute={q}")
+    return not bad, f"mismatched={bad}" if bad else f"pairs={len(ordered)} r/p/q recompute from cleaned table (tol 1e-3)"
+
+def _chk_group_recompute(ctx):
+    art, err = _load_artifact_json(ctx, "artifacts/group_comparisons.json")
+    if err: return False, err
+    grouping, tests, err = _group_tests_of(art)
+    if err: return False, f"artifact malformed: {err}"
+    computable = [t for t in tests if t.get("status") != "not_computable"]
+    if not grouping or not computable: return True, "no computable group tests to recompute"
+    hdr, rows, err = _read_cleaned_fact(ctx)
+    if err: return False, err
+    if grouping not in hdr: return False, f"grouping column {grouping!r} absent from cleaned table"
+    bad = []; rec_ps = []
+    for t in computable:
+        var = t.get("variable")
+        if not isinstance(var, str) or var not in hdr:
+            bad.append(f"{var}:column-missing"); rec_ps.append(None); continue
+        groups = group_data(ctx, grouping, var, rows)
+        if len(groups) < 2:
+            bad.append(f"{var}:groups<2 on recompute"); rec_ps.append(None); continue
+        try:
+            rec = run_group_test(groups, var)
+        except Exception:
+            try:
+                rec = S.kruskal(groups) if len(groups) > 2 else S.mann_whitney(*list(groups.values()))
+            except Exception as e2:
+                bad.append(f"{var}:recompute-failed {type(e2).__name__}"); rec_ps.append(None); continue
+        rec_ps.append(rec.get("p_value"))
+        if t.get("test") != rec.get("test"): bad.append(f"{var}:test artifact={t.get('test')} recompute={rec.get('test')}")
+        for field in ("p_value", "effect_size", "statistic"):
+            if not _num_close(t.get(field), rec.get(field), 1e-3):
+                bad.append(f"{var}:{field} artifact={t.get(field)} recompute={rec.get(field)}")
+        a_groups = t.get("groups") if isinstance(t.get("groups"), dict) else {}
+        for gname, gv in groups.items():
+            ag = a_groups.get(gname)
+            if not isinstance(ag, dict):
+                bad.append(f"{var}:group {gname} missing"); continue
+            if ag.get("n") != len(gv): bad.append(f"{var}:group {gname} n")
+            if "mean" in ag and not _num_close(ag.get("mean"), round(S.mean(gv), 6), 1e-3):
+                bad.append(f"{var}:group {gname} mean")
+            if "median" in ag and not _num_close(ag.get("median"), round(S.median(gv), 6), 1e-3):
+                bad.append(f"{var}:group {gname} median")
+    if all(v is not None for v in rec_ps) and rec_ps:
+        adj = S.holm(rec_ps)
+        for t, a in zip(computable, adj):
+            if "p_holm" in t and not _num_close(t.get("p_holm"), a, 1e-3):
+                bad.append(f"{t.get('variable')}:p_holm artifact={t.get('p_holm')} recompute={a}")
+    return not bad, f"mismatched={bad}" if bad else f"tests={len(computable)} p/effect/Holm recompute from cleaned table (tol 1e-3)"
+
 # ---------------- verify ----------------
 def verify(ctx):
     checks = []
@@ -1430,8 +1806,14 @@ def verify(ctx):
     rp = os.path.join(ctx.out, "result.json")
     if not os.path.exists(rp):
         print("VERIFY: FAIL (no result.json)"); return False
-    with open(rp, encoding="utf-8") as f: result = json.load(f)
-    chk("case_id_present", result.get("case_id") == ctx.case_id, result.get("case_id"))
+    try:
+        with open(rp, encoding="utf-8") as f: result = json.load(f)
+    except Exception as e:
+        print(f"VERIFY: FAIL (result.json unparseable: {type(e).__name__}: {e})"); return False
+    if not isinstance(result, dict):
+        print("VERIFY: FAIL (result.json is not an object)"); return False
+    chk("case_id_present", result.get("case_id") == ctx.case_id and not ctx.case_problems,
+        f"{result.get('case_id')} case_problems={ctx.case_problems}")
     missing_keys = [f for f in ctx.contract if f not in result]
     chk("contract_fields_present", not missing_keys, f"missing={missing_keys}")
     derived = [f for f in ctx.contract if result.get(f) not in (None, "", [], {})]
@@ -1439,6 +1821,13 @@ def verify(ctx):
         f"derived={len(derived)}/{len(ctx.contract)} unfilled={result.get('unfilled_contract_fields')}")
     ok, detail = ctx.store.verify_chain()
     chk("event_hash_chain", ok, detail)
+    # the delivered result must describe THIS event chain: an empty chain or
+    # a stale result left by a crashed/misdirected rerun must not pass
+    elog = result.get("event_log", {}) if isinstance(result.get("event_log"), dict) else {}
+    head = ctx.store.events[-1]["hash"] if ctx.store.events else None
+    chk("event_log_matches_result",
+        bool(ctx.store.events) and elog.get("n_events") == len(ctx.store.events) and elog.get("head_hash") == head,
+        f"result n_events={elog.get('n_events')} chain n_events={len(ctx.store.events)}")
     # conservation + headline recompute from delivered cleaned csvs
     cons_ok = True; rec_ok = True; rec_detail = ""
     for name, cl in ctx.cleaning.items():
@@ -1453,7 +1842,7 @@ def verify(ctx):
             if name == ctx.fact:
                 for c in hdr:
                     d = ctx.describe.get(c)
-                    if d and d.get("n"):
+                    if isinstance(d, dict) and d.get("n"):
                         vals = [v for v in numeric_col(rows, c) if v is not None]
                         if vals and abs(S.mean(vals) - d["mean"]) > 1e-4:
                             rec_ok = False; rec_detail = f"{c}: mean recompute {S.mean(vals):.4f} != {d['mean']}"
@@ -1463,10 +1852,60 @@ def verify(ctx):
     dag = result.get("analysis_plan", {})
     pending = [k for k, v in dag.get("nodes", {}).items() if v["status"] == "pending"]
     chk("dag_all_nodes_concluded", not pending and bool(dag.get("nodes")), f"pending={pending}")
-    # conclusions have evidence
+    # conclusions have evidence: cited event seqs must exist in the chain
     concl = result.get("conclusions", [])
-    bad = [c["id"] for c in concl if not c.get("claim") or not c.get("traceability")]
+    if not isinstance(concl, list): concl = []
+    concl = [c if isinstance(c, dict) else {} for c in concl]
+    max_seq = len(ctx.store.events)
+    bad = [c.get("id", "?") for c in concl if not c.get("claim") or not isinstance(c.get("traceability"), dict)
+           or not c["traceability"].get("event_seqs")
+           or any(not isinstance(s, int) or s < 1 or s > max_seq for s in c["traceability"]["event_seqs"])]
     chk("conclusions_traceable", bool(concl) and not bad, f"n={len(concl)} bad={bad}")
+    # conclusion numbers must match the delivered artifacts (result-only
+    # tampering of a claim or p-value is detectable)
+    num_bad = []
+    gt_by_var = {t.get("variable"): t for t in getattr(ctx, "group_tests", [])
+                 if isinstance(t, dict) and "p_holm" in t}
+    corr_by_pair = {(p.get("x"), p.get("y")): p for p in getattr(ctx, "correlations", [])
+                    if isinstance(p, dict) and isinstance(p.get("spearman"), dict)}
+    for c in concl:
+        n = c.get("numbers", {})
+        if c.get("kind") == "group_comparison" and n.get("variable") in gt_by_var:
+            t = gt_by_var[n["variable"]]
+            if n.get("p_holm") != t["p_holm"] or n.get("effect_size") != t["effect_size"]:
+                num_bad.append(c["id"])
+        elif c.get("kind") == "correlation" and (n.get("x"), n.get("y")) in corr_by_pair:
+            p = corr_by_pair[(n["x"], n["y"])]
+            if n.get("spearman_rho") != p["spearman"]["r"] or n.get("q_bh") != p.get("spearman_q_bh"):
+                num_bad.append(c["id"])
+        elif c.get("kind") == "regression" and getattr(ctx, "regression", {}).get("r2") is not None:
+            if n.get("r2") != ctx.regression["r2"]:
+                num_bad.append(c["id"])
+        elif c.get("kind") == "classification" and getattr(ctx, "classification", {}).get("models"):
+            sel = ctx.classification["models"][ctx.classification["selected_model"]]
+            if n.get("balanced_accuracy") != sel["balanced_accuracy"]:
+                num_bad.append(c["id"])
+        elif c.get("kind") == "time_trend" and getattr(ctx, "timeseries", {}).get("trend_slope_per_period") is not None:
+            if n.get("slope_per_period") != ctx.timeseries["trend_slope_per_period"]:
+                num_bad.append(c["id"])
+    chk("conclusion_numbers_match_artifacts", not num_bad, f"mismatched={num_bad}")
+    # cross-checks: the statistics copies embedded in result.json must equal
+    # the artifact files, and the artifacts must recompute from the cleaned
+    # table (hand-edited drift in either copy is detectable)
+    for _name, _fn in (("result_group_comparisons_match_artifact", _chk_result_group_vs_artifact),
+                       ("result_correlations_match_artifact", _chk_result_corr_vs_artifact)):
+        try:
+            _ok, _detail = _fn(ctx, result)
+        except Exception as e:
+            _ok, _detail = False, f"malformed structure: {type(e).__name__}: {e}"
+        chk(_name, _ok, _detail)
+    for _name, _fn in (("correlations_recompute_from_cleaned", _chk_corr_recompute),
+                       ("group_tests_recompute_from_cleaned", _chk_group_recompute)):
+        try:
+            _ok, _detail = _fn(ctx)
+        except Exception as e:
+            _ok, _detail = False, f"malformed structure: {type(e).__name__}: {e}"
+        chk(_name, _ok, _detail)
     graded = [c for c in concl if c.get("strength_grade")]
     chk("conclusions_graded", len(graded) == len(concl), f"graded={len(graded)}/{len(concl)}")
     # charts
@@ -1479,16 +1918,24 @@ def verify(ctx):
             pp = os.path.join(ctx.out, ch["png_preview"])
             if not os.path.exists(pp) or read_bytes(pp)[:8] != b"\x89PNG\r\n\x1a\n":
                 chart_ok = False
-    chk("charts_valid", chart_ok, f"charts={len(ctx.charts)}")
+    charts_node = dag.get("nodes", {}).get("charts", {}).get("status")
+    chk("charts_valid", chart_ok and (bool(ctx.charts) or charts_node in ("not_computable", "recovered")),
+        f"charts={len(ctx.charts)} node={charts_node}")
     # report contains conclusions
     rep_ok = all(c["id"] in ctx.report_text for c in concl) if concl else False
     chk("report_contains_conclusions", rep_ok, f"report_chars={len(ctx.report_text)}")
     # multiplicity consistency
     mult_ok = True
     for r in getattr(ctx, "group_tests", []):
-        if "p_holm" in r and r["p_holm"] + 1e-9 < r["p_value"]: mult_ok = False
+        if isinstance(r, dict) and isinstance(r.get("p_holm"), (int, float)) \
+                and isinstance(r.get("p_value"), (int, float)) and r["p_holm"] + 1e-9 < r["p_value"]:
+            mult_ok = False
     for p in getattr(ctx, "correlations", []):
-        if "spearman_q_bh" in p and p["spearman_q_bh"] + 1e-9 < p["spearman"]["p_value"]: mult_ok = False
+        if isinstance(p, dict) and isinstance(p.get("spearman"), dict) \
+                and isinstance(p.get("spearman_q_bh"), (int, float)) \
+                and isinstance(p["spearman"].get("p_value"), (int, float)) \
+                and p["spearman_q_bh"] + 1e-9 < p["spearman"]["p_value"]:
+            mult_ok = False
     chk("multiplicity_consistency", mult_ok, "adjusted p >= raw p everywhere")
     # headline answers present
     chk("headline_answers_present", bool(getattr(ctx, "headline", [])) or not ctx.task_text,
@@ -1500,7 +1947,46 @@ def verify(ctx):
     return allpass
 
 # ---------------- run ----------------
+def preflight_problems(args):
+    """Cheap input validation BEFORE anything in out/work is touched."""
+    probs = []
+    case = load_case(args.case)
+    probs += case_problems(args.case, case)
+    if not os.path.isdir(args.input_dir):
+        probs.append(f"input-dir 不存在（{args.input_dir}）")
+        return probs
+    case_abs = os.path.abspath(args.case) if args.case else None
+    candidates = 0
+    for root, _, fns in os.walk(args.input_dir):
+        for fn in fns:
+            p = os.path.join(root, fn)
+            if case_abs and os.path.abspath(p) == case_abs: continue
+            if os.path.splitext(fn)[1].lower() in (".csv", ".tsv", ".txt", ".dat", ".ssv", ".tab",
+                                                    ".xlsx", ".db", ".sqlite", ".sqlite3", ".json", ".jsonl"):
+                try:
+                    if os.path.getsize(p) > 0: candidates += 1
+                except OSError:
+                    pass
+    if candidates == 0:
+        probs.append("input-dir 中无任何可解析数据文件（CSV/TSV/XLSX/SQLite/JSON）")
+    return probs
+
 def run_all(args):
+    # GUARD: a misdirected rerun (wrong --input-dir/--case) must never
+    # destroy a previous good deliverable. Validate first; refuse and
+    # touch nothing when inputs look broken but a good result exists.
+    probs = preflight_problems(args)
+    existing = os.path.join(args.out, "result.json")
+    if probs and os.path.exists(existing):
+        try:
+            with open(existing, encoding="utf-8") as f: old = json.load(f)
+            if old.get("conclusions"):
+                print("GUARD: 输入预检失败，已拒绝覆盖既有交付物（未改动任何文件）。问题：")
+                for p in probs: print(f"GUARD: - {p}")
+                print("GUARD: 请核对 --case 与 --input-dir 后重跑；如确需以当前输入覆盖，请先移走旧 result.json。")
+                return 3
+        except Exception:
+            pass
     ctx = build_context(args)
     # fresh event log per full run (deterministic replay)
     ep = os.path.join(ctx.work, "events.jsonl")
@@ -1535,11 +2021,12 @@ def run_all(args):
     wjson(ctx, "artifacts/dag_plan.json", ctx.dag_summary)
     wjson(ctx, "artifacts/step_ledger.json", ctx.dag_summary)
     wjson(ctx, "artifacts/lineage.json", {"inventory": ctx.inventory, "events": len(ctx.store.events)})
-    wjson(ctx, "artifacts/run_log.json", {"nodes": {k: v["status"] for k, v in ctx.dag_summary["nodes"].items()}})
+    wjson(ctx, "artifacts/run_log.json", {"nodes": {k: v["status"] for k, v in ctx.dag_summary["nodes"].items()},
+          "target": ctx.target, "grouping": ctx.grouping, "fact_table": ctx.fact,
+          "limitations": ctx.limitations})
     result = build_result(ctx)
     ok = verify(ctx)
-    if ok:
-        result = build_result(ctx)  # refresh verification field
+    result = build_result(ctx)  # always refresh so verification field is truthful
     print_missing(ctx, result)
     print(f"RUN: status={result['status']} conclusions={len(ctx.conclusions)} charts={len(ctx.charts)} "
           f"nodes={ctx.dag_summary['counts']} unfilled={result['unfilled_contract_fields']}")
@@ -1588,7 +2075,31 @@ def build_only(args):
             ctx.cleaned[name] = rows
     ctx.tables = {k: {"source": v.get("source", ""), "columns": v.get("columns", [])} for k, v in ctx.profile.items()}
     ctx.inventory = load("artifacts/lineage.json", {}).get("inventory", [])
-    ctx.limitations = []
+    # restore run state persisted by the full run (build must not lose the
+    # regression target or the recorded limitations)
+    run_log = load("artifacts/run_log.json", {})
+    ctx.target = run_log.get("target")
+    if run_log.get("grouping"): ctx.grouping = run_log["grouping"]
+    ctx.limitations = list(dict.fromkeys(ctx.limitations + run_log.get("limitations", [])))
+    ctx.verification = load("artifacts/verification.json", {"note": "see verify command output"})
+    if not ctx.limitations:
+        prior = load("result.json", {})
+        if isinstance(prior.get("limitations"), list):
+            ctx.limitations = [x for x in prior["limitations"]
+                               if "未记录额外限制" not in str(x)]
+    # grouping/target overrides change statistics, not just the projection:
+    # a differing override requires a full recompute, never a silent no-op
+    ov_g = ctx.agent_notes.get("grouping_override"); ov_t = ctx.agent_notes.get("target_override")
+    cols = []
+    for v in ctx.profile.values(): cols += v.get("columns", [])
+    need_rerun = False
+    if ov_g and exact_col_match(str(ov_g), cols) and exact_col_match(str(ov_g), cols) != ctx.grouping:
+        need_rerun = True
+    if ov_t and exact_col_match(str(ov_t), cols) and exact_col_match(str(ov_t), cols) != ctx.target:
+        need_rerun = True
+    if need_rerun:
+        print("BUILD: grouping/target override 与既有统计口径不同，自动全量重跑以真正应用覆盖。")
+        return run_all(args)
     rp2 = os.path.join(ctx.out, "report.md")
     ctx.report_text = read_bytes(rp2).decode("utf-8", "ignore") if os.path.exists(rp2) else ""
     result = build_result(ctx)
@@ -1601,20 +2112,33 @@ def verify_only(args):
     rp = os.path.join(ctx.out, "artifacts", "dag_plan.json")
     if not os.path.exists(rp):
         print("VERIFY: FAIL (no prior run artifacts; run --auto first)"); return 1
-    with open(rp, encoding="utf-8") as f: ctx.dag_summary = json.load(f)
+    try:
+        with open(rp, encoding="utf-8") as f: ctx.dag_summary = json.load(f)
+    except Exception as e:
+        print(f"VERIFY: FAIL (dag_plan.json unparseable: {type(e).__name__}: {e})"); return 1
     def load(rel, default):
+        # malformed artifacts must reach verify() as clean FAILs via the
+        # on-disk cross-checks, never as a traceback here
         p = os.path.join(ctx.out, rel)
         if os.path.exists(p):
-            with open(p, encoding="utf-8") as f: return json.load(f)
+            try:
+                with open(p, encoding="utf-8") as f: return json.load(f)
+            except Exception:
+                return default
         return default
     ctx.conclusions = load("artifacts/conclusions.json", [])
     ctx.cleaning = load("artifacts/cleaning_ledger.json", {})
     ctx.describe = load("artifacts/describe.json", {})
-    ctx.group_tests = load("artifacts/group_comparisons.json", {}).get("tests", [])
+    _gc = load("artifacts/group_comparisons.json", {})
+    ctx.group_tests = _gc.get("tests", []) if isinstance(_gc, dict) else []
     ctx.correlations = load("artifacts/correlations.json", [])
+    ctx.regression = load("artifacts/regression.json", {})
+    ctx.classification = load("artifacts/classification.json", {})
+    ctx.timeseries = load("artifacts/timeseries.json", {})
     ctx.charts = load("artifacts/chart_specs.json", [])
     ctx.headline = load("artifacts/headline_answers.json", [])
-    ctx.fact = load("artifacts/field_alignment.json", {}).get("fact_table", "")
+    _fa = load("artifacts/field_alignment.json", {})
+    ctx.fact = _fa.get("fact_table", "") if isinstance(_fa, dict) else ""
     ctx.independence_warnings = []
     ctx.limitations = []
     rp2 = os.path.join(ctx.out, "report.md")

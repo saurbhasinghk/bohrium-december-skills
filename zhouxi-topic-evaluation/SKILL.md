@@ -44,8 +44,16 @@ Step 3 (`build`) recomputes EV, decisions, ranking and portfolio
 from your fill, reprints any remaining `MISSING`, and runs the
 verify gate (contract completeness, disposition conservation
 advance+revise+abandon = topics, EV recomputation, budget
-compliance). Fix FAILs in `fill.tsv` and re-run — never hand-edit
-`result.json`. Loop until no `MISSING` remains or each is an honest
+compliance, and a result↔report cross-check: every derived field
+of `result.json` — per-topic EV, ranking order, selected
+portfolio, disposition counts, per-topic decisions, `case_id` —
+must match the values recomputed from `report.json`, so a hand
+edit to `result.json` after build FAILs instead of drifting
+silently), printing `SELF_CHECK: PASS/FAIL`. `auto`/`build` exit
+0 once the artifacts are written; run the `verify` mode when a
+nonzero gate exit code is needed. Fix FAILs in `fill.tsv` and
+re-run — never hand-edit `result.json` (the cross-check catches
+it). Loop until no `MISSING` remains or each is an honest
 cannot_assess / revise decision.
 
 ## How each topic is priced
@@ -73,11 +81,13 @@ cannot_assess / revise decision.
 - **Resource premises**: data_access, compute, equipment,
   time_window, skills, ethics_compliance, budget — each
   `evidenced` / `assumed` / `missing` with the grounding sentence.
-  A resource-specific constraint (one factory's closed data, one
-  GPU pool's unavailability) binds a topic only when ≥2
-  distinctive tokens are shared with the topic's own
-  premise-mentioning sentences, so one registry's contradiction
-  cannot sink unrelated topics. A premise the materials never
+  A contradiction binds a topic only when it is about that topic:
+  stated in its own body, sharing ≥2 distinctive tokens with its
+  premise-mentioning sentences, or phrased at global scope — and a
+  sentence whose distinctive vocabulary belongs to another
+  topic's premises (one factory's closed data, one GPU pool's
+  unavailability, one animal study's rejected ethics approval)
+  never sinks unrelated topics. A premise the materials never
   mention is `assumed` with a verification step, not `missing`.
 - **Scenario expected value**: value-if-success =
   significance × (1 + novelty/5), where significance 5 needs named
@@ -169,11 +179,16 @@ covered → abandon. T3's factory-data premise is missing → abandon
 evidenced). T5's compute premise is missing and its dead-end risk
 is extreme → abandon. T6 claims no delta (negation) → abandon.
 Only the planted unfillable contract field stays null. The
-assertion suite is `sample/selftest.py` (40 assertions; see
+assertion suite is `sample/selftest.py` (66 assertions; see
 `self-test.md`).
 
 ## Failure handling
 
+- **Misdirected input**: if `--case` points at an unreadable or
+  empty input (zero topics mined) while `--out-dir` already holds a
+  good delivered result, the run refuses (exit 2) and leaves the
+  good artifacts untouched instead of overwriting them with an
+  empty partial set.
 - **No source records**: novelty `cannot_assess` for every topic;
   decisions fall to `revise` with the literature basis that would
   settle novelty named. Never infer novelty from the topic's own

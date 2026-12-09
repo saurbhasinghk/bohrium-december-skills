@@ -19,15 +19,17 @@ Commands (stdlib only, absolute paths, no shell variables):
 import argparse
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from triad_extract import (anchor_all, extract_all, inventory, norm_ws,
-                           tokenize)
+                           overlap, tokenize)
 from triad_graph import (VERDICTS, answer_questions, build_cards,
                          build_graph, build_triads, extract_concepts,
-                         gain_evidence, graph_mermaid, retrieval_test)
+                         gain_evidence, graph_mermaid, question_qid,
+                         question_text, retrieval_test)
 
 SKILL_SLUG = "zhouxi-reading-notes"
 CHALLENGE_ID = "challenge-c050aaed"
@@ -36,7 +38,7 @@ CHALLENGE_ID = "challenge-c050aaed"
 def _read_json(path, default=None):
     try:
         with open(path, encoding="utf-8") as fh:
-            return json.load(fh)
+            return json.loads(fh.read(), strict=False)
     except Exception:
         return default
 
@@ -55,55 +57,154 @@ def _write_text(path, text):
 
 
 def load_case(case_path):
-    case = _read_json(case_path, {}) or {}
-    contract = case.get("output_contract") or {}
-    if isinstance(contract, list):
-        contract = {str(k): "" for k in contract}
-    questions = case.get("questions") or case.get("case_questions") or []
-    return {"case_id": case.get("case_id") or "unknown-case",
+    """Tolerant case parsing: case_id under several key spellings,
+    contract as a dict or a list of {field, description} objects,
+    questions as strings or {id, question} objects, optional nesting
+    under a "case" key. Never raises on a well-formed JSON file."""
+    data = _read_json(case_path, {}) or {}
+    if isinstance(data, list):
+        data = data[0] if data and isinstance(data[0], dict) and (
+            "output_contract" in data[0] or "case_id" in data[0]) \
+            else {"questions": data}
+    if not isinstance(data, dict):
+        data = {}
+    if isinstance(data.get("case"), dict):
+        merged = dict(data["case"])
+        merged.update({k: v for k, v in data.items() if k != "case"})
+        data = merged
+    case_id = ""
+    for k in ("case_id", "caseId", "caseID", "id", "identifier"):
+        if data.get(k):
+            case_id = str(data[k])
+            break
+    raw_contract = data.get("output_contract") or data.get("contract") or {}
+    contract = {}
+    if isinstance(raw_contract, dict):
+        contract = {str(k): ("" if v is None else str(v))
+                    for k, v in raw_contract.items()}
+    elif isinstance(raw_contract, list):
+        for item in raw_contract:
+            if isinstance(item, dict):
+                key = next((str(item[kk]) for kk in ("field", "name", "key", "id")
+                            if item.get(kk)), "")
+                desc = next((str(item[kk]) for kk in
+                             ("description", "desc", "label", "说明")
+                             if item.get(kk)), "")
+                if key:
+                    contract[key] = desc
+            elif item is not None:
+                contract[str(item)] = ""
+    questions = data.get("questions") or data.get("case_questions") or \
+        data.get("queries") or []
+    if isinstance(questions, dict):
+        questions = list(questions.values())
+    if not isinstance(questions, list):
+        questions = [questions]
+    return {"case_id": case_id or "unknown-case",
             "output_contract": contract, "questions": questions,
-            "raw": case}
+            "raw": data}
 
 
 # ------------------------------------------------------------------- pipeline
+def _existing_good_result(out_dir):
+    """A prior deliverable worth protecting from a mispointed rerun."""
+    result = _read_json(os.path.join(out_dir, "result.json"))
+    if not isinstance(result, dict):
+        return None
+    if result.get("status") in ("成功", "部分完成") and (
+            result.get("triads") or
+            (result.get("library_inventory") or {}).get("files")):
+        return result
+    return None
+
+
+def _shell_state(case, failures):
+    """Contract-complete honest shell: every case question answered as
+    unanswerable with the failure named — never zero artifacts."""
+    answers = [{"qid": question_qid(q, i), "text": question_text(q),
+                "status": "unanswerable",
+                "answer": "管线未能完成抽取（见 failures_and_recovery）；"
+                          "结论：不可答，不臆造。",
+                "citations": [], "conclusion": "已结案：unanswerable"}
+               for i, q in enumerate(case["questions"], 1)]
+    return {"case": case,
+            "inventory": {"files": [], "duplicates": [],
+                          "version_groups": [], "directories": [],
+                          "file_type_counts": {}, "failures": []},
+            "documents": [], "annotations": [], "triads": [],
+            "concepts": [], "graph": {"nodes": [], "edges": [],
+                                      "node_count": 0, "edge_count": 0,
+                                      "edge_rule": "每条边必须有 basis（同句关系词或同三联证据）；仅关键词重合不建边"},
+            "knowledge_cards": [], "recall_cards": [], "answers": answers,
+            "retrieval": {"probes": [], "probe_count": 0, "hit_count": 0},
+            "gain": {"comparison": [], "annotation_anchor_rate": 0.0,
+                     "method": "pipeline shell; no triads to compare"},
+            "failures": failures,
+            "alias_statements": [], "change_log": []}
+
+
 def run_pipeline(input_dir, work, out_dir, case_path):
     os.makedirs(work, exist_ok=True)
     os.makedirs(out_dir, exist_ok=True)
     case = load_case(case_path)
     failures = []
+    if not os.path.exists(case_path):
+        failures.append({"file": str(case_path), "stage": "case-load",
+                         "error": "case file missing; case_id/contract unavailable",
+                         "recovery": "shell contract used; re-run with the real case file"})
     try:
         inv = inventory(input_dir)
     except Exception as exc:  # never zero artifacts
         inv = {"files": [], "duplicates": [], "version_groups": [],
                "directories": [], "file_type_counts": {}, "failures": []}
-        failures.append({"file": input_dir, "stage": "inventory",
+        failures.append({"file": str(input_dir), "stage": "inventory",
                          "error": str(exc), "recovery": "empty inventory"})
+    if not inv["files"]:
+        good = _existing_good_result(out_dir)
+        if good is not None:
+            print(f"GUARD: input has no files ({input_dir}); preserving "
+                  f"existing good result in {out_dir} "
+                  f"(case_id={good.get('case_id')}, "
+                  f"triads={len(good.get('triads', []))})")
+            return verify(out_dir, case_path)
     try:
         got = extract_all(input_dir, inv)
+        failures.extend(got["failures"])
+        documents = got["documents"]
+        annotations = anchor_all(got["annotations"], documents)
+        triads = build_triads(annotations, documents)
+        concepts = extract_concepts(documents, triads)
+        graph = build_graph(concepts, triads, documents)
+        knowledge_cards, recall_cards = build_cards(triads, concepts)
+        answers = answer_questions(case["questions"], triads, concepts,
+                                   inv, documents, failures)
+        retrieval = retrieval_test(case["questions"], triads, concepts)
+        gain = gain_evidence(case["questions"], triads, documents)
+        state = {"case": case, "inventory": inv, "documents": documents,
+                 "annotations": annotations, "triads": triads,
+                 "concepts": concepts, "graph": graph,
+                 "knowledge_cards": knowledge_cards,
+                 "recall_cards": recall_cards, "answers": answers,
+                 "retrieval": retrieval, "gain": gain, "failures": failures,
+                 "alias_statements": got["alias_statements"],
+                 "change_log": []}
     except Exception as exc:
-        got = {"documents": [], "annotations": [], "failures": [],
-               "alias_statements": [], "sidecar_meta": {}}
-        failures.append({"file": input_dir, "stage": "extract",
-                         "error": str(exc), "recovery": "partial run"})
-    failures.extend(got["failures"])
-    documents = got["documents"]
-    annotations = anchor_all(got["annotations"], documents)
-    triads = build_triads(annotations, documents)
-    concepts = extract_concepts(documents, triads)
-    graph = build_graph(concepts, triads, documents)
-    knowledge_cards, recall_cards = build_cards(triads, concepts)
-    answers = answer_questions(case["questions"], triads, concepts,
-                               inv, documents, failures)
-    retrieval = retrieval_test(case["questions"], triads, concepts)
-    gain = gain_evidence(case["questions"], triads, documents)
-    state = {"case": case, "inventory": inv, "documents": documents,
-             "annotations": annotations, "triads": triads,
-             "concepts": concepts, "graph": graph,
-             "knowledge_cards": knowledge_cards,
-             "recall_cards": recall_cards, "answers": answers,
-             "retrieval": retrieval, "gain": gain, "failures": failures,
-             "alias_statements": got["alias_statements"],
-             "change_log": []}
+        failures.extend(inv.get("failures", []))
+        failures.append({"file": str(input_dir), "stage": "pipeline",
+                         "error": f"{type(exc).__name__}: {exc}",
+                         "recovery": "shell result written; no zero-artifact outcome"})
+        state = _shell_state(case, failures)
+        state["inventory"] = inv
+        _save_work(work, state)
+        _write_agent_flat(work, state)
+        result = assemble(state, out_dir)
+        print(f"EXTRACT files={len(inv['files'])} documents=0 "
+              f"annotations=0 triads=0 concepts=0 failures={len(failures)}")
+        print(f"BUILD status={result['status']} triads=0 cards=0 "
+              f"unfilled={len(result['unfilled_contract_fields'])}")
+        for f in result["unfilled_contract_fields"]:
+            print(f"MISSING: contract field {f} has no honest source")
+        return verify(out_dir, case_path)
     _save_work(work, state)
     _write_agent_flat(work, state)
     result = assemble(state, out_dir)
@@ -173,7 +274,7 @@ def _merge_agent_flat(work, state):
 
 def _load_state(work):
     raw = _read_json(os.path.join(work, "state.json"))
-    if raw is None:
+    if not isinstance(raw, dict):
         return None
     raw["documents"] = raw.get("documents", [])
     for d in raw["documents"]:
@@ -193,6 +294,8 @@ def contract_pool(state):
                         in ("verified", "reanchored")),
         "contested": sum(1 for t in triads
                          if t["evidence"]["anchor_status"] == "contested"),
+        "ambiguous": sum(1 for t in triads
+                         if t["evidence"]["anchor_status"] == "ambiguous"),
         "unlocated_closed": sum(1 for t in triads
                                 if t["verdict"] == "无法定位-已结案"),
         "documents_total": len(docs),
@@ -259,6 +362,10 @@ def contract_pool(state):
                                  if t["verdict"] == "无法定位-已结案"],
             "contested_triads": [t["triad_id"] for t in triads
                                  if t["verdict"] == "驳回-与原文矛盾"],
+            "ambiguous_triads": [t["triad_id"] for t in triads
+                                 if t["evidence"]["anchor_status"] == "ambiguous"],
+            "conflict_triads": [t["triad_id"] for t in triads
+                                if t["verdict"] == "存疑-证据冲突"],
             "note": "每条三联均有结案结论；不确定性以 verdict 区分，不设待定桶"},
     }
 
@@ -286,28 +393,57 @@ ALIASES = {
     "duplicate": "version_and_alias_relations", "gain": "gain_evidence",
     "question": "case_questions", "answer": "case_questions",
     "anchor": "triad_annotations", "annotation": "annotations",
+    "知识沉淀": "knowledge_structure", "沉淀": "knowledge_structure",
+    "笔记": "knowledge_structure", "结构化": "knowledge_structure",
+    "批注提取": "annotations", "检索入口": "retrieval_test",
+    "问答": "case_questions", "回答": "case_questions",
+    "证据定位": "triad_annotations", "回溯": "triad_annotations",
+    "概念关联": "concept_graph", "关联图": "concept_graph",
+    "卡片": "knowledge_cards", "冲突": "failures_and_recovery",
+    "跳过": "failures_and_recovery", "日志": "operation_evidence",
+    "变更": "operation_evidence", "对比": "gain_evidence",
+    "基线": "gain_evidence",
 }
+
+
+def _alias_match(alias, field, desc):
+    """CJK aliases match as substrings of field+description; ASCII
+    aliases match whole tokens only, so "log" never fires inside
+    "catalog" and an opaque field name can still be filled from its
+    Chinese description."""
+    text = f"{field} {desc}"
+    if any("\u4e00" <= ch <= "\u9fff" for ch in alias):
+        return alias in text
+    toks = set(re.split(r"[^a-z0-9]+", text.lower()))
+    atoks = [t for t in re.split(r"[^a-z0-9]+", alias.lower()) if t]
+    return bool(atoks) and all(t in toks for t in atoks)
 
 
 def fill_contract(contract, pool):
     filled, unfilled = {}, []
-    for field in contract:
-        key = str(field)
-        low = key.lower()
+    pool_toks = {}
+    for pk in pool:
+        toks = tokenize(pk.replace("_", " "))
+        for alias, target in ALIASES.items():
+            if target == pk:
+                toks |= tokenize(alias)
+        pool_toks[pk] = toks
+    for field, desc in contract.items():
+        key, desc = str(field), str(desc or "")
         if key in pool:
             filled[key] = pool[key]
             continue
-        best_alias, best_len = None, -1
-        for alias, target in ALIASES.items():
-            if alias.lower() in low and len(alias) > best_len:
-                best_alias, best_len = target, len(alias)
-        if best_alias:
-            filled[key] = pool[best_alias]
+        matches = [(len(alias), alias, target)
+                   for alias, target in ALIASES.items()
+                   if target in pool and _alias_match(alias, key, desc)]
+        if matches:
+            matches.sort(key=lambda x: (-x[0], x[1]))
+            filled[key] = pool[matches[0][2]]
             continue
-        ftoks = tokenize(key.replace("_", " "))
+        ftoks = tokenize(key.replace("_", " ")) | tokenize(desc)
         best, best_sc = None, 0.0
         for pk, pv in pool.items():
-            ptoks = tokenize(pk.replace("_", " "))
+            ptoks = pool_toks[pk]
             if not ftoks or not ptoks:
                 continue
             sc = len(ftoks & ptoks) / min(len(ftoks), len(ptoks))
@@ -329,7 +465,8 @@ def assemble(state, out_dir):
     has_failures = bool(state["failures"])
     if not triads and not state["documents"]:
         status = "无法判断"
-    elif unfilled or has_failures:
+    elif unfilled or has_failures or not triads:
+        # documents without a single triad never claim full success
         status = "部分完成"
     else:
         status = "成功"
@@ -386,8 +523,10 @@ def _digest(state, result):
              f"{len(state['recall_cards'])} 张。", "", "## 三联批注结论", ""]
     for t in state["triads"]:
         ev = t["evidence"]
+        page_disp = f"p.{ev['page']}" if ev["page"] else "页码未标注"
+        year_disp = str(ev["year"]) if ev["year"] else "年份未标注"
         lines.append(f"- [{t['triad_id']}] {t['verdict']}｜主张：{t['claim'][:80]}"
-                     f"｜证据：{ev['locator']}（p.{ev['page']}, {ev['year']}）"
+                     f"｜证据：{ev['locator']}（{page_disp}, {year_disp}）"
                      f"｜问题：{t['question']}")
     lines += ["", "## 案例问题", ""]
     for a in state["answers"]:
@@ -402,64 +541,207 @@ def _digest(state, result):
 
 # --------------------------------------------------------------------- verify
 def verify(out_dir, case_path):
+    """Independently recompute contract completeness, evidence
+    veracity, coverage counts, graph/card/answer integrity, status
+    honesty and cross-artifact consistency from the delivered files."""
     case = load_case(case_path)
     result = _read_json(os.path.join(out_dir, "result.json"))
     problems = []
-    if result is None:
+
+    def fail(msg, missing=None):
+        problems.append(msg)
+        if missing:
+            print(f"MISSING: {missing}")
+
+    if not isinstance(result, dict):
         print("MISSING: result.json")
         print("SELF_CHECK: FAIL")
         return 1
     if result.get("case_id") != case["case_id"]:
-        problems.append(f"case_id mismatch: {result.get('case_id')}")
-    unfilled = set(result.get("unfilled_contract_fields", []))
-    for field in case["output_contract"]:
+        fail(f"case_id mismatch: {result.get('case_id')}")
+    contract = case["output_contract"]
+    if set(result.get("output_contract_fields", [])) != set(contract):
+        fail("output_contract_fields does not match the case contract")
+    named_unfilled = set(result.get("unfilled_contract_fields", []))
+    actual_none = set()
+    for field in contract:
         if field not in result:
-            problems.append(f"contract field absent: {field}")
-            print(f"MISSING: contract field {field}")
-        elif result[field] is None and field not in unfilled:
-            problems.append(f"contract field null but not named unfilled: {field}")
-    triads = result.get("triads", [])
+            fail(f"contract field absent: {field}", f"contract field {field}")
+        elif result[field] is None:
+            actual_none.add(field)
+    if named_unfilled != actual_none:
+        fail(f"unfilled list inconsistent: named={sorted(named_unfilled)} "
+             f"actual_null={sorted(actual_none)}")
+    triads = result.get("triads", []) or []
+    triad_ids = [t.get("triad_id") for t in triads]
+    if len(set(triad_ids)) != len(triad_ids):
+        fail("duplicate triad_id values")
+    triad_by_id = {t.get("triad_id"): t for t in triads}
     for t in triads:
+        tid = t.get("triad_id")
         if t.get("verdict") not in VERDICTS:
-            problems.append(f"{t.get('triad_id')}: verdict not closed")
-            print(f"MISSING: {t.get('triad_id')} closed verdict")
+            fail(f"{tid}: verdict not closed", f"{tid} closed verdict")
         if not norm_ws(t.get("conclusion") or ""):
-            problems.append(f"{t.get('triad_id')}: empty conclusion")
-            print(f"MISSING: {t.get('triad_id')} conclusion")
-        ev = t.get("evidence", {})
-        if ev.get("anchor_status") in ("verified", "reanchored") and \
-                not norm_ws(ev.get("sentence") or ""):
-            problems.append(f"{t.get('triad_id')}: anchored but no sentence")
-    ann_ids = {a.get("annotation_id") for a in result.get("annotations", [])}
-    triad_ann = {t.get("annotation_id") for t in triads}
-    if ann_ids != triad_ann:
-        problems.append(f"annotation/triad coverage mismatch: "
-                        f"annotations={len(ann_ids)} triads={len(triad_ann)}")
-        print("MISSING: annotation without triad")
-    graph = result.get("concept_graph", {})
+            fail(f"{tid}: empty conclusion", f"{tid} conclusion")
+        if not norm_ws(t.get("claim") or ""):
+            fail(f"{tid}: empty claim", f"{tid} claim")
+        ev = t.get("evidence", {}) or {}
+        status = ev.get("anchor_status")
+        if status not in ("verified", "reanchored", "contested",
+                          "ambiguous", "unverified"):
+            fail(f"{tid}: unknown anchor_status {status}")
+        sentence = norm_ws(ev.get("sentence") or "")
+        quote = norm_ws(ev.get("quote") or "")
+        if status in ("verified", "reanchored"):
+            if not sentence:
+                fail(f"{tid}: anchored but no sentence")
+            elif not quote:
+                fail(f"{tid}: anchored but no quote")
+            elif quote not in sentence and overlap(quote, sentence) < 0.6:
+                fail(f"{tid}: evidence quote not supported by its sentence")
+        if status == "contested" and not sentence:
+            fail(f"{tid}: contested but no sentence")
+        page, year = ev.get("page"), ev.get("year")
+        if page is not None and not (type(page) is int and page >= 1):
+            fail(f"{tid}: page is not a positive int: {page!r}")
+        if year is not None and not (type(year) is int and 1900 <= year <= 2100):
+            fail(f"{tid}: year out of range: {year!r}")
+        if t.get("duplicate_count") != len(t.get("locators") or []) or \
+                not t.get("locators"):
+            fail(f"{tid}: duplicate_count/locators inconsistent")
+    annotations = result.get("annotations", []) or []
+    ann_ids = [a.get("annotation_id") for a in annotations]
+    if len(set(ann_ids)) != len(ann_ids):
+        fail("duplicate annotation_id values")
+    if set(ann_ids) != {t.get("annotation_id") for t in triads} or \
+            len(ann_ids) != len(triads):
+        fail(f"annotation/triad coverage mismatch: "
+             f"annotations={len(ann_ids)} triads={len(triads)}",
+             "annotation without triad")
+    coverage = result.get("coverage", {}) or {}
+    recomputed = {
+        "annotations_total": len(annotations),
+        "triads_total": len(triads),
+        "anchored": sum(1 for t in triads if t["evidence"]["anchor_status"]
+                        in ("verified", "reanchored")),
+        "contested": sum(1 for t in triads
+                         if t["evidence"]["anchor_status"] == "contested"),
+        "unlocated_closed": sum(1 for t in triads
+                                if t["verdict"] == "无法定位-已结案"),
+        "ambiguous": sum(1 for t in triads
+                         if t["evidence"]["anchor_status"] == "ambiguous"),
+        "every_triad_has_conclusion": all(t["conclusion"] for t in triads),
+        "pending_bucket": 0,
+    }
+    for k, v in recomputed.items():
+        if k in coverage and coverage[k] != v:
+            fail(f"coverage[{k}]={coverage[k]} != recomputed {v}")
+    graph = result.get("concept_graph", {}) or {}
+    node_names = [n.get("concept") for n in graph.get("nodes", [])]
+    if len(set(node_names)) != len(node_names):
+        fail("duplicate concept nodes")
+    node_set = set(node_names)
     for e in graph.get("edges", []):
         if not norm_ws(e.get("basis") or ""):
-            problems.append(f"graph edge without basis: {e}")
-            print("MISSING: graph edge basis")
-    for c in result.get("recall_cards", []):
-        if not c.get("back_claim") or not c.get("review_intervals_days"):
-            problems.append(f"recall card incomplete: {c.get('card_id')}")
-            print(f"MISSING: recall card {c.get('card_id')} back/schedule")
-    for a in result.get("case_questions", []):
+            fail(f"graph edge without basis: {e}", "graph edge basis")
+        if e.get("source") not in node_set or e.get("target") not in node_set:
+            fail(f"graph edge endpoint not a node: {e}")
+        if e.get("triad_ref") is not None and e["triad_ref"] not in triad_by_id:
+            fail(f"graph edge triad_ref unknown: {e}")
+    for kc in result.get("knowledge_cards", []) or []:
+        if node_set and kc.get("concept") not in node_set:
+            fail(f"knowledge card concept not in graph: {kc.get('concept')}")
+        if not norm_ws(kc.get("conclusion") or ""):
+            fail(f"knowledge card without conclusion: {kc.get('concept')}")
+        for ref in kc.get("evidence_triads", []) or []:
+            if ref not in triad_by_id:
+                fail(f"knowledge card evidence triad unknown: {ref}")
+    for c in result.get("recall_cards", []) or []:
+        cid = c.get("card_id")
+        ref = triad_by_id.get(c.get("triad_ref"))
+        if ref is None:
+            fail(f"recall card {cid}: triad_ref unknown")
+            continue
+        if not str(ref.get("verdict", "")).startswith("采纳"):
+            fail(f"recall card {cid}: built from a non-adopted triad")
+        if not norm_ws(c.get("front_question") or ""):
+            fail(f"recall card {cid}: empty front_question")
+        if "____" not in (c.get("front_cloze") or ""):
+            fail(f"recall card {cid}: front_cloze has no blank")
+        if not c.get("cloze_answer") or \
+                c["cloze_answer"] not in (c.get("back_claim") or ""):
+            fail(f"recall card {cid}: cloze_answer not in back_claim")
+        if not c.get("back_claim") or \
+                c.get("review_intervals_days") != [1, 3, 7, 16, 35]:
+            fail(f"recall card incomplete: {cid}",
+                 f"recall card {cid} back/schedule")
+        if not (c.get("back_evidence") or {}).get("locator"):
+            fail(f"recall card {cid}: back_evidence without locator")
+    answers = result.get("case_questions", []) or []
+    if len(answers) != len(case["questions"]):
+        fail(f"case answer count {len(answers)} != questions "
+             f"{len(case['questions'])}")
+    qids = [a.get("qid") for a in answers]
+    if len(set(qids)) != len(qids):
+        fail("duplicate case question qid values")
+    for a in answers:
         if a.get("status") not in ("answered", "partial", "unanswerable"):
-            problems.append(f"case question unresolved: {a.get('qid')}")
-            print(f"MISSING: case question {a.get('qid')} status")
-    for name in ("triads.json", "concept-graph.json", "recall-cards.json",
-                 "knowledge-cards.json", "annotations.json",
-                 "case-questions.json", "operation-log.json", "digest.md",
-                 "concept-graph.md"):
-        if not os.path.exists(os.path.join(out_dir, name)):
-            problems.append(f"artifact absent: {name}")
-            print(f"MISSING: artifact {name}")
+            fail(f"case question unresolved: {a.get('qid')}",
+                 f"case question {a.get('qid')} status")
+        if not norm_ws(a.get("answer") or ""):
+            fail(f"case question {a.get('qid')}: empty answer")
+        for cit in a.get("citations", []) or []:
+            if cit.get("triad_id") not in triad_by_id:
+                fail(f"case question {a.get('qid')}: citation triad unknown")
+        if a.get("status") == "unanswerable" and a.get("citations"):
+            fail(f"case question {a.get('qid')}: unanswerable but cited")
+    if result.get("status") == "成功" and (
+            named_unfilled or result.get("failures_and_recovery") or not triads):
+        fail("status 成功 claimed despite unfilled fields, failures or zero triads")
+    # cross-artifact consistency: tampering with a side file must fail
+    def _load_artifact(name):
+        path = os.path.join(out_dir, name)
+        if not os.path.exists(path):
+            fail(f"artifact absent: {name}", f"artifact {name}")
+            return None
+        return _read_json(path)
+    tj = _load_artifact("triads.json")
+    if isinstance(tj, dict):
+        file_triads = tj.get("triads", [])
+        sig = lambda ts: [(t.get("triad_id"), t.get("verdict"),
+                           t.get("conclusion"),
+                           (t.get("evidence") or {}).get("sentence"),
+                           (t.get("evidence") or {}).get("quote")) for t in ts]
+        if sig(file_triads) != sig(triads):
+            fail("triads.json inconsistent with result.json triads")
+    gj = _load_artifact("concept-graph.json")
+    if isinstance(gj, dict) and (gj.get("node_count") != graph.get("node_count")
+                                 or gj.get("edge_count") != graph.get("edge_count")):
+        fail("concept-graph.json counts inconsistent with result.json")
+    for name, key, expected in (
+            ("recall-cards.json", "cards", len(result.get("recall_cards", []) or [])),
+            ("knowledge-cards.json", "cards", len(result.get("knowledge_cards", []) or [])),
+            ("annotations.json", "annotations", len(annotations)),
+            ("case-questions.json", "questions", len(answers))):
+        art = _load_artifact(name)
+        if isinstance(art, dict) and len(art.get(key, []) or []) != expected:
+            fail(f"{name} count inconsistent with result.json")
+    _load_artifact("operation-log.json")
+    for name in ("digest.md", "concept-graph.md"):
+        path = os.path.join(out_dir, name)
+        if not os.path.exists(path):
+            fail(f"artifact absent: {name}", f"artifact {name}")
+        else:
+            with open(path, encoding="utf-8") as fh:
+                content = fh.read()
+            if not content.strip():
+                fail(f"artifact empty: {name}")
+            elif name == "digest.md" and case["case_id"] not in content:
+                fail("digest.md does not carry the case_id")
     if problems:
         print(f"SELF_CHECK: FAIL problems={len(problems)}")
-        for p in problems:
-            print(f"  - {p}")
+        for pr in problems:
+            print(f"  - {pr}")
         return 1
     print(f"SELF_CHECK: PASS triads={len(triads)} "
           f"concepts={graph.get('node_count', 0)} "
@@ -472,29 +754,26 @@ def build(work, out_dir, case_path):
     state = _load_state(work)
     if state is None:
         print("MISSING: work state.json — run run-case first")
-        # honest partial: still write a contract-complete shell
+        good = _existing_good_result(out_dir)
+        if good is not None:
+            print(f"GUARD: preserving existing good result in {out_dir}; "
+                  f"shell not written over it")
+            return verify(out_dir, case_path)
         case = load_case(case_path)
-        state = {"case": case,
-                 "inventory": {"files": [], "duplicates": [],
-                               "version_groups": [], "directories": [],
-                               "file_type_counts": {}, "failures": []},
-                 "documents": [], "annotations": [], "triads": [],
-                 "concepts": [], "graph": {"nodes": [], "edges": [],
-                                           "node_count": 0, "edge_count": 0,
-                                           "edge_rule": ""},
-                 "knowledge_cards": [], "recall_cards": [], "answers": [],
-                 "retrieval": {"probes": [], "probe_count": 0,
-                               "hit_count": 0},
-                 "gain": {"comparison": [], "annotation_anchor_rate": 0.0,
-                          "method": "no work state"},
-                 "failures": [{"file": work, "stage": "build",
-                               "error": "state.json missing",
-                               "recovery": "shell result written; run run-case"}],
-                 "alias_statements": [], "change_log": []}
+        state = _shell_state(case, [{"file": work, "stage": "build",
+                                     "error": "state.json missing",
+                                     "recovery": "shell result written; run run-case"}])
     else:
         state["case"] = load_case(case_path)
         _merge_agent_flat(work, state)
-    result = assemble(state, out_dir)
+    try:
+        result = assemble(state, out_dir)
+    except Exception as exc:
+        state = _shell_state(state["case"], [{
+            "file": work, "stage": "build",
+            "error": f"{type(exc).__name__}: {exc}",
+            "recovery": "shell result written; run run-case"}])
+        result = assemble(state, out_dir)
     print(f"BUILD status={result['status']} triads={len(state['triads'])} "
           f"unfilled={len(result['unfilled_contract_fields'])}")
     for f in result["unfilled_contract_fields"]:

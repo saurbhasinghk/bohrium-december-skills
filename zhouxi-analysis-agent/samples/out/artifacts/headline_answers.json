@@ -16,7 +16,7 @@
   {
     "ask": "比较三种 irrigation 的 yield_kg 是否有差异，给出效应量与不确定度。",
     "status": "answered",
-    "direct_answer": "未检测到 fertilizer_kg 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.02032）。这是“未检测到”，不是“无效应”的证明。",
+    "direct_answer": "yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。差异大小以效应量与 CI 为准，不等同于因果效应。",
     "evidence": [
       "C05",
       "C06",
@@ -28,14 +28,16 @@
   {
     "ask": "分析 yield_kg 与 brix、fertilizer_kg 的相关性。",
     "status": "answered",
-    "direct_answer": "temp_c 与 humidity_pct：Spearman ρ=-0.938662（95% CI [-0.965336, -0.892584]，n=48），BH 校正后仍显著（q=0.0）。相关不等于因果。",
+    "direct_answer": "yield_kg 与 brix：Spearman ρ=0.815742（95% CI [0.68848, 0.894271]，n=46），BH 校正后仍显著（q=0.0）。相关不等于因果。",
     "evidence": [
       "C10",
       "C11",
       "C12",
       "C13",
       "C14",
-      "C15"
+      "C15",
+      "C16",
+      "C17"
     ]
   },
   {
@@ -43,7 +45,7 @@
     "status": "answered",
     "direct_answer": "以 yield_kg 为因变量的 ridge_1 回归：R²=0.265167（调整 R²=0.193476，CV RMSE=3.203248，n=46）；VIF 标记共线性：无；Cook 影响点 1 个；Breusch-Pagan p=0.25406037。",
     "evidence": [
-      "C16",
+      "C18",
       "report.md"
     ]
   },
@@ -52,7 +54,7 @@
     "status": "answered",
     "direct_answer": "yield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051。",
     "evidence": [
-      "C18"
+      "C20"
     ]
   },
   {

@@ -23,6 +23,16 @@ field filled with derived content, or honest `null` named in
 `unfilled_contract_fields`) and self-verifies. **If you run nothing
 else, the deliverable is already a genuine, recomputable analysis.**
 
+**Misdirect guard**: before touching `/app/output` or `/app/work`,
+`--auto` preflights the inputs (case file exists/parses/has
+`case_id`+contract, input dir holds at least one data file). If the
+preflight fails but a previous deliverable with conclusions exists in
+`--out`, the run refuses with `GUARD:` lines and exit 3, changing
+nothing — fix `--case`/`--input-dir` and rerun (or move the old
+`result.json` aside to force overwrite). With no prior deliverable,
+broken inputs still produce an honest partial `result.json` (exit 0)
+with every gap named in `limitations`.
+
 ## Then verify (mandatory gate)
 
 ```bash
@@ -30,17 +40,29 @@ python3 /skills/weekly-skill/scripts/notebook_runner.py verify --case /input/cas
 ```
 
 Verify independently recomputes from the delivered files: contract
-presence and derived content, event hash-chain integrity, cleaning
-conservation (`rows_in = rows_cleaned + excluded`), headline means/n
-from the cleaned CSVs, DAG node conclusion (no pending nodes),
-conclusion traceability and grading, chart SVG/PNG validity, report
-conclusion coverage, and multiplicity consistency (adjusted p ≥ raw
-p). It must print `VERIFY: PASS`. Fix table:
+presence and derived content, event hash-chain integrity, that the
+delivered `event_log` describes this exact chain (a stale result or
+empty chain fails), cleaning conservation
+(`rows_in = rows_cleaned + excluded`), headline means/n from the
+cleaned CSVs, DAG node conclusion (no pending nodes), conclusion
+traceability (cited event seqs must exist) and grading, conclusion
+numbers against the artifacts (a hand-edited claim or p-value in
+`result.json` fails), the statistics copies embedded in `result.json`
+against the artifact files, group-test and correlation statistics
+recomputed from the delivered cleaned table (Pearson/Spearman r and
+p, BH q, group p/effect/Holm — editing either copy, or both copies
+consistently, fails), chart SVG/PNG validity, report conclusion
+coverage, and multiplicity consistency (adjusted p ≥ raw p). It must
+print `VERIFY: PASS`. Fix table:
 
 | Failure | Fix |
 |---|---|
 | `contract_fields_*` | Re-run `--auto`; a still-unfilled field has no honest source — leave it `null` and named, or supply it via the flat agent file (below) and run `build` |
-| `event_hash_chain` | The event log was edited — re-run `--auto` to replay the DAG from scratch |
+| `case_id_present` | The `--case` path is wrong or the case file is broken (see `case_problems` in the check detail) — point `--case` at the real `/input/case.json` and re-run `--auto` |
+| `event_hash_chain` / `event_log_matches_result` | The event log was edited, `--work` points elsewhere, or `result.json` is stale from an earlier run — re-run `--auto` to replay the DAG from scratch |
+| `conclusion_numbers_match_artifacts` | A conclusion number in `result.json` disagrees with the artifacts — never hand-edit; re-run `--auto` |
+| `result_group_comparisons_match_artifact` / `result_correlations_match_artifact` | The statistics copy embedded in `result.json` drifted from the artifact file (or either structure is malformed) — never hand-edit either copy; re-run `--auto` |
+| `group_tests_recompute_from_cleaned` / `correlations_recompute_from_cleaned` | Artifact statistics no longer recompute from the delivered cleaned table — a cleaned table or statistic was edited; re-run `--auto` |
 | `conservation_accounting` / `headline_stats_recompute` | A delivered cleaned table was edited — re-run `--auto`; never hand-edit cleaned tables |
 | `dag_all_nodes_concluded` | A node is pending — re-run `--auto` |
 | `charts_valid` | Re-run `--auto` to regenerate charts |
@@ -63,8 +85,14 @@ python3 /skills/weekly-skill/scripts/notebook_runner.py build --case /input/case
 ```
 
 `build` prints `MISSING: ...` listing every contract field still
-unfilled, then re-run `verify`. Never edit artifacts, cleaned tables,
-or `result.json` by hand — they are projections of the event log.
+unfilled, then re-run `verify`. If `grouping_override` /
+`target_override` differs from the grouping/target the statistics were
+computed with, `build` automatically falls through to a full `--auto`
+recompute (printed as `BUILD: ... 自动全量重跑`) so an override is
+never a silent no-op; `build` otherwise preserves the run's target,
+grouping, limitations, and verification record. Never edit artifacts,
+cleaned tables, or `result.json` by hand — they are projections of
+the event log.
 
 ## Check task coverage
 
@@ -172,9 +200,18 @@ never matches `response_time`).
   for time trends — each spec records its selection rationale.
 - **Failure behavior**: exit 0 with an honest partial deliverable for
   missing case file, empty tables, encoding corruption, and
-  unparseable inputs; `status` is `partial` only when a contract
-  field is honestly unfillable or a DAG node failed without recovery,
-  with the limits named in `limitations`.
+  unparseable inputs (a missing/broken case file is named in
+  `limitations`, forces `status: partial`, and fails `verify` on
+  `case_id_present` so a wrong `--case` path cannot pass silently);
+  `status` is `partial` when a contract field is honestly unfillable,
+  a DAG node failed without recovery, the case file is broken, or no
+  table was analyzable. The only nonzero `--auto` exit is the
+  misdirect guard (exit 3, nothing written). Large tables stay
+  tractable: classification CV uses a disclosed deterministic
+  stratified subsample above 3000 rows, scatter plots cap plotted
+  points at 2000 (totals recorded), SQLite reads cap at 200000 rows
+  with the truncation disclosed, and every chart ships a PNG preview
+  rendered from its own data alongside the SVG.
 
 ## Worked example (bundled sample)
 
@@ -188,9 +225,9 @@ contract fields including an intentionally unfillable
 conservation `49 = 48 + 1`, yield-by-irrigation significant after
 Holm correction, temp/humidity VIF ≈ 7.5 recorded in diagnostics,
 sensitivity checks 3/4 robust (regression R² fragile under outlier
-exclusion: 0.265 → 0.686, disclosed), 11 charts, 18 graded
-conclusions, `VERIFY: PASS`, status `partial` solely for
-`sponsor_notes`. `samples/selftest.py` verifies on synthetic
+exclusion: 0.265 → 0.686, disclosed), 11 charts (each with a PNG
+preview), 20 graded conclusions, `VERIFY: PASS`, status `partial`
+solely for `sponsor_notes`. `samples/selftest.py` verifies on synthetic
 ground-truth cases: Concrete-shaped collinearity (VIF slag/ash
 > 1000) and log(age) screen, null-effect wording, empty-table
 partial delivery, the `response`/`response_time` substring trap,

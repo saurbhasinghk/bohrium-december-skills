@@ -95,7 +95,7 @@
     "chart_id": "box_group",
     "type": "boxplot",
     "svg": "artifacts/charts/box_group.svg",
-    "png_preview": null,
+    "png_preview": "artifacts/charts/box_group.png",
     "selection_rationale": "分组分布比较用箱线图呈现中位数/IQR/异常，不被均值误导",
     "variables": [
       "yield_kg",
@@ -132,7 +132,7 @@
     "chart_id": "errorbar_group",
     "type": "mean_ci_errorbar",
     "svg": "artifacts/charts/errorbar_group.svg",
-    "png_preview": null,
+    "png_preview": "artifacts/charts/errorbar_group.png",
     "selection_rationale": "效应精度用均值±95%CI 误差棒，与组间检验同源",
     "variables": [
       "yield_kg",
@@ -169,7 +169,7 @@
     "chart_id": "scatter_top_pair",
     "type": "scatter",
     "svg": "artifacts/charts/scatter_top_pair.svg",
-    "png_preview": null,
+    "png_preview": "artifacts/charts/scatter_top_pair.png",
     "selection_rationale": "最强相关对用散点核查单调性与异常点影响",
     "variables": [
       "temp_c",
@@ -177,6 +177,7 @@
     ],
     "data": {
       "n": 48,
+      "n_plotted": 48,
       "label_colors": {}
     }
   },
@@ -184,7 +185,7 @@
     "chart_id": "heatmap_corr",
     "type": "correlation_heatmap",
     "svg": "artifacts/charts/heatmap_corr.svg",
-    "png_preview": null,
+    "png_preview": "artifacts/charts/heatmap_corr.png",
     "selection_rationale": "多变量共线性块用热图一眼定位，与 VIF 诊断互证",
     "variables": [
       "fertilizer_kg",
@@ -207,13 +208,14 @@
     "chart_id": "residuals",
     "type": "residual_diagnostics",
     "svg": "artifacts/charts/residuals.svg",
-    "png_preview": null,
+    "png_preview": "artifacts/charts/residuals.png",
     "selection_rationale": "残差图核查异方差与非线性，与 BP 检验互证",
     "variables": [
       "yield_kg"
     ],
     "data": {
       "n": 46,
+      "n_plotted": 46,
       "label_colors": {}
     }
   },
@@ -221,7 +223,7 @@
     "chart_id": "class_scatter",
     "type": "class_scatter",
     "svg": "artifacts/charts/class_scatter.svg",
-    "png_preview": null,
+    "png_preview": "artifacts/charts/class_scatter.png",
     "selection_rationale": "前两判别特征的类别散点核查可分性",
     "variables": [
       "brix",
@@ -230,6 +232,7 @@
     ],
     "data": {
       "n": 48,
+      "n_plotted": 48,
       "label_colors": {
         "drip": "#4a7ebb",
         "sprinkler": "#c00000",
@@ -241,7 +244,7 @@
     "chart_id": "trend_line",
     "type": "line",
     "svg": "artifacts/charts/trend_line.svg",
-    "png_preview": null,
+    "png_preview": "artifacts/charts/trend_line.png",
     "selection_rationale": "时间趋势用折线呈现期均值，与趋势斜率同源",
     "variables": [
       "yield_kg",

@@ -59,7 +59,11 @@ GitHub 公开链接（+5 分）：https://github.com/saurbhasinghk/bohrium-decem
 7. **Agent 只改一个扁平文件**：`fill.tsv`（选题<TAB>字段<TAB>值）
    补 MISSING、给覆盖判定、改前提状态或数值覆写；`build`
    重算并自检打印 MISSING，verify 门复算期望值、处置守恒
-   （推进+改造+放弃=选题总数）与预算合规。覆写走同一套
+   （推进+改造+放弃=选题总数）与预算合规，并交叉核对
+   result.json 的派生字段（各选题期望值、排名顺序、入选
+   组合、处置计数、逐题决策）与 report.json 重算值——
+   build 后手改 result.json 造成的漂移会被 verify 拦下。
+   覆写走同一套
    决策规则——被覆盖的增量即使填了乐观成功概率也仍是放弃，
    因为覆盖是证据、不是旋钮。
 
@@ -73,13 +77,15 @@ cannot_assess 与待复核。
 ## 好效果
 
 与基础 Agent 的综述式答复相比，本 Skill 的增益可逐项核验
-（自测见 `self-test.md`，`sample/selftest.py` 40 项断言全过，
+（自测见 `self-test.md`，`sample/selftest.py` 66 项断言全过，
 均为真实运行）：
 
 - **算术可复核**：样本 T1 期望值 3.1533 经手算逐项对上
   （价值 9.0、成本 3.0、成功概率 0.5225、三情景
   0.209×10.2 + 0.3135×6.0 − 0.4775×1.8）；重跑输出逐字节
-  一致；篡改期望值即 verify FAIL。
+  一致；篡改 report.json 或 result.json 任一侧的期望值、
+  排名、入选组合或处置计数，verify 均 FAIL（result↔report
+  交叉核对，埋错实测见 self-test.md v3 记录）。
 - **重复选题被年份出处拦下**：T2 增量与 2024 年来源的
   包含度 0.9091 → 已覆盖 → 放弃；即使 Agent 在 fill 里
   填入 p_success=0.9 与 novelty=5 也仍是放弃。

@@ -32,6 +32,12 @@ named check (usually a decisions edit that broke coverage) and re-run
 build + verify. Never hand-edit output JSONs — corrections go through
 `decisions.json` so they stay auditable.
 
+Misdirection guard: if `--input-dir` yields no literature items while
+`--output-dir` already holds a non-empty result set, the run refuses
+(non-zero exit, existing outputs untouched) instead of overwriting good
+results with an empty set; an output dir inside the input tree is refused
+the same way. A refusal means re-check `--input-dir`, not re-run blindly.
+
 ## Method (three stages, all mechanical)
 
 1. **Taxonomy induction into a tree.** A supplied taxonomy is kept verbatim
@@ -70,7 +76,7 @@ build + verify. Never hand-edit output JSONs — corrections go through
    `surname-year-title-slug.ext`; missing authors/years degrade honestly
    (`unknown-author-unknown-year-…`), never invented. Duplicates and
    versions cluster by SHA-256 → DOI → normalized title+author; the
-   canonical member (published over preprint, valid DOI preferred) stays
+   canonical member (published over preprint among filed members, valid DOI preferred) stays
    filed, exact duplicates archive to `_archive/duplicates/<cluster>/`,
    preprints to `_archive/versions/<cluster>/`, supplements stay filed.
    Name collisions between different contents get deterministic `-v2`
@@ -84,14 +90,23 @@ build + verify. Never hand-edit output JSONs — corrections go through
 
 All files under the input dir are inventoried with SHA-256, size, and
 permission bits. `case.json`/`task.md` are control files; `metadata.*`
-sidecars and admin notes are evidence files (merged by filename, named as
-metadata sources, not filed as literature). Text/metadata extraction is
+sidecars and admin notes are evidence files (merged by filename or
+relative path, named as metadata sources, not filed as literature) —
+sidecar detection is name-narrow, so a paper merely containing "admin"
+in its filename (e.g. `administrative_reform.txt`) stays an item.
+Case/sidecar records outrank PDF Info/XMP metadata and first-line title
+guesses; text-labeled fields (Title:/Authors:/…) keep priority over
+sidecars. Text/metadata extraction is
 standard-library only: labeled fields (Title/Authors/Year/Venue/Keywords/
-Abstract/DOI/Version, English and Chinese), BibTeX, Office XML, and PDF
-text (literal and hex Tj/TJ strings, odd-length hex padded) plus PDF
+Abstract/DOI/Version, English and Chinese), BibTeX, Office XML (docx,
+xlsx shared strings/sheets, pptx slides), and PDF
+text (literal and hex Tj/TJ strings including hex inside TJ arrays,
+odd-length hex padded, UTF-16BE literals, and CID text decoded through
+the font's ToUnicode CMap) plus PDF
 Info/XMP metadata — Info values come from the trailer-referenced Info
 object only, garbage titles are rejected, and PDF metadata ranks below
-case/sidecar records. Encodings try UTF-8 → GB18030 → Latin-1 fallback;
+case/sidecar records. NUL-bearing binary blobs record `binary_no_text`
+and are never classified on decode garbage. Encodings try UTF-8 → GB18030 → Latin-1 fallback;
 a damaged-ratio over 0.5% flags `encoding_damaged` but the surviving text
 still classifies. UTF-8 mojibake (mis-decoded sequences such as Ã©, â€™,
 ï¿½ re-encoded as UTF-8) is detected the same way and flagged
@@ -116,24 +131,34 @@ first. `library_index.json` carries rows plus an inverted index.
 
 ## Reviewing MISSING (your only manual step)
 
-`decisions.json` is pre-filled with one flat entry per uncertain item.
-For each: set `primary_category` with `rationale` and an `evidence_quote`
-copied from the item itself, or set `decision: "reject"` with a rationale,
-or leave it — low-confidence filings stay filed and flagged, and status
-stays `partial` until resolved. Metadata corrections go in
+`decisions.json` is pre-filled with one flat entry per uncertain item:
+`current_primary` shows the machine's filing for reference and
+`primary_category` starts `null`, so an untouched `build` can never
+masquerade as a review. For each entry: set `primary_category` together
+with a non-empty `rationale` and an `evidence_quote` copied from the item
+itself (an override without a rationale, or quoting text that does not
+occur in the item, is ignored and logged — the original conclusion
+stands), or set `decision: "reject"` with a rationale, or leave it —
+low-confidence filings stay filed and flagged, and status stays `partial`
+until resolved. Re-running `init` preserves edits already made.
+Metadata corrections go in
 `metadata_corrections` and must cite a `source`. Correcting a field you
 cannot source is fabrication — leave it missing.
 
 ## Output contract
 
-`result.json` carries `case_id`, `status` (`completed` only when nothing
+`result.json` always carries `case_id` and `status` (`completed` only when nothing
 is unfilled, low-confidence, rejected, or in conflict; otherwise `partial`
 with `missing` naming every limit), and every output_contract field filled
 semantically from the generated facts (taxonomy tree, inventory,
 classification with evidence anchors and full score tables, placement
-plan, duplicates/versions, conflicts, search results, index,
+plan with per-item SHA-256 before/after and rollback inverse, duplicates/versions, conflicts, search results, index,
 uncertainties, change log, prototypes, metadata with year provenance, file
-types, permissions). Filling is exact/alias match first （分类体系→taxonomy
+types, permissions). The three required blocks are assembled from the
+same facts: 资料结果/deliverable = classification + placement + versions +
+index; 操作证据/operation_evidence = inventory hashes + manifest +
+permissions + change log + prototypes; 失败与恢复/failure_recovery =
+uncertainties + conflicts + rejected conclusions + rollback. Filling is exact/alias match first （分类体系→taxonomy
 tree, 落位→placement plan, 版本关系→duplicates/versions…), then token
 overlap including CJK bigrams. A field with no honest source stays `null`
 and is listed in `unfilled_contract_fields`. The three required blocks
@@ -156,8 +181,10 @@ rollback via the manifest.
   as exact duplicate; never resolved by preference.
 - **Missing metadata**: names degrade (`unknown-author-unknown-year`),
   years stay null with provenance absent; corrections require a source.
-- **Empty batch / bad case JSON**: init still writes a contract-complete
-  partial set naming what is missing; verify reports the gap.
+- **Empty batch / bad case JSON**: with no earlier result set to protect,
+  init writes a contract-complete partial set naming what is missing and
+  verify reports the gap; with a good earlier result set in place, an
+  empty input is refused (see the misdirection guard above).
 
 ## Hard rules
 
@@ -171,14 +198,21 @@ rollback via the manifest.
 - Negated evidence never counts as support; substrings never count as
   terms. Both guards are asserted in the self-test.
 - Re-running build is byte-identical; verify re-derives coverage,
-  contract presence, placement uniqueness, and copy hashes from the
-  delivered files.
+  contract presence and non-nullness, status consistency, result↔
+  classification agreement, manifest↔placement agreement, placement
+  uniqueness, and copy hashes from the delivered files — tampering with
+  any of them FAILs the check.
 
 ## Configuration
 
 Supplied taxonomy shape: `mode` (multi_label/single_label), `categories`
 (id, label, definition, boundary_rule, inclusion, exclusion,
-positive_examples, negative_examples). Thresholds (centroid merge 0.18,
+positive_examples, negative_examples). Shape variance is tolerated:
+categories may omit `id` (derived from name/label), use `keywords`/
+`examples`-style field names, or arrive as an id→category mapping; an
+unusable taxonomy falls back to induction instead of crashing. When
+`case.json` omits search questions or a taxonomy, the sibling `task.md`
+is consulted (question lines; a fenced JSON block with `categories`). Thresholds (centroid merge 0.18,
 confidence gates, negative weight 0.5, multi-label 60% rule) are fixed in
 the script and published in every score table. Sample: `sample/case.json`
 + `sample/input/`; truth suite: `sample/selftest.py` (see `self-test.md`).

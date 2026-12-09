@@ -3,7 +3,7 @@
     {
       "check": "case_id_present",
       "pass": true,
-      "detail": "zhouxi-greenhouse-sample"
+      "detail": "zhouxi-greenhouse-sample case_problems=[]"
     },
     {
       "check": "contract_fields_present",
@@ -18,7 +18,12 @@
     {
       "check": "event_hash_chain",
       "pass": true,
-      "detail": "chain ok, 36 events, head=6c2e6cba06ce03c8"
+      "detail": "chain ok, 36 events, head=93aea3dba641fa51"
+    },
+    {
+      "check": "event_log_matches_result",
+      "pass": true,
+      "detail": "result n_events=36 chain n_events=36"
     },
     {
       "check": "conservation_accounting",
@@ -38,22 +43,47 @@
     {
       "check": "conclusions_traceable",
       "pass": true,
-      "detail": "n=18 bad=[]"
+      "detail": "n=20 bad=[]"
+    },
+    {
+      "check": "conclusion_numbers_match_artifacts",
+      "pass": true,
+      "detail": "mismatched=[]"
+    },
+    {
+      "check": "result_group_comparisons_match_artifact",
+      "pass": true,
+      "detail": "tests=5 result copy == artifact"
+    },
+    {
+      "check": "result_correlations_match_artifact",
+      "pass": true,
+      "detail": "pairs=10 result copy == artifact"
+    },
+    {
+      "check": "correlations_recompute_from_cleaned",
+      "pass": true,
+      "detail": "pairs=10 r/p/q recompute from cleaned table (tol 1e-3)"
+    },
+    {
+      "check": "group_tests_recompute_from_cleaned",
+      "pass": true,
+      "detail": "tests=5 p/effect/Holm recompute from cleaned table (tol 1e-3)"
     },
     {
       "check": "conclusions_graded",
       "pass": true,
-      "detail": "graded=18/18"
+      "detail": "graded=20/20"
     },
     {
       "check": "charts_valid",
       "pass": true,
-      "detail": "charts=11"
+      "detail": "charts=11 node=passed"
     },
     {
       "check": "report_contains_conclusions",
       "pass": true,
-      "detail": "report_chars=11443"
+      "detail": "report_chars=12297"
     },
     {
       "check": "multiplicity_consistency",

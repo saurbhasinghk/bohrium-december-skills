@@ -54,8 +54,17 @@ def boxplot_svg(groups,title):
         data[g]={"q1":q1,"median":med,"q3":q3,"whisker_low":lo,"whisker_high":hi,"n":n}
     return _svg(body,title), data
 
+MAX_PLOT_POINTS=2000
+def _downsample(xs,ys_,labels=None):
+    """Deterministic stride cap so huge tables cannot produce megabyte SVGs."""
+    n=len(xs)
+    if n<=MAX_PLOT_POINTS: return xs,ys_,labels,n
+    step=n/MAX_PLOT_POINTS; idx=[int(i*step) for i in range(MAX_PLOT_POINTS)]
+    return [xs[i] for i in idx],[ys_[i] for i in idx],([labels[i] for i in idx] if labels is not None else None),n
+
 def scatter_svg(xs,ys_,title,xlab="",ylab="",labels=None):
     if not xs: return _svg("",title), {}
+    xs,ys_,labels,n_total=_downsample(list(xs),list(ys_),labels)
     fx,_,_=_scale(xs,60,600); fy,_,_=_scale(ys_,340,50)
     body=""
     colors={}
@@ -69,7 +78,8 @@ def scatter_svg(xs,ys_,title,xlab="",ylab="",labels=None):
         body+=f'<circle cx="{fx(x):.1f}" cy="{fy(y):.1f}" r="3" fill="{c}" opacity="0.7"/>'
     body+=f'<text x="320" y="375" text-anchor="middle" font-size="11">{_esc(xlab)}</text>'
     body+=f'<text x="16" y="200" font-size="11" transform="rotate(-90 16 200)" text-anchor="middle">{_esc(ylab)}</text>'
-    return _svg(body,title), {"n":len(xs),"label_colors":colors}
+    return _svg(body,title), {"n":n_total,"n_plotted":len(xs),"label_colors":colors,
+                              "png_points":[xs,ys_,labels]}
 
 def errorbar_svg(groups,title):
     names=list(groups)
@@ -137,11 +147,111 @@ def png_bars(bins,path,w=320,h=200):
     with open(path,"wb") as f: f.write(png)
     return len(png)
 
-def write_chart(chart_dir,cid,svg,extra_png_bins=None):
+# ---------- PNG previews for every chart type (rendered from chart data) ----------
+def _canvas(w=320,h=200):
+    px=bytearray([255]*w*h*3)
+    def setpx(x,y,r,g,b):
+        x=int(x); y=int(y)
+        if 0<=x<w and 0<=y<h:
+            o=(y*w+x)*3; px[o],px[o+1],px[o+2]=r,g,b
+    def rect(x0,y0,x1,y1,r,g,b):
+        for x in range(int(x0),int(x1)):
+            for y in range(int(y0),int(y1)): setpx(x,y,r,g,b)
+    def save(path):
+        raw=b"".join(b"\x00"+bytes(px[y*w*3:(y+1)*w*3]) for y in range(h))
+        def chunk(tag,data):
+            return struct.pack(">I",len(data))+tag+data+struct.pack(">I",zlib.crc32(tag+data)&0xffffffff)
+        png=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",w,h,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b"")
+        with open(path,"wb") as f: f.write(png)
+        return len(png)
+    return setpx,rect,save
+
+def png_scatter(xs,ys_,labels,path):
+    setpx,rect,save=_canvas()
+    if xs:
+        fx,_,_=_scale(xs,10,310); fy,_,_=_scale(ys_,190,10)
+        pal=[(74,126,187),(192,0,0),(84,130,53),(191,143,0),(112,48,160),(0,112,192)]
+        seen={}
+        for i,(x,y) in enumerate(zip(xs,ys_)):
+            c=pal[0]
+            if labels is not None:
+                if labels[i] not in seen: seen[labels[i]]=pal[len(seen)%len(pal)]
+                c=seen[labels[i]]
+            rect(fx(x)-1,fy(y)-1,fx(x)+2,fy(y)+2,*c)
+    return save(path)
+
+def png_box(groups,path):
+    setpx,rect,save=_canvas()
+    names=list(groups)
+    if names:
+        allv=[v for g in groups.values() for v in g]
+        fy,_,_=_scale(allv,190,10); bw=300/max(len(names),1)
+        for i,g in enumerate(names):
+            vals=sorted(groups[g]); n=len(vals)
+            def q(p):
+                pos=(n-1)*p; lo=int(pos); hi=min(lo+1,n-1); return vals[lo]+(vals[hi]-vals[lo])*(pos-lo)
+            x0=10+i*bw+bw*0.2; x1=10+i*bw+bw*0.8
+            rect(x0,fy(q(.75)),x1,fy(q(.25)),157,195,230)
+            rect(x0,fy(q(.5))-1,x1,fy(q(.5))+1,192,0,0)
+            rect((x0+x1)/2,fy(max(vals[0],q(.25)-1.5*(q(.75)-q(.25)))),(x0+x1)/2+1,fy(min(vals[-1],q(.75)+1.5*(q(.75)-q(.25)))),51,51,51)
+    return save(path)
+
+def png_errorbar(groups,path):
+    setpx,rect,save=_canvas()
+    names=list(groups)
+    if names:
+        stats={}
+        for g,v in groups.items():
+            n=len(v); m=sum(v)/n; sd=math.sqrt(sum((x-m)**2 for x in v)/(n-1)) if n>1 else 0
+            half=1.96*sd/math.sqrt(n) if n else 0; stats[g]=(m,m-half,m+half)
+        fy,_,_=_scale([s[1] for s in stats.values()]+[s[2] for s in stats.values()],190,10)
+        bw=300/max(len(names),1)
+        for i,g in enumerate(names):
+            x=10+i*bw+bw/2; m,lo,hi=stats[g]
+            rect(x-1,fy(hi),x+1,fy(lo),51,51,51); rect(x-2,fy(m)-2,x+3,fy(m)+3,192,0,0)
+    return save(path)
+
+def png_heatmap(names,matrix,path):
+    setpx,rect,save=_canvas()
+    n=len(names)
+    if n:
+        cell=min(28,280//n)
+        for i in range(n):
+            for j in range(n):
+                v=matrix[i][j] or 0; inten=int(255-abs(v)*200)
+                c=(inten,inten,255) if v>=0 else (255,inten,inten)
+                rect(20+j*cell,10+i*cell,20+(j+1)*cell-1,10+(i+1)*cell-1,*c)
+    return save(path)
+
+def png_line(ys_,path):
+    setpx,rect,save=_canvas()
+    if ys_:
+        fx,_,_=_scale(list(range(len(ys_))),10,310); fy,_,_=_scale(ys_,190,10)
+        prev=None
+        for i,y in enumerate(ys_):
+            x,y2=fx(i),fy(y); rect(x-1,y2-1,x+2,y2+2,192,0,0)
+            if prev:
+                steps=int(max(abs(x-prev[0]),abs(y2-prev[1])))+1
+                for s in range(steps+1):
+                    setpx(prev[0]+(x-prev[0])*s/steps,prev[1]+(y2-prev[1])*s/steps,74,126,187)
+            prev=(x,y2)
+    return save(path)
+
+def write_chart(chart_dir,cid,svg,png_spec=None):
+    """png_spec: ('bars',bins)|('scatter',(xs,ys,labels))|('box',groups)|
+    ('errorbar',groups)|('heatmap',(names,matrix))|('line',ys)|None.
+    Every chart gets a real PNG preview rendered from its own data."""
     os.makedirs(chart_dir,exist_ok=True)
     sp=os.path.join(chart_dir,cid+".svg")
     with open(sp,"w",encoding="utf-8") as f: f.write(svg)
     pp=None
-    if extra_png_bins is not None:
-        pp=os.path.join(chart_dir,cid+".png"); png_bars(extra_png_bins,pp)
+    if png_spec is not None:
+        kind,payload=png_spec; pp=os.path.join(chart_dir,cid+".png")
+        if kind=="bars": png_bars(payload,pp)
+        elif kind=="scatter": png_scatter(payload[0],payload[1],payload[2],pp)
+        elif kind=="box": png_box(payload,pp)
+        elif kind=="errorbar": png_errorbar(payload,pp)
+        elif kind=="heatmap": png_heatmap(payload[0],payload[1],pp)
+        elif kind=="line": png_line(payload,pp)
+        else: pp=None
     return sp,pp

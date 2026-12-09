@@ -2,7 +2,7 @@
   "grading_rules": "strong=校正后显著或 R²≥0.7/平衡准确率≥0.9；moderate=校正后显著但有独立性警告或中等模型；weak=仅原始显著或未检测到；not_computable=声明规则下不可算",
   "counts": {
     "moderate": 4,
-    "weak": 10,
+    "weak": 12,
     "strong": 4
   },
   "conclusions": [
@@ -94,9 +94,9 @@
     },
     {
       "id": "C11",
-      "grade": "strong",
+      "grade": "weak",
       "factors": {
-        "adjusted_significant": true,
+        "adjusted_significant": false,
         "raw_significant": true
       },
       "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。"
@@ -106,16 +106,16 @@
       "grade": "weak",
       "factors": {
         "adjusted_significant": false,
-        "raw_significant": true
+        "raw_significant": false
       },
       "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。"
     },
     {
       "id": "C13",
-      "grade": "weak",
+      "grade": "strong",
       "factors": {
-        "adjusted_significant": false,
-        "raw_significant": false
+        "adjusted_significant": true,
+        "raw_significant": true
       },
       "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。"
     },
@@ -141,13 +141,31 @@
       "id": "C16",
       "grade": "weak",
       "factors": {
+        "adjusted_significant": false,
+        "raw_significant": false
+      },
+      "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。"
+    },
+    {
+      "id": "C17",
+      "grade": "weak",
+      "factors": {
+        "adjusted_significant": false,
+        "raw_significant": false
+      },
+      "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。"
+    },
+    {
+      "id": "C18",
+      "grade": "weak",
+      "factors": {
         "r2": 0.265167,
         "recovered": false
       },
       "what_would_change": "外部验证集或更贴合的函数形式（如对数变换）可改变 R² 档位。"
     },
     {
-      "id": "C17",
+      "id": "C19",
       "grade": "weak",
       "factors": {
         "balanced_accuracy": 0.541667
@@ -155,7 +173,7 @@
       "what_would_change": "独立测试集或更多少数类样本可改变可信档位。"
     },
     {
-      "id": "C18",
+      "id": "C20",
       "grade": "weak",
       "factors": {
         "trend_r2": 0.022051

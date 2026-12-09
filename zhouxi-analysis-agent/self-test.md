@@ -500,3 +500,85 @@ code 段。verify 重算误报面逐项排查（组标签逗号/大小写/空格
   断言：fact 评分、键不合并/缺失键不连、JSON 两形态、QC 签名、
   剂量分组、小数逗号、标题问句、别名点名对、契约纠偏、整数
   编码分组），末行 SELFTEST: ALL PASS。
+
+## v5 迭代记录（2026-12-09，v4=68.0 基线不动，只修确证缺陷 + 纯增量）
+
+审计方法：12 个对抗案例（A–L）先在 v4 代码上逐项复现缺陷（输入
+形态与错误输出如下表），修复后同案例重跑；样本 20 结论全部 v4
+numbers 字段逐项比对零差异（脚本比对 conclusions.json）。v4 的
+判定口径、选表/连接逻辑、阈值未改；未新增产物类型与大产物。
+
+### 确证缺陷修复（对抗案例：形态 → v4 错误输出 → v5 输出）
+
+| # | 形态 | v4 错误输出 | v5 输出 |
+|---|---|---|---|
+| A | 任务问 cultivar 两品种 yield 差异（主分组 irrigation） | headline 用 irrigation 结论回答、status=complete，cultivar 从未检验 | 次级分组族单独检验：Welch p=3.01e-06、Cohen d=1.535681 CI [0.888693, 2.182668]，新增 box_secondary 图 |
+| B | 治愈率问句只提 treatment/control 取值、未提列名 arm | grouping 误选 cured（结局列），答成「age 在 cured 各组间差异」，治愈率从未计算、status=complete | 取值提及识别 arm 为分组；治愈率由卡方结论回答（p=0.432111、Cramér V=0.101419、control 16/30=53.3% Wilson CI [0.361423, 0.697676]）；age 问句由 age-by-arm 回答（p=0.71441697） |
+| C | 宽表 pre_score/post_score 问治疗前后差异 | 仅相关 ρ=0.96 与回归，status=partial，无配对检验 | 配对 t 结论（dz=5.02715、平均差 9.24 CI [8.37978, 10.10022]、20 对），status=complete，新增 scatter_paired 图 |
+| D | 长表 subj_id 重复 + timepoint 治疗前/后 | 独立 Welch t（p=4.357e-05、d=-1.462882）、status=complete，违反独立性且效应严重低估 | 长表配对 t（dz=4.685863、平均差 9.335、20 对）替代独立检验 |
+| E | 字典声明「-999 表示缺失」 | -999 当数据：yield 均值 -93.6、A 组均值 -194.1 | 哨兵 3 个转缺失（SENTINEL_MISSING），均值 6.99037（n=27） |
+| F | weight 列「1.2 kg」与「1200 g」混排，字典单位 kg | 只剥后缀不换算：均值 613.3、中位数 505（真值约 1.2 kg） | 同量纲统一到字典单位 kg：均值 1.246033；字典单位抽取亦修（v4 把 humidity_pct 单位抽成 m、irrigation 抽成 g，v5 为 % 与无） |
+| G | 2026-03-01..15 按日数据问趋势 | 按月聚合只剩 1 期，time_trend not_computable | 按月不足 3 期降按日：斜率 0.819893/期 CI [0.776904, 0.862881]、R²=0.992401、ρ=0.996429 |
+| H | C 组 n=1，任务问 A/B/C 三组差异 | 结论只比 A/B 却称「各组间」、status=complete、无披露 | excluded_levels 记录 C（n=1），claim 点名「未纳入检验的水平：C（n=1，n<2…）」 |
+| I | x2=2*x1 完全共线 + 常量列 | result.json 含 Infinity token（严格 JSON 解析失败）；常量列印「95% CI None」；VIF 不可算时称「VIF 标记共线性：无」 | 非有限浮点序列化为 null（Infinity/NaN token 均为 0）；CI 文案改「不可算（零方差或 n<2）」；VIF 改「不可算（相关矩阵奇异…）」 |
+| J/K | 问句「统计各组 score 的平均值」「找出 score 最高的学员编号」「描述 e_col 的分布」 | 问句未被提取（asks 只剩报告问句）、status=complete；描述结论只覆盖前 3 测量列 | 提取词表扩围，asks 1→3；极值问句答「score 最大值 89.5（id=4）」；各组均值答组间结论；e_col 由 describe 证据回答（均值 149.946667） |
+| L | sex 与 smoker 关联问句 | not_computable（chi_square 存在但从未被调用） | 卡方结论（p=0.00024947、Cramér V=0.472866、各组比例带 Wilson CI） |
+| M | 覆盖判定按「同类结论存在即 answered」 | A/B 的直接成因：不核对问句点名列，答错问仍 answered | 列特异性判定：结论须覆盖问句点名列（名/别名/≥2 取值提及）；点名列不存在时 partial 并列实际列（T55）；最接近结论标注「未直接回答本问句，仅供参考」 |
+| N | 趋势 Spearman p=0.787 时结论仍以「呈上升趋势」领句 | 与组间/相关的「未检测到」口径不一致（样本 C20 亦中招） | 追加「Spearman 趋势检验未达显著…方向仅为斜率符号」注脚；C20 数字不变 |
+| O | 校正/亚组问句（「控制 irrigation 后 fertilizer 的影响」「分 cultivar 看相关性」） | 无 ANCOVA/亚组计算路径（问句甚至不被提取） | 回归加分组哑变量报校正后系数（T56：校正后 fertilizer β 含 CI/p）；亚组内相关单独成族 BH 校正（T57：hongyan ρ=0.963054、fenhong ρ=-0.961842） |
+| P | 图表数值与结论无交叉核对 | chart_specs 数值篡改 verify 不报 | 新增检查 chart_data_matches_artifacts（直方图 bins、箱线/误差棒组统计、散点/残差计数、热图矩阵、趋势 points、比例条形全部从清洗表/artifacts 复算）；检查总数 19→20 |
+
+修复机制要点：分组候选按「列名/别名提及 +2、≥2 水平取值提及
++2」排名，率框架结局列罚 -3；组间检验分族（primary 逐字保留
+v4 独立检验 / secondary:<g> / categorical / paired），Holm 族内
+校正、族间不共享校正池；长表配对替代须两水平、完整配对 ≥5 且
+≥80% 受试者完整；次级族只测其问句点名的测量列（无点名则跳过，
+不兜底出题）；单位换算跳过连接键与标识列（T34 的 5mg/5g 剂量键
+不被改写）；配对结论豁免独立性警告降级（grade_basis 带
+paired_design）。
+
+### 纯增量（零数值变化，样本逐项验证）
+
+- 组间效应量 95% CI：Cohen d（Hedges-Olkin）、rank-biserial
+  （Fisher z）、eta²（非中心 F 反演，极小 F 退化时确定性 bootstrap
+  兜底）、epsilon²/Cramér V（确定性 bootstrap 999 次、seed
+  20261209、N≤2000）、dz；样本 C05 [0.0, 0.123373]、C06
+  [0.001338, 0.161962]、C07 [0.0, 0.046126]、C08 ε²
+  [0.711559, 0.860962]、C09 η² [0.327777, 0.668967]，点估计不变。
+- 事后比较补点名未显著组对；分类结论补各类别召回（C19：
+  drip 0.5625/flood 0.8125/sprinkler 0.25，由混淆矩阵机械计算）；
+  趋势补斜率 95% CI（C20 [-0.742762, 0.922935]）与 granularity；
+  heatmap spec 补 matrix 供 verify 核对；verify 组间重算改复合键
+  (variable, grouping) 并按族复算（含 effect_size_ci95、
+  excluded_levels、比例、OR/RD、n_pairs）。
+
+### v5 复测结果（全部实测）
+
+- 干净目录主路径：VERIFY PASS（20 项全 PASS，含新
+  chart_data_matches_artifacts），20 结论、13 图、7 问全
+  answered，status partial 仅 sponsor_notes，17 节点全 passed，
+  事件链尾 hash=2e7fee7d78de60eb。
+- 与 v4 样本逐项对照：20 结论全部 v4 numbers 字段零差异、等级
+  零变化；头条数字逐项一致（守恒 49=48+1；yield KW Holm
+  p=8e-08、ε²=0.792056；brix p=5e-08、η²=0.551717；
+  fertilizer/temp/humidity Holm p=1.0；ρ 0.815742/0.328604/
+  -0.938662；回归 R²=0.265167、humidity β=-0.64292 CI
+  [-1.422924, 0.137083]、VIF max 7.548、Cook=1、BP p=0.254；
+  趋势斜率 +0.090087、R²=0.022、ρ=0.142857）。差异面仅 7 条
+  claim 的增量文案：C05–C09 效应量 CI、C19 各类别召回、C20
+  斜率 CI 与未显著注脚；C01–C04、C10–C18 claim 逐字相同；
+  两两比较逐项相同（drip~sprinkler r=0.875、drip~flood r=1.0、
+  sprinkler~flood d=2.261791）。
+- 对抗电池 A–L：全部 VERIFY PASS，输出如上表 v5 列。
+- 误指 guard：空目录重跑 exit 3，result.json md5 不变
+  （3c5242fcab1cc86fe9b1d73f718df5b4 前后一致）；build 子命令
+  重导后 verify 仍 PASS。
+- 埋错五类均 FAIL 点名且恢复 PASS：result 内嵌 p_holm →
+  conclusion_numbers_match_artifacts [C05]；artifact pearson.r →
+  correlations_recompute_from_cleaned；清洗表数值 →
+  headline_stats_recompute + 相关/组间重算；artifact
+  effect_size_ci95 → group_tests_recompute_from_cleaned；
+  chart_specs 热图矩阵 → chart_data_matches_artifacts。
+- samples/selftest.py：T1–T58 全部 PASS（新增 T43–T58 共 16 条
+  断言，旧断言未删），末行 SELFTEST: ALL PASS。6000 行合成表
+  全流程 8.1s VERIFY PASS（bootstrap 门控有效）。

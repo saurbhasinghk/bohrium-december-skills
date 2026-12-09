@@ -391,6 +391,13 @@ def run_pipeline(args, apply_flat):
     corpus_has_fulltext = any(eligibility._full_text_of(r) for r in kept)
     ledger = eligibility.pass2_screen(by_id, ledger, protocol,
                                       corpus_has_fulltext=corpus_has_fulltext)
+    # Pass-2 setting-unverified records carry a provisional include:
+    # they belong in the adjudication queue like every other
+    # provisional verdict, so the agent can flip them in the flat file.
+    for e in ledger:
+        if (e.get("pass2") or {}).get("setting_unverified") \
+                and e["record_id"] not in queue:
+            queue.append(e["record_id"])
     flow = eligibility.flow_counts(ingest_report, dup_removed, ledger)
 
     extractions = [evidence.extract_study(by_id[e["record_id"]], protocol)

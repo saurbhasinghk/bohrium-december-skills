@@ -210,9 +210,17 @@ valid result.
    temperature averaged 31.2 °C") plus an unrelated numeric effect
    about a different subject is context, not a measured outcome. A
    measured null effect such as "no reduction … p=0.62" counts as
-   measured, while "temperature was not analysed" does not. The setting must also match
-   (evidenced in title, abstract or full text); failure excludes
-   with `E2-…` reasons. Records without retrievable full text
+   measured, while "temperature was not analysed" does not. The
+   setting must also match (evidenced in title, abstract or full
+   text): a record whose sample-describing evidence contradicts
+   the setting (a children-sample trial under an adult setting, or
+   setting evidence that is only ever negated) excludes with
+   `E2-setting-mismatch`, but a record merely silent on the
+   setting is unverifiable, not ineligible — it is provisionally
+   included, queued for adjudication with
+   `I-pass2-setting-unverified` and named in the queue, exactly
+   like an unverifiable year or design under a hard rule. Outcome
+   failure excludes with `E2-…` reasons. Records without retrievable full text
    are concluded `NR-full-text-unavailable` — counted in the flow, listed
    as indeterminable on merits, never left pending and never treated as
    excluded on merits. When NO record in the corpus carries full-text
@@ -242,7 +250,12 @@ valid result.
    pose as effects; qualitative direction statements ("mortality
    was lower in the intervention group") and explicitly labelled
    group rates ("8% in the intervention group and 11% in the
-   control group") also yield a direction; abstract/results
+   control group", or with the arm's own name, "8% in the early
+   mobilization group and 11% in the usual care group" — a label
+   counts as the comparator only when it names one: control,
+   usual care, placebo, standard care, sham) also yield a
+   direction, while an unlabelled "11% versus 8%" is never
+   guessed at; abstract/results
    restatements of one estimate are deduplicated by numeric
    signature. A negated direction ("mortality was not reduced",
    "no reduction was observed") is extracted as a measured null
@@ -312,6 +325,7 @@ valid result.
 | Flat file malformed or flip mistyped | Named in `MISSING:`/`change_record`; adjudications not silently dropped or half-applied |
 | Mis-pointed `--input-dir`/`--case` on a rerun | Guard refuses; the prior good `result.json` stays byte-identical |
 | Task restricts designs (RCT-only) or population (adults-only) | Transcribed as hard rules; records clearly outside are excluded with the rule named, records whose design/population is unverifiable are queued with a provisional verdict, never silently passed |
+| Record silent on the setting/population | Provisionally included and queued (`I-pass2-setting-unverified`, `setting_unverified` in the ledger pass-2 checks); only contradicting sample evidence excludes (`E2-setting-mismatch`) |
 | Multi-database exports (RIS/BibTeX/NBIB/CSV mixed) | All parsed into one schema; a damaged JSONL line is counted unprocessable, quoted multi-line CSV fields survive, unreadable files are named |
 
 ## Configuration and limits

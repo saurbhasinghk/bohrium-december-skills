@@ -16,7 +16,7 @@ from dag_engine import Dag, Node
 import stats_core as S
 import report_builder as R
 
-VERSION = "zhouxi-event-notebook-1.3"
+VERSION = "zhouxi-event-notebook-1.4"
 # NOTE: "无" is deliberately NOT a missing token: in Chinese research tables
 # 有/无 is a legitimate binary category; numeric parsing already maps any
 # non-numeric cell to None, so numeric missing handling is unaffected.
@@ -438,11 +438,23 @@ def build_context(args):
         except Exception: ctx.agent_notes = {}
     return ctx
 
+def _sanitize_json(obj):
+    """Non-finite floats (inf CV RMSE, NaN) must never reach disk: strict
+    JSON parsers reject Infinity/NaN tokens and the whole deliverable
+    becomes unparseable. They serialize as null instead."""
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    if isinstance(obj, dict):
+        return {k: _sanitize_json(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_sanitize_json(v) for v in obj]
+    return obj
+
 def wjson(ctx, rel, obj):
     p = os.path.join(ctx.out, rel)
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, "w", encoding="utf-8") as f:
-        json.dump(obj, f, ensure_ascii=False, indent=2, default=str)
+        json.dump(_sanitize_json(obj), f, ensure_ascii=False, indent=2, default=str)
     return rel
 
 def add_conclusion(ctx, kind, claim, numbers, method, rationale, event_seqs, grade_basis):
@@ -765,15 +777,38 @@ def n_dictionary(ctx):
                     after = line[idx+len(c)] if idx+len(c) < len(line) else " "
                     if (before.isalnum() or before == "_") or (after.isalnum() or after == "_"):
                         continue
-                    rng = range_re.search(line); unit = unit_re.search(line)
+                    rng = range_re.search(line)
+                    # unit must be a standalone token after the column name:
+                    # a bare search finds the "g" inside "weight" and calls
+                    # the column's unit grams
+                    unit = re.search(r"(?<![a-zA-Z])(mg|kg|g|mm|cm|m|MPa|kPa|%|°C|Celsius|days?|天|年|ppm|mol)(?![a-zA-Z])",
+                                     line[idx + len(c):], re.I)
                     # a hyphenated number pair in prose is not a valid range:
                     # accept a range only with an explicit range keyword or a
                     # unit on the same line (dictionary lines carry both)
                     if rng and not (unit or re.search(r"范围|range|区间|valid|取值", line, re.I)):
                         rng = None
+                    # dictionary-declared sentinel missing codes ("-999 表示缺失",
+                    # "missing coded as 9999"): a declared sentinel is a missing
+                    # value, not a measurement — treating it as data silently
+                    # destroys every mean. Only explicit declarations count.
+                    sentinels = []
+                    # explicit declaration ("-999 表示缺失" / "0 为缺失码") accepts
+                    # any code; looser shapes ("缺失值用 9999") require a
+                    # sentinel-like value so count statements ("缺失 2 个")
+                    # never become codes
+                    for sm in re.finditer(r"(-?\d+(?:\.\d+)?)\s*(?:表示|代表|为|=)\s*(?:缺失|missing)", line, re.I):
+                        sv = float(sm.group(1))
+                        if sv not in sentinels: sentinels.append(sv)
+                    for pat in (r"(-?\d+(?:\.\d+)?)\s*(?:缺失|missing)",
+                                r"(?:缺失|missing)[^0-9\-]{0,16}(-?\d+(?:\.\d+)?)"):
+                        for sm in re.finditer(pat, line, re.I):
+                            sv = float(sm.group(1))
+                            if (sv < 0 or sv >= 99) and sv not in sentinels: sentinels.append(sv)
                     entries[c] = {"source_file": fn, "source_line": ln, "text": line.strip()[:300],
                                   "unit": unit.group(1) if unit else None,
                                   "valid_range": [float(rng.group(1)), float(rng.group(2))] if rng else None,
+                                  "sentinels": sentinels,
                                   "is_key": bool(re.search(r"primary key|主键|key", line, re.I))}
                     break
             if c in entries: break
@@ -915,9 +950,62 @@ def n_clean(ctx):
                                   "detail": f"exact duplicate of row {seen[key]}"})
                 continue
             seen[key] = i; kept.append(dict(r)); kept_idx.append(i)
+        # declared-value repairs BEFORE flags/roles: (1) mixed units in one
+        # column ("1.2 kg" beside "1200 g") convert to the dictionary unit —
+        # stripping the suffix without converting mixes scales 1000x apart;
+        # (2) dictionary-declared sentinel missing codes ("-999 表示缺失")
+        # become missing. Both are counted and flagged, never silent.
+        flags = []
+        _UNIT_FAMILIES = ({"mg": 0.001, "g": 1.0, "kg": 1000.0},
+                          {"mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0},
+                          {"ml": 0.001, "l": 1.0})
+        # join keys and identifier columns carry identity in their exact
+        # decorated values ("5mg" vs "5g" are distinct dose keys): unit
+        # conversion must never rewrite them
+        join_key_cols = set()
+        for j in getattr(ctx, "joins", []):
+            if name == ctx.fact: join_key_cols.add(j.get("fact_col"))
+            if j.get("dim_table") == name: join_key_cols.add(j.get("dim_col"))
+        roles_pre = column_roles(t["columns"], kept)
+        for c in t["columns"]:
+            if c in join_key_cols or roles_pre.get(c, {}).get("role") == "identifier":
+                continue
+            unit_cells = []
+            for i, r in enumerate(kept):
+                m = _NUM_UNIT_RE.match(str(r.get(c, "")).strip())
+                if m and m.group(2):
+                    unit_cells.append((i, parse_number(r.get(c)), m.group(2).lower()))
+            units = {u for _, _, u in unit_cells}
+            if len(units) >= 2:
+                fam = next((f for f in _UNIT_FAMILIES if units <= set(f)), None)
+                if fam:
+                    ent_u = ((ctx.dictionary.get(c) or {}).get("unit") or "").lower()
+                    target_u = ent_u if ent_u in fam else Counter(u for _, _, u in unit_cells).most_common(1)[0][0]
+                    conv = Counter()
+                    for i, v, u in unit_cells:
+                        if v is None: continue
+                        nv = v * fam[u] / fam[target_u]
+                        kept[i][c] = str(round(nv, 6))
+                        if u != target_u: conv[f"{u}->{target_u}"] += 1
+                    if conv:
+                        flags.append({"table": name, "column": c, "code": "UNIT_CONVERTED",
+                                      "target_unit": target_u, "conversions": dict(conv),
+                                      "n_converted": sum(conv.values()),
+                                      "action": f"混排单位统一换算到 {target_u}（字典单位优先），原值见原始表"})
+                else:
+                    ctx.limitations.append(f"列 {c} 混排不同量纲单位 {sorted(units)}，无法自动统一换算，数值按原样解析并在此披露。")
+            ent = ctx.dictionary.get(c) or {}
+            for sv in ent.get("sentinels") or []:
+                n_conv = 0
+                for r in kept:
+                    if parse_number(r.get(c)) == sv:
+                        r[c] = ""; n_conv += 1
+                if n_conv:
+                    flags.append({"table": name, "column": c, "code": "SENTINEL_MISSING",
+                                  "sentinel": sv, "n_converted": n_conv,
+                                  "action": "数据字典声明该值为缺失哨兵码，已转缺失（不参与统计）"})
         # flags (kept, not deleted); row_index always refers to the ORIGINAL
         # source row so flags trace back to the raw table
-        flags = []
         for c in t["columns"]:
             vals = [parse_number(r.get(c)) for r in kept]
             nums = [v for v in vals if v is not None]
@@ -981,12 +1069,22 @@ def n_clean(ctx):
         named_text = "标记明细（原始行号/列/值，前 5 条）：" + "；".join(
             (f"行 {a['row_index']} {a.get('column', '整行')}={a.get('value', a.get('detail', ''))}（{a['code']}）")
             for a in named[:5]) + (f"；共 {len(named)} 条，全部见 anomalies.json。" if len(named) > 5 else "。")
-    add_conclusion(ctx, "cleaning",
-        f"清洗按声明规则执行：共 {total_in} 行入、{total_cl} 行保留，排除 {total_in-total_cl} 行（精确重复）；IQR 异常与字典范围违规只标记不删除，缺失值保留并在各分析步用完整案例。{named_text}",
-        {"rows_in": total_in, "rows_cleaned": total_cl, "excluded": total_in-total_cl,
+    conv_parts = []
+    for a in anomalies:
+        if a.get("code") == "SENTINEL_MISSING":
+            conv_parts.append(f"{a['column']} 的哨兵码 {a['sentinel']} 共 {a['n_converted']} 个已转缺失")
+        elif a.get("code") == "UNIT_CONVERTED":
+            conv_parts.append(f"{a['column']} 的混排单位已统一到 {a['target_unit']}（{a['conversions']}）")
+    conv_text = ("声明值修复：" + "；".join(conv_parts) + "。") if conv_parts else ""
+    clean_numbers = {"rows_in": total_in, "rows_cleaned": total_cl, "excluded": total_in-total_cl,
          "n_anomaly_records": len(anomalies),
          "flagged_rows": [{"row_index": a.get("row_index"), "column": a.get("column"),
-                           "value": a.get("value"), "code": a.get("code")} for a in named[:10]]},
+                           "value": a.get("value"), "code": a.get("code")} for a in named[:10]]}
+    if conv_parts:
+        clean_numbers["declared_value_repairs"] = conv_parts
+    add_conclusion(ctx, "cleaning",
+        f"清洗按声明规则执行：共 {total_in} 行入、{total_cl} 行保留，排除 {total_in-total_cl} 行（精确重复）；IQR 异常与字典范围违规只标记不删除，缺失值保留并在各分析步用完整案例。{named_text}{conv_text}",
+        clean_numbers,
         "DUP_EXACT removal + IQR/range flagging",
         "精确重复删除、异常标记保留，避免静默丢数据；守恒 rows_in = rows_cleaned + excluded 逐表成立。",
         [ev], {"conservation_ok": True})
@@ -996,20 +1094,42 @@ def fact_rows(ctx): return ctx.cleaned.get(ctx.fact, [])
 def fact_cols(ctx): return ctx.tables.get(ctx.fact, {}).get("columns", [])
 def fact_roles(ctx): return ctx.tables.get(ctx.fact, {}).get("roles", {})
 
-def pick_grouping(ctx):
+def _level_mentioned(level, text, low):
+    """A grouping level named in the task ("treatment 与 control 两组")
+    identifies its column as the grouping factor even when the column
+    name itself never appears."""
+    lv = str(level).strip()
+    if not lv: return False
+    if re.fullmatch(r"[a-z0-9 _\-./]+", lv.lower()):
+        return bool(re.search(r"(?<![a-z0-9_])" + re.escape(lv.lower()) + r"(?![a-z0-9_])", low))
+    if len(lv) >= 2:
+        return lv in text
+    for m in re.finditer(re.escape(lv), text):
+        window = text[max(0, m.start() - 8):m.end() + 8]
+        if any(k in window for k in ("组", "分组", "比较", "差异", "之间", "按", "男女", "有无")):
+            return True
+    return False
+
+def _outcome_like(ctx, c, levels):
+    """A binary column the task frames as a rate/outcome （治愈率） is the
+    outcome of a proportion comparison, not the grouping factor."""
+    if re.search(r"(cured|outcome|response|result|effective|success|治愈|结局|结果|有效|成功|失败|阳性|阴性|发病|死亡|生存)", c, re.I):
+        return True
+    text = ctx.task_text
+    if any((str(lv) + "率") in text or (str(lv) + "比例") in text for lv in levels):
+        return True
+    if len(levels) == 2 and c in mentioned_cols(text, fact_cols(ctx), getattr(ctx, "dictionary", None)) \
+            and any(k in text for k in ("率", "比例", "占比", "构成比")):
+        return True
+    return False
+
+def _grouping_candidates(ctx):
+    """Task-identified grouping candidates, ranked: name/alias mention and
+    >=2 level-value mentions each count; outcome-framed columns are
+    penalized so "治愈率（cured）" never hijacks grouping from arm."""
     rows = fact_rows(ctx); roles = fact_roles(ctx)
-    override = ctx.agent_notes.get("grouping_override")
-    if override:
-        m = exact_col_match(str(override), fact_cols(ctx))
-        if m: return m
-    mentioned = mentioned_cols(ctx.task_text, fact_cols(ctx), getattr(ctx, "dictionary", None))
-    # unit-suffixed low-cardinality measurements ("5mg"/"10mg"/"20mg") are
-    # dual-role: dose-response regression/correlation want them numeric,
-    # but a task asking to compare dose groups needs them as the grouping
-    # factor. They join the grouping candidates (mentioned ones compete
-    # by task position like categoricals; unmentioned ones only when no
-    # categorical candidate exists, so an outcome like "12 kg" weight
-    # never hijacks grouping from a real categorical factor).
+    mentioned = set(mentioned_cols(ctx.task_text, fact_cols(ctx), getattr(ctx, "dictionary", None)))
+    low = ctx.task_text.lower()
     def dose_like(c):
         r = roles[c]
         if r["role"] != "measurement" or r.get("unit_suffixed_rate", 0) < 0.5 or r["n_unique"] > 12:
@@ -1017,9 +1137,6 @@ def pick_grouping(ctx):
         cnt = Counter(str(x.get(c)) for x in rows if not is_missing(x.get(c)))
         return bool(cnt) and min(cnt.values()) >= 3
     def int_code_like(c):
-        # low-cardinality integer-coded factors (treatment codes 1/2/3,
-        # site codes "001"/"1"/"2") are grouping factors coded as numbers;
-        # float measurements never qualify
         r = roles[c]
         if r["role"] != "measurement" or r["n_unique"] > 12 or r["n_unique"] < 2:
             return False
@@ -1028,21 +1145,65 @@ def pick_grouping(ctx):
             return False
         cnt = Counter(str(x.get(c)) for x in rows if not is_missing(x.get(c)))
         return bool(cnt) and min(cnt.values()) >= 3
-    # among task-mentioned grouping candidates prefer the one named
-    # earliest in the task text (the comparison subject is usually first)
-    low = ctx.task_text.lower()
-    mentioned_cat = [c for c in mentioned if roles[c]["role"] == "categorical" or dose_like(c) or int_code_like(c)]
-    if mentioned_cat:
-        return min(mentioned_cat, key=lambda c: low.find(c.lower()))
-    cands = [c for c in fact_cols(ctx) if roles[c]["role"] == "categorical"]
-    if not cands:
-        cands = [c for c in fact_cols(ctx) if dose_like(c) or int_code_like(c)]
-    if not cands: return None
-    # prefer low-cardinality balanced grouping
+    cands = []
+    for c in fact_cols(ctx):
+        if not (roles[c]["role"] == "categorical" or dose_like(c) or int_code_like(c)):
+            continue
+        levels = Counter(str(x.get(c)) for x in rows if not is_missing(x.get(c)))
+        if len(levels) < 2: continue
+        name_hit = c in mentioned
+        lvl_hits = [lv for lv in levels if _level_mentioned(lv, ctx.task_text, low)]
+        score = (2 if name_hit else 0) + (2 if len(lvl_hits) >= 2 else 0)
+        if score == 0: continue
+        positions = []
+        if name_hit and low.find(c.lower()) >= 0: positions.append(low.find(c.lower()))
+        for lv in lvl_hits:
+            p = low.find(str(lv).lower())
+            if p >= 0: positions.append(p)
+        outcome = _outcome_like(ctx, c, levels)
+        cands.append({"col": c, "score": score - (3 if outcome else 0), "raw_score": score,
+                      "outcome_like": outcome, "pos": min(positions) if positions else 10 ** 9,
+                      "levels_mentioned": lvl_hits})
+    cands.sort(key=lambda d: (-d["score"], d["pos"]))
+    return cands
+
+def pick_grouping(ctx):
+    rows = fact_rows(ctx); roles = fact_roles(ctx)
+    override = ctx.agent_notes.get("grouping_override")
+    if override:
+        m = exact_col_match(str(override), fact_cols(ctx))
+        if m:
+            ctx._grouping_candidates = _grouping_candidates(ctx)
+            return m
+    cands = _grouping_candidates(ctx)
+    ctx._grouping_candidates = cands
+    if cands:
+        return cands[0]["col"]
+    # no task-identified candidate: declared fallback — low-cardinality
+    # balanced categorical, else dose-like / integer-coded factors
+    def dose_like(c):
+        r = roles[c]
+        if r["role"] != "measurement" or r.get("unit_suffixed_rate", 0) < 0.5 or r["n_unique"] > 12:
+            return False
+        cnt = Counter(str(x.get(c)) for x in rows if not is_missing(x.get(c)))
+        return bool(cnt) and min(cnt.values()) >= 3
+    def int_code_like(c):
+        r = roles[c]
+        if r["role"] != "measurement" or r["n_unique"] > 12 or r["n_unique"] < 2:
+            return False
+        vals = [parse_number(x.get(c)) for x in rows if not is_missing(x.get(c))]
+        if not vals or any(v is None or abs(v - round(v)) > 1e-9 for v in vals):
+            return False
+        cnt = Counter(str(x.get(c)) for x in rows if not is_missing(x.get(c)))
+        return bool(cnt) and min(cnt.values()) >= 3
+    cands2 = [c for c in fact_cols(ctx) if roles[c]["role"] == "categorical"]
+    if not cands2:
+        cands2 = [c for c in fact_cols(ctx) if dose_like(c) or int_code_like(c)]
+    if not cands2: return None
     def score(c):
         cnt = Counter(str(r.get(c)) for r in rows if not is_missing(r.get(c)))
         return (abs(len(cnt) - 3), -min(cnt.values()) if cnt else 0)
-    return sorted(cands, key=score)[0]
+    return sorted(cands2, key=score)[0]
 
 def pick_target(ctx, meas):
     override = ctx.agent_notes.get("target_override")
@@ -1091,6 +1252,13 @@ def n_profile(ctx):
     ctx.independence_warnings = warnings
     return {"tables": {k: v["rows"] for k, v in prof.items()}, "independence_warnings": warnings}
 
+def _describe_claim_text(c, d):
+    ci = d.get("mean_ci95")
+    ci_text = f"95% CI {ci}" if ci else "95% CI 不可算（零方差或 n<2）"
+    return (f"{c}：n={d['n']}，均值 {d['mean']}（{ci_text}），中位数 {d['median']}，SD {d['sd']}，"
+            f"范围 [{d.get('min')}, {d.get('max')}]，IQR [{d.get('q1')}, {d.get('q3')}]，"
+            f"IQR 异常 {d['n_iqr_outliers']} 个（缺失 {d['n_missing']}，口径：清洗后完整案例）。")
+
 def n_describe(ctx):
     rows = fact_rows(ctx); roles = fact_roles(ctx)
     if not ctx.fact:
@@ -1109,7 +1277,7 @@ def n_describe(ctx):
     for c, d in list(desc.items())[:3]:
         if d.get("n"):
             add_conclusion(ctx, "descriptive",
-                f"{c}：n={d['n']}，均值 {d['mean']}（95% CI {d.get('mean_ci95')}），中位数 {d['median']}，SD {d['sd']}，范围 [{d.get('min')}, {d.get('max')}]，IQR [{d.get('q1')}, {d.get('q3')}]，IQR 异常 {d['n_iqr_outliers']} 个（缺失 {d['n_missing']}，口径：清洗后完整案例）。",
+                _describe_claim_text(c, d),
                 {"column": c, **{k: d[k] for k in ("n", "mean", "mean_ci95", "median", "sd", "min", "max", "q1", "q3", "n_iqr_outliers", "n_missing")}},
                 "descriptive statistics", "分布形状（偏度/Jarque-Bera）决定后续检验族选择，见 assumptions；均值 CI 为 t 区间。",
                 [ev], {"n": d["n"]})
@@ -1146,6 +1314,17 @@ def group_data(ctx, gcol, vcol, rows=None):
         g[str(r.get(gcol))].append(v)
     return {k: v for k, v in g.items() if len(v) >= 2}
 
+def _dropped_levels(rows, gcol, vcol):
+    """Levels present in the data but excluded from the test (n<2 complete
+    values): dropping a level silently makes "各组间" a false claim."""
+    cnt = Counter()
+    for r in rows:
+        if is_missing(r.get(gcol)): continue
+        if parse_number(r.get(vcol)) is None: continue
+        cnt[str(r.get(gcol))] += 1
+    return [{"level": lv, "n": n, "reason": "n<2，无法估计组内变异，未纳入检验"}
+            for lv, n in cnt.items() if n < 2]
+
 def _pairwise(groups):
     """Post-hoc pairwise comparisons for k>2 (Holm within the variable)."""
     names = list(groups); pairs = []
@@ -1160,6 +1339,7 @@ def _pairwise(groups):
                 continue
             pairs.append({"a": names[i], "b": names[j], "test": r["test"], "p_value": r["p_value"],
                           "effect_size_name": r["effect_size_name"], "effect_size": r["effect_size"],
+                          "effect_size_ci95": r.get("effect_size_ci95"),
                           "estimate": r.get("estimate"), "ci95": r.get("ci95"),
                           "n_a": len(a), "n_b": len(b)})
     ok = [p for p in pairs if "p_value" in p]
@@ -1196,74 +1376,522 @@ def run_group_test(groups, vcol):
     res["variable"] = vcol; res["variance_homogeneity"] = bf; res["selection_rationale"] = why
     return res
 
+# ---------- paired designs ----------
+def _level_order(levels):
+    """Order two levels pre->post when tokens allow, else first appearance."""
+    def rank(lv):
+        s = str(lv).lower()
+        if any(t in s for t in ("pre", "baseline", "before", "基线", "入组")) or str(lv).endswith("前") or s in ("0", "t0"):
+            return 0
+        if any(t in s for t in ("post", "after", "follow", "随访", "终点")) or str(lv).endswith("后"):
+            return 2
+        return 1
+    return sorted(levels, key=lambda lv: (rank(lv), levels.index(lv)))
+
+def _paired_diffs_long(rows, idc, gcol, vcol):
+    """Reconstruct within-subject pairs from long-format repeated measures.
+    Returns (diffs, info) or (None, None) when the pairing structure is not
+    strict (>=5 complete pairs covering >=80% of subjects with any value)."""
+    levels = []
+    for r in rows:
+        if is_missing(r.get(idc)) or is_missing(r.get(gcol)) or parse_number(r.get(vcol)) is None:
+            continue
+        lv = str(r.get(gcol))
+        if lv not in levels: levels.append(lv)
+    if len(levels) != 2:
+        return None, None
+    order = _level_order(levels)
+    by_id = {}
+    for r in rows:
+        if is_missing(r.get(idc)) or is_missing(r.get(gcol)):
+            continue
+        v = parse_number(r.get(vcol))
+        if v is None: continue
+        by_id.setdefault(str(r.get(idc)), {}).setdefault(str(r.get(gcol)), []).append(v)
+    pairs = []; excluded = 0
+    for _sid, lv in by_id.items():
+        if set(lv) == set(order) and len(lv[order[0]]) == 1 and len(lv[order[1]]) == 1:
+            pairs.append((lv[order[0]][0], lv[order[1]][0]))
+        else:
+            excluded += 1
+    if len(pairs) < 5 or not by_id or len(pairs) < 0.8 * len(by_id):
+        return None, None
+    def gstat(v):
+        d = S.describe(v)
+        return {"n": len(v), "mean": round(S.mean(v), 6), "median": round(S.median(v), 6),
+                "skewness": d["skewness"], "normality_heuristic_ok": d["normality_heuristic_ok"]}
+    groups = {order[0]: [a for a, _ in pairs], order[1]: [b for _, b in pairs]}
+    info = {"n_pairs": len(pairs), "n_subjects_total": len(by_id),
+            "n_excluded_incomplete": excluded, "levels": order,
+            "groups": {k: gstat(v) for k, v in groups.items()}}
+    return [b - a for a, b in pairs], info
+
+def run_paired_test(diffs):
+    d = S.describe(diffs)
+    if d.get("normality_heuristic_ok"):
+        res = S.paired_t(diffs)
+        why = "配对差值分布启发式通过（|偏度|≤1 且 |超额峰度|≤2），用配对 t 检验"
+    else:
+        res = S.wilcoxon_sr(diffs)
+        why = "配对差值分布启发式未通过，用 Wilcoxon 符号秩检验（Walsh 平均 Hodges-Lehmann 估计）"
+    res["selection_rationale"] = why
+    return res
+
+def _phase_stem(col):
+    low = col.lower()
+    parts = [p for p in re.split(r"[_\-\s]+", low) if p]
+    for i, p in enumerate(parts):
+        if p in ("pre", "baseline", "before"):
+            return ("pre", "_".join(parts[:i] + parts[i + 1:]))
+        if p in ("post", "after", "followup"):
+            return ("post", "_".join(parts[:i] + parts[i + 1:]))
+        if p == "follow" and i + 1 < len(parts) and parts[i + 1] == "up":
+            return ("post", "_".join(parts[:i] + parts[i + 2:]))
+    if low.startswith("pre") and len(low) > 3 and low[3].isalpha():
+        return ("pre", low[3:].strip("_-"))
+    if low.startswith("post") and len(low) > 4 and low[4].isalpha():
+        return ("post", low[4:].strip("_-"))
+    for tok, phase in (("治疗前", "pre"), ("治疗后", "post"), ("干预前", "pre"), ("干预后", "post"),
+                       ("术前", "pre"), ("术后", "post"), ("前测", "pre"), ("后测", "post"),
+                       ("基线", "pre"), ("随访", "post")):
+        if tok in col:
+            return (phase, col.replace(tok, "").strip("_- "))
+    if col.endswith("前"): return ("pre", col[:-1])
+    if col.endswith("后"): return ("post", col[:-1])
+    return None
+
+def _detect_wide_pairs(ctx):
+    """Wide-format pre/post measurement pairs (pre_score/post_score,
+    治疗前评分/治疗后评分): a paired design stored as two columns."""
+    roles = fact_roles(ctx); rows = fact_rows(ctx)
+    meas = [c for c in fact_cols(ctx) if roles[c]["role"] == "measurement"]
+    bucket = {}
+    for c in meas:
+        ps = _phase_stem(c)
+        if ps:
+            bucket.setdefault(ps[1], {}).setdefault(ps[0], c)
+    pairs = []
+    for stem, ph in bucket.items():
+        if "pre" in ph and "post" in ph:
+            n = sum(1 for r in rows
+                    if parse_number(r.get(ph["pre"])) is not None and parse_number(r.get(ph["post"])) is not None)
+            if n >= 5:
+                pairs.append((ph["pre"], ph["post"], stem))
+    return pairs[:3]
+
+# ---------- categorical outcomes (proportions / association) ----------
+def _is_binary_meas(rows, c):
+    vals = [parse_number(r.get(c)) for r in rows]
+    vals = [v for v in vals if v is not None]
+    return len(vals) >= 10 and set(vals) <= {0.0, 1.0} and len(set(vals)) == 2
+
+def _outcome_levels(rows, ocol, kind):
+    if kind == "binary_meas":
+        return ["0", "1"]
+    levels = []
+    for r in rows:
+        if is_missing(r.get(ocol)): continue
+        lv = str(r.get(ocol))
+        if lv not in levels: levels.append(lv)
+    return levels
+
+def _chi_table(rows, gcol, ocol, kind):
+    glevels = []
+    for r in rows:
+        if is_missing(r.get(gcol)): continue
+        lv = str(r.get(gcol))
+        if lv not in glevels: glevels.append(lv)
+    olevels = _outcome_levels(rows, ocol, kind)
+    table = [[0] * len(olevels) for _ in glevels]
+    for r in rows:
+        if is_missing(r.get(gcol)): continue
+        if kind == "binary_meas":
+            v = parse_number(r.get(ocol))
+            if v is None: continue
+            olv = str(int(v))
+        else:
+            if is_missing(r.get(ocol)): continue
+            olv = str(r.get(ocol))
+        if olv in olevels:
+            table[glevels.index(str(r.get(gcol)))][olevels.index(olv)] += 1
+    return glevels, olevels, table
+
+def _run_chi_test(rows, gcol, ocol, kind):
+    glevels, olevels, table = _chi_table(rows, gcol, ocol, kind)
+    N = sum(sum(r) for r in table)
+    if N < 10 or len(glevels) < 2 or len(olevels) < 2:
+        return None
+    if any(sum(r) == 0 for r in table):
+        return None
+    res = S.chi_square(table)
+    groups = {}
+    for gi, g in enumerate(glevels):
+        n = sum(table[gi]); props = {}
+        for oj, olv in enumerate(olevels):
+            k = table[gi][oj]
+            props[olv] = {"k": k, "n": n, "prop": round(k / n, 6) if n else None,
+                          "ci95": S.wilson_ci(k, n)}
+        groups[g] = {"n": n, "counts": {olv: table[gi][oj] for oj, olv in enumerate(olevels)},
+                     "proportions": props}
+    rec = {"variable": ocol, "grouping": gcol, "family": "categorical",
+           "outcome_kind": kind, "grouping_levels": glevels, "outcome_levels": olevels,
+           "contingency": table, "groups": groups,
+           "test": res["test"], "statistic": res["statistic"], "df": res["df"],
+           "p_value": res["p_value"], "effect_size_name": res["effect_size_name"],
+           "effect_size": res["effect_size"], "effect_size_ci95": res.get("effect_size_ci95"),
+           "effect_ci_method": res.get("effect_ci_method"),
+           "estimate": None, "ci95": None, "min_expected": res["min_expected"],
+           "variance_homogeneity": {"test": "expected-frequency check", "min_expected": res["min_expected"],
+                                    "homogeneous": bool(res["min_expected"] >= 5)},
+           "selection_rationale": "分类结局按列联表检验构成差异（卡方；2×2 且最小期望频数<5 时用 Fisher 精确检验），比例带 Wilson CI"}
+    if len(glevels) == 2 and len(olevels) == 2:
+        pos = [lv for lv in olevels if re.search(r"(治愈|成功|有效|阳性|是|有|yes|true|cured|success|1)", str(lv), re.I)]
+        event = pos[0] if pos else olevels[1]
+        ei = olevels.index(event)
+        a = table[0][1 - ei]; b = table[0][ei]; c = table[1][1 - ei]; d = table[1][ei]
+        orr, or_ci, haldane = S.odds_ratio_ci(a, b, c, d)
+        rec.update({"event_level": event, "reference_group": glevels[0],
+                    "odds_ratio": orr, "odds_ratio_ci95": or_ci, "haldane_corrected": haldane,
+                    "risk_difference": round(d / (c + d) - b / (a + b), 6) if (a + b) and (c + d) else None,
+                    "risk_difference_ci95": S.newcombe_rd_ci(b, a + b, d, c + d)})
+        if res["min_expected"] < 5:
+            rec["fisher_p_value"] = S.fisher_exact_2x2(a, b, c, d)
+            rec["p_value"] = rec["fisher_p_value"]
+            rec["test"] = "Fisher exact test"
+            rec["statistic"] = orr
+    return rec
+
+def _categorical_pairs(ctx, gcol):
+    """(grouping, outcome, kind) pairs a single ask actually poses: two
+    categoricals named together, or a rate-framed outcome beside the
+    primary grouping. Unasked categorical pairs are never tested."""
+    rows = fact_rows(ctx); roles = fact_roles(ctx)
+    catcols = [c for c in fact_cols(ctx) if roles[c]["role"] == "categorical"]
+    meas = [c for c in fact_cols(ctx) if roles[c]["role"] == "measurement"]
+    binary = [c for c in meas if _is_binary_meas(rows, c)]
+    cand_rank = {d["col"]: i for i, d in enumerate(getattr(ctx, "_grouping_candidates", []))}
+    pairs = []; seen = set()
+    for ask in extract_asks(ctx.task_text):
+        ask_mentioned = set(mentioned_cols(ask, fact_cols(ctx), getattr(ctx, "dictionary", None)))
+        mentioned_cats = []
+        for c in catcols + binary:
+            if c in ask_mentioned:
+                mentioned_cats.append(c); continue
+            if c in catcols:
+                levels = {str(x.get(c)) for x in rows if not is_missing(x.get(c))}
+                if any(_level_mentioned(lv, ask, ask.lower()) for lv in levels):
+                    mentioned_cats.append(c)
+        rate_kw = any(k in ask for k in ("率", "比例", "占比", "构成", "关联", "相关", "关系", "卡方"))
+        chosen = []
+        if len(mentioned_cats) >= 2:
+            g = gcol if gcol in mentioned_cats else sorted(mentioned_cats, key=lambda c: cand_rank.get(c, 99))[0]
+            chosen = [(g, o) for o in mentioned_cats if o != g]
+        elif len(mentioned_cats) == 1 and rate_kw and gcol and mentioned_cats[0] != gcol:
+            chosen = [(gcol, mentioned_cats[0])]
+        for g, o in chosen:
+            if (g, o) not in seen and len(pairs) < 3:
+                seen.add((g, o))
+                pairs.append((g, o, "binary_meas" if o in binary else "categorical"))
+    return pairs
+
+# ---------- claim builders ----------
+def _eff_ci_text(r):
+    ci = r.get("effect_size_ci95")
+    return f"，效应量 95% CI {ci}" if ci else ""
+
+def _standard_group_claim(r, gcol):
+    sig = r["significant_holm"]
+    pw_sig = [p for p in r.get("pairwise", []) if p.get("significant_holm")]
+    pw_text = ""
+    if r.get("pairwise"):
+        if pw_sig:
+            pw_text = "两两事后比较（Holm 校正）显著对：" + "；".join(
+                f"{p['a']} vs {p['b']}（p={p['p_holm']}，{p['effect_size_name']}={p['effect_size']}）" for p in pw_sig) + "。"
+            pw_nonsig = [p for p in r["pairwise"] if "p_value" in p and not p.get("significant_holm")]
+            if pw_nonsig:
+                pw_text += "未显著对：" + "；".join(f"{p['a']} vs {p['b']}（p={p['p_holm']}）" for p in pw_nonsig) + "。"
+        else:
+            pw_text = "两两事后比较经 Holm 校正后无显著对（整体检验与两两定位口径不同，均已披露）。"
+    gfoot = ""
+    if isinstance(r.get("groups"), dict) and r["groups"]:
+        gfoot = "各组（n/均值/中位数）：" + "；".join(
+            f"{g}（n={gv.get('n')}，均值 {gv.get('mean')}，中位数 {gv.get('median')}）"
+            for g, gv in r["groups"].items()) + "。"
+    excl_text = ""
+    if r.get("excluded_levels"):
+        excl_text = "未纳入检验的水平：" + "；".join(
+            f"{e['level']}（n={e['n']}，{e['reason']}）" for e in r["excluded_levels"]) + "。"
+    if sig:
+        claim = (f"{r['variable']} 在 {gcol} 各组间存在统计学差异（{r['test']}，Holm 校正 p={r['p_holm']}，"
+                 f"{r['effect_size_name']}={r['effect_size']}{_eff_ci_text(r)}）。{gfoot}{pw_text}{excl_text}差异大小以效应量与 CI 为准，不等同于因果效应。")
+    else:
+        claim = (f"未检测到 {r['variable']} 在 {gcol} 各组间的统计学差异（{r['test']}，Holm 校正 p={r['p_holm']}，"
+                 f"{r['effect_size_name']}={r['effect_size']}{_eff_ci_text(r)}）。{gfoot}{pw_text}{excl_text}这是“未检测到”，不是“无效应”的证明。")
+    return claim
+
+def _paired_claim(r):
+    p = r["paired"]; sig = r["significant_holm"]
+    if p["mode"] == "wide":
+        head = f"{p['post_column']} − {p['pre_column']} 的配对差值（同一受试者 {p['n_pairs']} 对）"
+        means = "；".join(f"{g}（n={gv.get('n')}，均值 {gv.get('mean')}，中位数 {gv.get('median')}）"
+                           for g, gv in r["groups"].items()) + "。"
+    else:
+        head = (f"{r['variable']} 在 {r['grouping']} 两水平间的配对差值"
+                f"（{p['levels'][1]} − {p['levels'][0]}，标识列 {p['id_column']} 配对 {p['n_pairs']} 对）")
+        means = "各水平（配对子集 n/均值/中位数）：" + "；".join(
+            f"{g}（n={gv.get('n')}，均值 {gv.get('mean')}，中位数 {gv.get('median')}）"
+            for g, gv in r["groups"].items()) + "。"
+    excl = f"另有 {p['n_excluded_incomplete']} 个受试者配对不完整未纳入。" if p.get("n_excluded_incomplete") else ""
+    est_text = f"平均差 {r.get('mean_diff')}（95% CI {r.get('ci95')}），中位数差 {r.get('median_diff')}"
+    if sig:
+        return (f"{head}存在统计学差异（{r['test']}，Holm 校正 p={r['p_holm']}，"
+                f"{r['effect_size_name']}={r['effect_size']}{_eff_ci_text(r)}）。{est_text}；{means}{excl}"
+                "配对设计按同一受试者的差值检验，未把重复测量当独立样本。")
+    return (f"未检测到{head}的统计学差异（{r['test']}，Holm 校正 p={r['p_holm']}，"
+            f"{r['effect_size_name']}={r['effect_size']}{_eff_ci_text(r)}）。{est_text}；{means}{excl}"
+            "这是“未检测到”，不是“无效应”的证明；配对设计按差值检验，未把重复测量当独立样本。")
+
+def _chi_claim(r):
+    sig = r["significant_holm"]; gcol = r["grouping"]; ocol = r["variable"]
+    if len(r["outcome_levels"]) == 2 and r.get("event_level"):
+        ev = r["event_level"]; g0, g1 = r["grouping_levels"]
+        p0 = r["groups"][g0]["proportions"][ev]; p1 = r["groups"][g1]["proportions"][ev]
+        body = (f"{g1} 组 {ev} {p1['k']}/{p1['n']}={p1['prop'] * 100:.1f}%（95% CI {p1['ci95']}），"
+                f"{g0} 组 {ev} {p0['k']}/{p0['n']}={p0['prop'] * 100:.1f}%（95% CI {p0['ci95']}）；"
+                f"率差（{g1}−{g0}）{r.get('risk_difference')}（95% CI {r.get('risk_difference_ci95')}），"
+                f"优势比 OR={r.get('odds_ratio')}（95% CI {r.get('odds_ratio_ci95')}）。")
+    else:
+        body = "各组构成：" + "；".join(
+            f"{g}：" + "、".join(f"{lv} {pv['prop'] * 100:.1f}%（{pv['k']}/{pv['n']}）"
+                                   for lv, pv in gv["proportions"].items())
+            for g, gv in r["groups"].items()) + "。"
+    note = ""
+    if r.get("min_expected") is not None and r["min_expected"] < 5:
+        note = (f"最小期望频数 {r['min_expected']}<5"
+                + ("，已用 Fisher 精确检验。" if r["test"] == "Fisher exact test" else "，卡方 p 值为近似。"))
+    if sig:
+        return (f"{ocol} 在 {gcol} 各组间的构成存在统计学差异（{r['test']}，Holm 校正 p={r['p_holm']}，"
+                f"{r['effect_size_name']}={r['effect_size']}{_eff_ci_text(r)}）。{body}{note}构成差异不等同于因果效应。")
+    return (f"未检测到 {ocol} 在 {gcol} 各组间的构成差异（{r['test']}，Holm 校正 p={r['p_holm']}，"
+            f"{r['effect_size_name']}={r['effect_size']}{_eff_ci_text(r)}）。{body}{note}这是“未检测到”，不是“无效应”的证明。")
+
+def _apply_holm_family(tests):
+    ok = [r for r in tests if "p_value" in r]
+    if ok:
+        adj = S.holm([r["p_value"] for r in ok])
+        for r, a in zip(ok, adj):
+            r["p_holm"] = a; r["significant_raw"] = r["p_value"] < 0.05; r["significant_holm"] = a < 0.05
+    return ok
+
 def n_group_tests(ctx):
     rows = fact_rows(ctx); roles = fact_roles(ctx)
     gcol = pick_grouping(ctx)
     ctx.grouping = gcol
     meas = [c for c in fact_cols(ctx) if roles[c]["role"] == "measurement"]
-    results = []
+    families = []
+    # primary family: independent group tests, with strict long-format
+    # paired substitution where the identifier structure proves pairing
+    primary = []
+    id_candidates = [c for c in fact_cols(ctx) if roles[c]["role"] == "identifier"]
+    if not id_candidates:
+        id_candidates = [c for c in fact_cols(ctx)
+                         if roles[c]["role"] in ("categorical", "text")
+                         and 5 <= roles[c]["n_unique"] <= 0.7 * max(len(rows), 1)]
     if gcol:
         for vcol in meas:
-            if vcol == gcol: continue  # a dose-like grouping is not tested against itself
+            if vcol == gcol: continue
+            paired_rec = None
+            for idc in id_candidates:
+                if idc in (gcol, vcol): continue
+                diffs, info = _paired_diffs_long(rows, idc, gcol, vcol)
+                if diffs:
+                    try:
+                        rec = run_paired_test(diffs)
+                    except Exception:
+                        rec = None
+                    if rec:
+                        rec.update({"variable": vcol, "grouping": gcol, "family": "primary",
+                                    "paired": {"mode": "long", "id_column": idc, "group_column": gcol, **info},
+                                    "groups": info["groups"],
+                                    "variance_homogeneity": {"test": "paired design", "p_value": None, "homogeneous": None},
+                                    "excluded_levels": []})
+                        rec["selection_rationale"] = (
+                            f"标识列 {idc} 显示同一受试者在 {gcol} 两水平各有一条记录"
+                            f"（完整配对 {info['n_pairs']}/{info['n_subjects_total']}），按配对差值检验；"
+                            + rec["selection_rationale"])
+                        paired_rec = rec
+                    break
+            if paired_rec:
+                primary.append(paired_rec)
+                continue
             groups = group_data(ctx, gcol, vcol)
-            if len(groups) < 2: continue
+            if len(groups) < 2:
+                dropped = _dropped_levels(rows, gcol, vcol)
+                present = {str(r.get(gcol)) for r in rows if not is_missing(r.get(gcol))}
+                if present:
+                    ctx.limitations.append(
+                        f"{vcol} 按 {gcol} 分组后可检验组不足 2 组（水平 {sorted(present)}，"
+                        f"n<2 水平 {dropped}），该变量组间比较未计算。")
+                continue
             try:
-                results.append(run_group_test(groups, vcol))
+                rec = run_group_test(groups, vcol)
+                rec.update({"grouping": gcol, "family": "primary",
+                            "excluded_levels": _dropped_levels(rows, gcol, vcol)})
+                primary.append(rec)
             except Exception as e:
-                # recovery inside node: rank test fallback
                 try:
                     r = S.kruskal(groups) if len(groups) > 2 else S.mann_whitney(*list(groups.values()))
-                    r.update(variable=vcol, selection_rationale=f"主检验失败（{e}），恢复分支改用秩检验",
-                             recovered=True, groups={g: {"n": len(v)} for g, v in groups.items()})
-                    results.append(r)
+                    r.update(variable=vcol, grouping=gcol, family="primary",
+                             selection_rationale=f"主检验失败（{e}），恢复分支改用秩检验",
+                             recovered=True, groups={g: {"n": len(v)} for g, v in groups.items()},
+                             excluded_levels=_dropped_levels(rows, gcol, vcol),
+                             variance_homogeneity={"test": "Brown-Forsythe", "p_value": None, "homogeneous": None})
+                    primary.append(r)
                 except Exception as e2:
-                    results.append({"variable": vcol, "status": "not_computable", "reason": str(e2)})
-    # Holm across family
-    ok = [r for r in results if "p_value" in r]
-    if ok:
-        adj = S.holm([r["p_value"] for r in ok])
-        for r, a in zip(ok, adj):
-            r["p_holm"] = a; r["significant_raw"] = r["p_value"] < 0.05; r["significant_holm"] = a < 0.05
+                    primary.append({"variable": vcol, "grouping": gcol, "family": "primary",
+                                    "status": "not_computable", "reason": str(e2)})
+    families.append(("primary", primary))
+    # secondary families: other task-identified groupings the task asks
+    # about (e.g. cultivar beside irrigation) — tested on the variables
+    # those asks name, Holm within the family
+    ctx.secondary_groupings = []
+    asks = extract_asks(ctx.task_text)
+    for cand in getattr(ctx, "_grouping_candidates", [])[1:]:
+        if cand.get("outcome_like") or cand.get("raw_score", 0) < 2:
+            continue
+        g2 = cand["col"]
+        vars2 = []
+        for ask in asks:
+            ask_cols = set(mentioned_cols(ask, fact_cols(ctx), getattr(ctx, "dictionary", None)))
+            levels2 = {str(x.get(g2)) for x in rows if not is_missing(x.get(g2))}
+            if g2 in ask_cols or any(_level_mentioned(lv, ask, ask.lower()) for lv in levels2):
+                vars2 += [c for c in ask_cols if c in meas and c != g2 and c not in vars2]
+        if not vars2:
+            # no ask naming this grouping names a measurement either:
+            # an unasked secondary test would be noise, not coverage
+            continue
+        tests2 = []
+        for vcol in vars2[:4]:
+            groups = group_data(ctx, g2, vcol)
+            if len(groups) < 2: continue
+            try:
+                rec = run_group_test(groups, vcol)
+                rec.update({"grouping": g2, "family": f"secondary:{g2}",
+                            "excluded_levels": _dropped_levels(rows, g2, vcol)})
+                tests2.append(rec)
+            except Exception as e:
+                tests2.append({"variable": vcol, "grouping": g2, "family": f"secondary:{g2}",
+                               "status": "not_computable", "reason": str(e)})
+        if tests2:
+            families.append((f"secondary:{g2}", tests2))
+            ctx.secondary_groupings.append(g2)
+        if len(ctx.secondary_groupings) >= 2:
+            break
+    # categorical-outcome family: proportions / association the task poses
+    chi_tests = []
+    for g, o, kind in _categorical_pairs(ctx, gcol):
+        try:
+            rec = _run_chi_test(rows, g, o, kind)
+        except Exception as e:
+            rec = {"variable": o, "grouping": g, "family": "categorical",
+                   "status": "not_computable", "reason": str(e)}
+        if rec:
+            chi_tests.append(rec)
+    if chi_tests:
+        families.append(("categorical", chi_tests))
+    # wide paired family: pre/post column pairs
+    paired_tests = []
+    for pre, post, stem in _detect_wide_pairs(ctx):
+        diffs = []; pre_vals = []; post_vals = []
+        for r in rows:
+            a, b = parse_number(r.get(pre)), parse_number(r.get(post))
+            if a is not None and b is not None:
+                diffs.append(b - a); pre_vals.append(a); post_vals.append(b)
+        if len(diffs) < 5: continue
+        try:
+            rec = run_paired_test(diffs)
+        except Exception as e:
+            paired_tests.append({"variable": stem or f"{pre}_vs_{post}", "grouping": "paired",
+                                 "family": "paired", "status": "not_computable", "reason": str(e)})
+            continue
+        def gstat(v):
+            d = S.describe(v)
+            return {"n": len(v), "mean": round(S.mean(v), 6), "median": round(S.median(v), 6),
+                    "skewness": d["skewness"], "normality_heuristic_ok": d["normality_heuristic_ok"]}
+        rec.update({"variable": stem or f"{pre}_vs_{post}", "grouping": "paired", "family": "paired",
+                    "paired": {"mode": "wide", "pre_column": pre, "post_column": post,
+                               "n_pairs": len(diffs), "n_excluded_incomplete": len(rows) - len(diffs)},
+                    "groups": {pre: gstat(pre_vals), post: gstat(post_vals)},
+                    "variance_homogeneity": {"test": "paired design", "p_value": None, "homogeneous": None},
+                    "excluded_levels": []})
+        rec["selection_rationale"] = (f"列 {pre}/{post} 构成同一受试者的前后测量（完整配对 {len(diffs)} 对），按配对差值检验；"
+                                      + rec["selection_rationale"])
+        paired_tests.append(rec)
+    if paired_tests:
+        families.append(("paired", paired_tests))
+    results = []
+    ok_all = []
+    for fam_name, tests in families:
+        ok_all += _apply_holm_family(tests)
+        results += tests
     ctx.group_tests = results
-    wjson(ctx, "artifacts/group_comparisons.json", {"grouping": gcol, "tests": results})
+    art = {"grouping": gcol, "tests": results}
+    if ctx.secondary_groupings:
+        art["secondary_groupings"] = ctx.secondary_groupings
+    wjson(ctx, "artifacts/group_comparisons.json", art)
     ev = ctx.store.events[-1]["seq"]
-    for r in ok:
-        sig = r["significant_holm"]
-        pw_sig = [p for p in r.get("pairwise", []) if p.get("significant_holm")]
-        pw_text = ""
-        if r.get("pairwise"):
-            if pw_sig:
-                pw_text = "两两事后比较（Holm 校正）显著对：" + "；".join(
-                    f"{p['a']} vs {p['b']}（p={p['p_holm']}，{p['effect_size_name']}={p['effect_size']}）" for p in pw_sig) + "。"
+    for r in ok_all:
+        if r.get("paired"):
+            claim = _paired_claim(r)
+            numbers = {"variable": r["variable"], "grouping": r["grouping"], "test": r["test"],
+                       "p_value": r["p_value"], "p_holm": r["p_holm"],
+                       "effect_size_name": r["effect_size_name"], "effect_size": r["effect_size"],
+                       "effect_size_ci95": r.get("effect_size_ci95"),
+                       "estimate": r.get("estimate"), "ci95": r.get("ci95"), "groups": r.get("groups"),
+                       "n_pairs": r["paired"]["n_pairs"], "mean_diff": r.get("mean_diff"),
+                       "median_diff": r.get("median_diff"), "significant_holm": r["significant_holm"]}
+            if r["paired"]["mode"] == "wide":
+                numbers["pre_column"] = r["paired"]["pre_column"]; numbers["post_column"] = r["paired"]["post_column"]
             else:
-                pw_text = "两两事后比较经 Holm 校正后无显著对（整体检验与两两定位口径不同，均已披露）。"
-        # per-group raw-unit footnote: the test verdict must travel with
-        # each group's actual n/mean/median so the claim is checkable
-        # without opening the artifact
-        gfoot = ""
-        if isinstance(r.get("groups"), dict) and r["groups"]:
-            gfoot = "各组（n/均值/中位数）：" + "；".join(
-                f"{g}（n={gv.get('n')}，均值 {gv.get('mean')}，中位数 {gv.get('median')}）"
-                for g, gv in r["groups"].items()) + "。"
-        if sig:
-            claim = (f"{r['variable']} 在 {gcol} 各组间存在统计学差异（{r['test']}，Holm 校正 p={r['p_holm']}，"
-                     f"{r['effect_size_name']}={r['effect_size']}）。{gfoot}{pw_text}差异大小以效应量与 CI 为准，不等同于因果效应。")
+                numbers["id_column"] = r["paired"]["id_column"]
+            rationale = r["selection_rationale"]
+        elif r.get("family") == "categorical":
+            claim = _chi_claim(r)
+            numbers = {"variable": r["variable"], "grouping": r["grouping"], "test": r["test"],
+                       "p_value": r["p_value"], "p_holm": r["p_holm"],
+                       "effect_size_name": r["effect_size_name"], "effect_size": r["effect_size"],
+                       "effect_size_ci95": r.get("effect_size_ci95"),
+                       "estimate": r.get("estimate"), "ci95": r.get("ci95"), "groups": r.get("groups"),
+                       "contingency": r.get("contingency"), "event_level": r.get("event_level"),
+                       "odds_ratio": r.get("odds_ratio"), "risk_difference": r.get("risk_difference"),
+                       "min_expected": r.get("min_expected"), "significant_holm": r["significant_holm"]}
+            rationale = r["selection_rationale"]
         else:
-            claim = (f"未检测到 {r['variable']} 在 {gcol} 各组间的统计学差异（{r['test']}，Holm 校正 p={r['p_holm']}，"
-                     f"{r['effect_size_name']}={r['effect_size']}）。{gfoot}{pw_text}这是“未检测到”，不是“无效应”的证明。")
-        add_conclusion(ctx, "group_comparison", claim,
-            {"variable": r["variable"], "grouping": gcol, "test": r["test"], "p_value": r["p_value"],
-             "p_holm": r["p_holm"], "effect_size_name": r["effect_size_name"], "effect_size": r["effect_size"],
-             "estimate": r.get("estimate"), "ci95": r.get("ci95"), "groups": r.get("groups"),
-             "pairwise_significant": [{"a": p["a"], "b": p["b"], "p_holm": p["p_holm"],
-                                       "effect_size": p["effect_size"]} for p in pw_sig],
-             "significant_holm": sig},
-            r["test"], r["selection_rationale"] + f"；方差齐性 Brown-Forsythe p={r['variance_homogeneity'].get('p_value')}。",
-            [ev], {"adjusted_significant": sig, "raw_significant": r["significant_raw"]})
-    if not gcol:
-        ctx.limitations.append("未找到可用的分类分组列，组间比较记为 not_computable。")
-        return {"_status": "not_computable", "reason": "no categorical grouping column"}
-    return {"grouping": gcol, "tests_run": len(ok), "significant_holm": sum(1 for r in ok if r["significant_holm"])}
+            claim = _standard_group_claim(r, r["grouping"])
+            pw_sig = [p for p in r.get("pairwise", []) if p.get("significant_holm")]
+            numbers = {"variable": r["variable"], "grouping": r["grouping"], "test": r["test"],
+                       "p_value": r["p_value"], "p_holm": r["p_holm"],
+                       "effect_size_name": r["effect_size_name"], "effect_size": r["effect_size"],
+                       "effect_size_ci95": r.get("effect_size_ci95"),
+                       "estimate": r.get("estimate"), "ci95": r.get("ci95"), "groups": r.get("groups"),
+                       "pairwise_significant": [{"a": p["a"], "b": p["b"], "p_holm": p["p_holm"],
+                                                 "effect_size": p["effect_size"]} for p in pw_sig],
+                       "significant_holm": r["significant_holm"]}
+            if r.get("excluded_levels"):
+                numbers["excluded_levels"] = r["excluded_levels"]
+            rationale = r["selection_rationale"] + f"；方差齐性 Brown-Forsythe p={r['variance_homogeneity'].get('p_value')}。"
+        add_conclusion(ctx, "group_comparison", claim, numbers, r["test"], rationale,
+                       [ev], {"adjusted_significant": r["significant_holm"],
+                              "raw_significant": r["significant_raw"],
+                              "paired_design": bool(r.get("paired"))})
+    if not results:
+        if not gcol:
+            ctx.limitations.append("未找到可用的分类分组列，组间比较记为 not_computable。")
+            return {"_status": "not_computable", "reason": "no categorical grouping column"}
+        return {"grouping": gcol, "tests_run": 0, "significant_holm": 0}
+    return {"grouping": gcol, "tests_run": len(ok_all),
+            "significant_holm": sum(1 for r in ok_all if r["significant_holm"]),
+            "families": {name: len([t for t in tests if "p_value" in t]) for name, tests in families}}
 
 def n_group_recovery(ctx, exc):
     ctx.group_tests = []
@@ -1317,6 +1945,52 @@ def n_correlations(ctx):
         qs = S.bh([p["spearman"]["p_value"] for p in ok])
         for p, q in zip(ok, qs):
             p["spearman_q_bh"] = q; p["significant_bh"] = q < 0.05; p["significant_raw"] = p["spearman"]["p_value"] < 0.05
+    # subgroup correlations: an ask naming a subgroup ("分 cultivar 看
+    # fertilizer-yield 相关", "亚组") needs within-level correlations, not
+    # the pooled pair. Separate BH family over the subgroup entries.
+    subgroup_pairs = []
+    for ask in extract_asks(ctx.task_text)[:8]:
+        if not (any(k in ask for k in ("亚组", "分层", "stratified", "subgroup"))
+                or ("分别" in ask and "相关" in ask)
+                or ("分" in ask and "相关" in ask and "分析" not in ask[:2])):
+            continue
+        g2 = None
+        ask_low = ask.lower()
+        ask_cols_all = set(mentioned_cols(ask, fact_cols(ctx), getattr(ctx, "dictionary", None)))
+        for cand in getattr(ctx, "_grouping_candidates", []):
+            if cand["col"] in ask_cols_all:
+                g2 = cand["col"]; break
+            if len([lv for lv in cand.get("levels_mentioned", [])
+                    if _level_mentioned(lv, ask, ask_low)]) >= 2:
+                g2 = cand["col"]; break
+        if g2 is None: g2 = getattr(ctx, "grouping", None)
+        ask_meas = [c for c in mentioned_cols(ask, fact_cols(ctx), getattr(ctx, "dictionary", None))
+                    if c in meas]
+        if not g2 or len(ask_meas) < 2: continue
+        x2, y2 = ask_meas[0], ask_meas[1]
+        levels2 = []
+        for r in rows:
+            if not is_missing(r.get(g2)) and str(r.get(g2)) not in levels2:
+                levels2.append(str(r.get(g2)))
+        for lv in levels2[:6]:
+            xs = []; ys = []
+            for r in rows:
+                if str(r.get(g2)) != lv: continue
+                a = parse_number(r.get(x2)); b = parse_number(r.get(y2))
+                if a is not None and b is not None: xs.append(a); ys.append(b)
+            if len(xs) < 5: continue
+            try:
+                subgroup_pairs.append({"x": x2, "y": y2, "subgroup_by": g2, "subgroup_level": lv,
+                                       "n": len(xs), "pearson": S.pearson(xs, ys),
+                                       "spearman": S.spearman(xs, ys)})
+            except Exception:
+                continue
+    if subgroup_pairs:
+        qs2 = S.bh([p["spearman"]["p_value"] for p in subgroup_pairs])
+        for p, q in zip(subgroup_pairs, qs2):
+            p["spearman_q_bh"] = q; p["significant_bh"] = q < 0.05
+            p["significant_raw"] = p["spearman"]["p_value"] < 0.05
+        pairs = pairs + subgroup_pairs
     ctx.correlations = pairs
     ctx.corr_truncated = truncated
     wjson(ctx, "artifacts/correlations.json", pairs)
@@ -1339,15 +2013,44 @@ def n_correlations(ctx):
              "significant_bh": p["significant_bh"]},
             "Spearman (BH-adjusted family)", "秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。",
             [ev], {"adjusted_significant": p["significant_bh"], "raw_significant": p["significant_raw"]})
+    for p in subgroup_pairs:
+        sp = p["spearman"]
+        verdict = "BH 校正后仍显著" if p["significant_bh"] else ("仅原始 p 显著、BH 校正后不显著" if p["significant_raw"] else "未检测到显著相关")
+        add_conclusion(ctx, "correlation",
+            f"{p['x']} 与 {p['y']} 在 {p['subgroup_by']}={p['subgroup_level']} 亚组内：Spearman ρ={sp['r']}"
+            f"（95% CI {sp['ci95']}，完整配对 n={sp['n']}），Pearson r={p['pearson']['r']}，{verdict}（q={p['spearman_q_bh']}）。"
+            "亚组内相关不等于因果；亚组间相关强弱的差异需交互检验确认，不能只看一显著一不显著。",
+            {"x": p["x"], "y": p["y"], "subgroup_by": p["subgroup_by"], "subgroup_level": p["subgroup_level"],
+             "spearman_rho": sp["r"], "ci95": sp["ci95"], "n": sp["n"],
+             "p_value": sp["p_value"], "q_bh": p["spearman_q_bh"], "pearson_r": p["pearson"]["r"],
+             "significant_bh": p["significant_bh"]},
+            "Spearman within subgroup (BH-adjusted subgroup family)",
+            "任务要求亚组内相关：按分组水平分别计算，亚组族内 BH 校正。",
+            [ev], {"adjusted_significant": p["significant_bh"], "raw_significant": p["significant_raw"]})
     return {"pairs_computed": len(ok), "significant_bh": sum(1 for p in ok if p["significant_bh"]),
-            "significant_raw": sum(1 for p in ok if p["significant_raw"])}
+            "significant_raw": sum(1 for p in ok if p["significant_raw"]),
+            "subgroup_pairs": len(subgroup_pairs)}
+
+def _predictor_value(ctx, r, c):
+    """Numeric predictor value, including ANCOVA dummy terms ("grp=B")
+    and interaction terms ("grp=B×dose") built from cleaned rows."""
+    if "×" in c:
+        left, right = c.split("×", 1)
+        lv = _predictor_value(ctx, r, left); rv = parse_number(r.get(right))
+        return lv * rv if (lv is not None and rv is not None) else None
+    if "=" in c:
+        col, level = c.split("=", 1)
+        if col in fact_cols(ctx):
+            if is_missing(r.get(col)): return None
+            return 1.0 if str(r.get(col)) == level else 0.0
+    return parse_number(r.get(c))
 
 def build_xy(ctx, target, predictors, rows=None):
     rows = rows if rows is not None else fact_rows(ctx)
     X, y, kept_idx = [], [], []
     for i, r in enumerate(rows):
         tv = parse_number(r.get(target))
-        pv = [parse_number(r.get(c)) for c in predictors]
+        pv = [_predictor_value(ctx, r, c) for c in predictors]
         if tv is None or any(v is None for v in pv): continue
         X.append(pv); y.append(tv); kept_idx.append(i)
     return X, y, kept_idx
@@ -1376,6 +2079,31 @@ def n_regression(ctx):
         except Exception: return 0.0
     rest.sort(key=_strength, reverse=True)
     predictors = (mentioned + rest)[:10]
+    # ANCOVA / interaction asks ("控制 irrigation 后 fertilizer 的影响",
+    # "交互作用"): the grouping factor enters as dummy terms (reference =
+    # first level), interactions as dummy x numeric products. Without
+    # such an ask the model is exactly the v4 numeric-only regression.
+    gcol = getattr(ctx, "grouping", None)
+    def _adjust_ask(a):
+        if any(k in a for k in ("校正", "协方差", "ANCOVA", "ancova", "adjusted", "adjust",
+                                "control for", "交互", "interaction")): return True
+        return any(k in a for k in ("控制", "调整")) and any(k in a for k in ("影响", "效应", "后", "effect"))
+    adjust_kw = any(_adjust_ask(a) for a in extract_asks(ctx.task_text))
+    adj_levels = []; inter_names = []; inter_num = None
+    if adjust_kw and gcol and gcol in fact_cols(ctx):
+        for r in fact_rows(ctx):
+            if not is_missing(r.get(gcol)) and str(r.get(gcol)) not in adj_levels:
+                adj_levels.append(str(r.get(gcol)))
+        if len(adj_levels) >= 2:
+            predictors = predictors[:8]
+            dummy_names = [f"{gcol}={lv}" for lv in adj_levels[1:]]
+            predictors = predictors + dummy_names
+            if any(("交互" in a or "interaction" in a) for a in extract_asks(ctx.task_text)):
+                inter_cands = [c for c in mentioned if c != target]
+                if inter_cands:
+                    inter_num = inter_cands[0]
+                    inter_names = [f"{gcol}={lv}×{inter_num}" for lv in adj_levels[1:]]
+                    predictors = predictors + inter_names
     X, y, idx = build_xy(ctx, target, predictors)
     if len(y) < len(predictors) + 5:
         raise ValueError(f"complete cases n={len(y)} too few for {len(predictors)} predictors")
@@ -1388,16 +2116,45 @@ def n_regression(ctx):
     ev = ctx.store.events[-1]["seq"]
     top = max(rep["coefficients"], key=lambda c: abs(c.get("std_coef") or 0)) if rep["coefficients"] else None
     top_text = (f"最强标准化系数 {top['predictor']}：β={top['coef']}（95% CI {top.get('ci95')}，p={top.get('p_value')}，标准化 β={top.get('std_coef')}）；" if top else "")
+    adj_text = ""
+    if adj_levels:
+        rep["adjusted_for"] = gcol; rep["reference_level"] = adj_levels[0]
+        if inter_names: rep["interaction_terms"] = inter_names
+        coef_by = {c["predictor"]: c for c in rep["coefficients"]}
+        adj_text = f"已校正 {gcol}（哑变量，参照组 {adj_levels[0]}）；"
+        asked_num = [c for c in mentioned if c in coef_by]
+        if asked_num:
+            ac = coef_by[asked_num[0]]
+            adj_text += f"校正后 {asked_num[0]} 系数 β={ac['coef']}（95% CI {ac.get('ci95')}，p={ac.get('p_value')}）；"
+        for nm in inter_names:
+            ic = coef_by.get(nm)
+            if ic:
+                adj_text += f"交互项 {nm} β={ic['coef']}（p={ic.get('p_value')}）；"
+        if inter_names:
+            sig_inter = any((coef_by.get(nm) or {}).get("p_value") is not None
+                            and coef_by[nm]["p_value"] < 0.05 for nm in inter_names)
+            adj_text += (f"交互项显著，提示 {inter_num} 的效应随 {gcol} 水平而异；" if sig_inter
+                         else f"未检测到显著交互，{inter_num} 的效应在各 {gcol} 水平间未见显著差异；")
     vif_vals = {k: v for k, v in rep.get("vif", {}).items() if isinstance(v, (int, float))}
-    vif_text = (f"VIF 最大 {max(vif_vals.values())}（{max(vif_vals, key=vif_vals.get)}），>10 标记：{rep['vif_flagged'] or '无'}；"
-                if vif_vals else f"VIF 标记共线性：{rep['vif_flagged'] or '无'}；")
-    add_conclusion(ctx, "regression",
-        f"以 {target} 为因变量的 {rep['selected_model']} 回归：R²={rep['r2']}（调整 R²={rep['adj_r2']}，CV RMSE={rep['cv_rmse'][rep['selected_model']]}，n={rep['n']}）；"
-        f"{top_text}{vif_text}Cook 影响点 {rep['n_influential']} 个；Breusch-Pagan p={rep['breusch_pagan'].get('p_value')}。",
-        {"target": target, "model": rep["selected_model"], "r2": rep["r2"], "adj_r2": rep["adj_r2"],
+    if vif_vals:
+        vif_text = f"VIF 最大 {max(vif_vals.values())}（{max(vif_vals, key=vif_vals.get)}），>10 标记：{rep['vif_flagged'] or '无'}；"
+    elif rep.get("vif") and all(v is None for v in rep["vif"].values()):
+        vif_text = "VIF 不可算（相关矩阵奇异：存在零方差或完全共线预测变量，共线性以相关结论与岭回归选模为准）；"
+    elif len(predictors) < 2:
+        vif_text = "VIF 不适用（单预测变量）；"
+    else:
+        vif_text = f"VIF 标记共线性：{rep['vif_flagged'] or '无'}；"
+    reg_numbers = {"target": target, "model": rep["selected_model"], "r2": rep["r2"], "adj_r2": rep["adj_r2"],
          "rmse": rep["rmse"], "n": rep["n"], "coefficients": rep["coefficients"],
          "vif_flagged": rep["vif_flagged"], "n_influential": rep["n_influential"],
-         "breusch_pagan": rep["breusch_pagan"], "log_transform_screen": rep["log_transform_screen"]},
+         "breusch_pagan": rep["breusch_pagan"], "log_transform_screen": rep["log_transform_screen"]}
+    if adj_levels:
+        reg_numbers["adjusted_for"] = gcol; reg_numbers["reference_level"] = adj_levels[0]
+        if inter_names: reg_numbers["interaction_terms"] = inter_names
+    add_conclusion(ctx, "regression",
+        f"以 {target} 为因变量的 {rep['selected_model']} 回归：R²={rep['r2']}（调整 R²={rep['adj_r2']}，CV RMSE={rep['cv_rmse'][rep['selected_model']]}，n={rep['n']}）；"
+        f"{top_text}{adj_text}{vif_text}Cook 影响点 {rep['n_influential']} 个；Breusch-Pagan p={rep['breusch_pagan'].get('p_value')}。",
+        reg_numbers,
         f"{rep['selected_model']} selected by 5-fold CV among OLS/ridge",
         "CV 在 OLS 与岭回归间选模，共线性时自动降级到岭回归；VIF/Cook/BP 诊断随结论交付。",
         [ev], {"r2": rep["r2"]})
@@ -1479,10 +2236,17 @@ def n_classification(ctx):
     ev = ctx.store.events[-1]["seq"]
     best = rep["models"][rep["selected_model"]]
     sub_note = f"（CV 在分层子样本 n={rep['n_cv']}/{rep['n_total']} 上评估，大数据防 O(n²) 挂死）" if rep.get("cv_subsampled") else ""
+    conf = best.get("confusion") or {}
+    recalls = {}
+    for c in rep["classes"]:
+        tot = sum(conf.get(c, {}).values())
+        recalls[c] = round(conf.get(c, {}).get(c, 0) / tot, 6) if tot else None
+    recall_text = "各类别召回：" + "；".join(f"{c} {recalls[c]}" for c in rep["classes"]) + "。"
     add_conclusion(ctx, "classification",
-        f"{target} 分类（{rep['selected_model']}，分层 5 折 CV）：平衡准确率 {best['balanced_accuracy']}，准确率 {best['accuracy']}（n={rep['n']}，类别 {rep['classes']}）；最判别特征 {rep['feature_ranking'][0]['feature'] if rep['feature_ranking'] else '无'}。{sub_note}",
+        f"{target} 分类（{rep['selected_model']}，分层 5 折 CV）：平衡准确率 {best['balanced_accuracy']}，准确率 {best['accuracy']}（n={rep['n']}，类别 {rep['classes']}）；最判别特征 {rep['feature_ranking'][0]['feature'] if rep['feature_ranking'] else '无'}。{recall_text}{sub_note}",
         {"target": target, "model": rep["selected_model"], "balanced_accuracy": best["balanced_accuracy"],
          "accuracy": best["accuracy"], "n": rep["n"], "classes": rep["classes"],
+         "per_class_recall": recalls,
          "feature_ranking": rep["feature_ranking"][:5]},
         "stratified 5-fold CV among centroid/kNN/GNB",
         "分层 CV 保证每折类别比例；平衡准确率避免多数类掩盖少数类失败。",
@@ -1512,7 +2276,18 @@ def n_timeseries(ctx):
         d = parse_date(r.get(dc)); v = parse_number(r.get(vc))
         if d and v is not None:
             per[f"{d[0]:04d}-{d[1]:02d}"].append(v); years[d[0]] += 1
-    periods = sorted(per)
+    periods = sorted(per); granularity = "month"
+    if len(periods) < 3:
+        # daily monitoring inside one month collapses to a single monthly
+        # period; aggregate by day instead of declaring the trend
+        # not_computable when the dates plainly carry a trend
+        per_day = defaultdict(list)
+        for r in rows:
+            d = parse_date(r.get(dc)); v = parse_number(r.get(vc))
+            if d and v is not None:
+                per_day[f"{d[0]:04d}-{d[1]:02d}-{d[2]:02d}"].append(v)
+        if len(per_day) >= 3:
+            per = per_day; periods = sorted(per); granularity = "day"
     if len(periods) < 3:
         ctx.timeseries = {"status": "not_computable", "reason": f"only {len(periods)} periods"}
         wjson(ctx, "artifacts/timeseries.json", ctx.timeseries)
@@ -1522,27 +2297,46 @@ def n_timeseries(ctx):
     beta, fitted, resid, _, _ = S.fit_linear(X, means, 0.0)
     r2, _ = S.r2_rmse(means, fitted)
     direction = "上升" if beta[1] > 0 else ("下降" if beta[1] < 0 else "持平")
+    # slope CI from the period-mean OLS residuals (declared caliber)
+    slope_ci = None
+    m = len(periods)
+    if m > 2:
+        sse = sum(x * x for x in resid); s2 = sse / (m - 2)
+        sxx = sum((i - (m - 1) / 2) ** 2 for i in range(m))
+        if sxx > 0:
+            se_slope = math.sqrt(s2 / sxx); tc = S.t_crit(m - 2)
+            slope_ci = [round(beta[1] - tc * se_slope, 6), round(beta[1] + tc * se_slope, 6)]
     try:
         sp_trend = S.spearman([float(i) for i in range(len(periods))], means)
     except Exception:
         sp_trend = {"r": None, "p_value": None, "n": len(periods)}
-    rep = {"date_column": dc, "value_column": vc, "periods": periods,
-           "period_means": [round(m, 6) for m in means],
+    rep = {"date_column": dc, "value_column": vc, "periods": periods, "granularity": granularity,
+           "period_means": [round(mn, 6) for mn in means],
            "period_n": {p: len(per[p]) for p in periods},
            "year_provenance": {"source_column": dc, "years_seen": dict(sorted(years.items())),
                                "note": "年份只取自该列解析出的日期，不取文件时间或外部信息"},
-           "trend_slope_per_period": round(beta[1], 6), "trend_r2": round(r2, 6), "direction": direction,
+           "trend_slope_per_period": round(beta[1], 6), "trend_slope_ci95": slope_ci,
+           "trend_r2": round(r2, 6), "direction": direction,
            "spearman_trend": {"rho": sp_trend.get("r"), "p_value": sp_trend.get("p_value"), "n_periods": len(periods),
                               "note": "期序号与期均值的秩相关，单调趋势的非参数佐证"}}
     ctx.timeseries = rep
     wjson(ctx, "artifacts/timeseries.json", rep)
     ev = ctx.store.events[-1]["seq"]
+    gran_label = "按月" if granularity == "month" else "按日"
+    sp_p = sp_trend.get("p_value")
+    if sp_p is not None and sp_p >= 0.05:
+        sig_note = f"注：Spearman 趋势检验未达显著（p={sp_p}），方向表述仅为斜率符号，不构成显著趋势证据。"
+    elif sp_p is not None:
+        sig_note = f"Spearman 趋势检验显著（p={sp_p}），单调趋势有秩检验支持。"
+    else:
+        sig_note = ""
     add_conclusion(ctx, "time_trend",
-        f"{vc} 按月（{dc}，{periods[0]} 至 {periods[-1]}，共 {len(periods)} 期，每期 n={min(rep['period_n'].values())}–{max(rep['period_n'].values())}）呈{direction}趋势：斜率 {rep['trend_slope_per_period']}/期，趋势 R²={rep['trend_r2']}，Spearman 趋势 ρ={sp_trend.get('r')}（p={sp_trend.get('p_value')}）；首期均值 {rep['period_means'][0]}、末期均值 {rep['period_means'][-1]}（口径：期均值 OLS，非逐行拟合）。",
+        f"{vc} {gran_label}（{dc}，{periods[0]} 至 {periods[-1]}，共 {len(periods)} 期，每期 n={min(rep['period_n'].values())}–{max(rep['period_n'].values())}）呈{direction}趋势：斜率 {rep['trend_slope_per_period']}/期（95% CI {slope_ci}），趋势 R²={rep['trend_r2']}，Spearman 趋势 ρ={sp_trend.get('r')}（p={sp_trend.get('p_value')}）；首期均值 {rep['period_means'][0]}、末期均值 {rep['period_means'][-1]}（口径：期均值 OLS，非逐行拟合）。{sig_note}",
         {"value_column": vc, "date_column": dc, "slope_per_period": rep["trend_slope_per_period"],
+         "slope_ci95": slope_ci, "granularity": granularity,
          "trend_r2": rep["trend_r2"], "spearman_rho": sp_trend.get("r"), "spearman_p": sp_trend.get("p_value"),
          "periods": periods, "period_means": rep["period_means"], "period_n": rep["period_n"]},
-        "OLS trend on period means + Spearman monotonic check", "先按期聚合再拟合，避免逐行日期噪声主导趋势；秩相关佐证单调性。",
+        "OLS trend on period means + Spearman monotonic check", "先按期聚合再拟合，避免逐行日期噪声主导趋势；秩相关佐证单调性；斜率 CI 来自期均值 OLS 残差。",
         [ev], {"trend_r2": rep["trend_r2"]})
     return {"periods": len(periods), "direction": direction, "slope": rep["trend_slope_per_period"]}
 
@@ -1579,8 +2373,39 @@ def n_charts(ctx):
             if len(ag) >= 2:
                 svg, data = R.boxplot_svg(ag, f"{asked_meas[0]} 按 {gcol} 分组（任务点名变量）")
                 add("box_asked", svg, "boxplot", "任务点名的分组比较变量单独出箱线图，与组间检验结论同源", [asked_meas[0], gcol], ("box", ag), data)
+    # secondary grouping the task asked about gets its own boxplot
+    for g2 in getattr(ctx, "secondary_groupings", [])[:1]:
+        vcol2 = getattr(ctx, "target", None) or (meas[0] if meas else None)
+        if vcol2:
+            g2groups = group_data(ctx, g2, vcol2)
+            if len(g2groups) >= 2:
+                svg, data = R.boxplot_svg(g2groups, f"{vcol2} 按 {g2} 分组（任务点名的次级分组）")
+                add("box_secondary", svg, "boxplot", "任务点名的次级分组比较单独出箱线图，与次级组间检验结论同源", [vcol2, g2], ("box", g2groups), data)
+    # wide paired design: pre vs post scatter shows the pairing itself
+    for t in getattr(ctx, "group_tests", []):
+        if isinstance(t, dict) and isinstance(t.get("paired"), dict) and t["paired"].get("mode") == "wide":
+            pre, post = t["paired"]["pre_column"], t["paired"]["post_column"]
+            xs, ys = [], []
+            for r in rows:
+                x, y = parse_number(r.get(pre)), parse_number(r.get(post))
+                if x is not None and y is not None: xs.append(x); ys.append(y)
+            if len(xs) >= 5:
+                svg, data = R.scatter_svg(xs, ys, f"{pre} vs {post}（配对前后）", pre, post)
+                add("scatter_paired", svg, "scatter", "配对前后散点呈现同一受试者的前后对应关系，与配对差值检验同源", [pre, post], ("scatter", tuple(data["png_points"])), data)
+            break
+    # categorical outcome: group proportions with Wilson CI whiskers
+    for t in getattr(ctx, "group_tests", []):
+        if isinstance(t, dict) and t.get("family") == "categorical" and t.get("event_level"):
+            ev = t["event_level"]
+            props = {g: {"prop": gv["proportions"][ev]["prop"], "ci95": gv["proportions"][ev]["ci95"],
+                         "k": gv["proportions"][ev]["k"], "n": gv["proportions"][ev]["n"]}
+                     for g, gv in t["groups"].items()}
+            svg, data = R.bar_svg(props, f"{t['variable']}={ev} 各组比例", ev)
+            add("bar_proportions", svg, "proportion_bar", "分类结局用各组比例条形图+Wilson CI 呈现，与列联表检验同源",
+                [t["variable"], t["grouping"]], ("bars", [round(p["prop"] * 100) for p in props.values()]), data)
+            break
     # scatter for strongest correlation, plus the task-asked pair when different
-    ok = [p for p in getattr(ctx, "correlations", []) if "spearman" in p]
+    ok = [p for p in getattr(ctx, "correlations", []) if "spearman" in p and not p.get("subgroup_by")]
     if ok:
         p = max(ok, key=lambda d: abs(d["spearman"]["r"]))
         xs, ys = [], []
@@ -1604,7 +2429,7 @@ def n_charts(ctx):
         names = meas[:10]
         by_pair = {}
         for p in getattr(ctx, "correlations", []):
-            if isinstance(p, dict) and isinstance(p.get("spearman"), dict):
+            if isinstance(p, dict) and isinstance(p.get("spearman"), dict) and not p.get("subgroup_by"):
                 by_pair[(p["x"], p["y"])] = p["spearman"]["r"]; by_pair[(p["y"], p["x"])] = p["spearman"]["r"]
         matrix = []
         for a in names:
@@ -1637,7 +2462,7 @@ def n_charts(ctx):
             add("class_scatter", svg, "class_scatter", "前两判别特征的类别散点核查可分性", top2 + [rep["target"]], ("scatter", tuple(data["png_points"])), data)
     if getattr(ctx, "timeseries", None) and ctx.timeseries.get("period_means"):
         ts = ctx.timeseries
-        svg, data = R.line_svg(ts["periods"], ts["period_means"], f"{ts['value_column']} 月均值趋势")
+        svg, data = R.line_svg(ts["periods"], ts["period_means"], f"{ts['value_column']} {'月' if ts.get('granularity', 'month') == 'month' else '日'}均值趋势")
         add("trend_line", svg, "line", "时间趋势用折线呈现期均值，与趋势斜率同源", [ts["value_column"], ts["date_column"]], ("line", ts["period_means"]), data)
     wjson(ctx, "artifacts/chart_specs.json", specs)
     if not specs:
@@ -1756,7 +2581,9 @@ def grade_conclusions(ctx):
             elif gb.get("raw_significant"): grade = "weak"
             else: grade = "weak"
             factors = {"adjusted_significant": gb.get("adjusted_significant"), "raw_significant": gb.get("raw_significant")}
-            if ctx.independence_warnings and grade == "strong":
+            # a paired test already models the repeated-measures structure;
+            # the independence warning does not downgrade it
+            if ctx.independence_warnings and grade == "strong" and not gb.get("paired_design"):
                 grade = "moderate"; factors["independence_warning"] = "repeated_keys_present"
             c["strength_grade"] = grade; c["grade_factors"] = factors
             c["what_would_change"] = "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。"
@@ -1790,6 +2617,7 @@ def interpret(c):
         if "Cohen" in nm: band = "large" if e >= 0.8 else ("medium" if e >= 0.5 else ("small" if e >= 0.2 else "negligible"))
         elif "eta" in nm or "epsilon" in nm: band = "large" if e >= 0.14 else ("medium" if e >= 0.06 else ("small" if e >= 0.01 else "negligible"))
         elif "rank-biserial" in nm: band = "large" if e >= 0.5 else ("medium" if e >= 0.3 else ("small" if e >= 0.1 else "negligible"))
+        elif "Cramér" in nm or "Cramer" in nm: band = "large" if e >= 0.5 else ("medium" if e >= 0.3 else ("small" if e >= 0.1 else "negligible"))
     elif c["kind"] == "correlation":
         e = abs(n.get("spearman_rho") or 0)
         band = "strong" if e >= 0.7 else ("moderate" if e >= 0.4 else ("weak" if e >= 0.2 else "negligible"))
@@ -1815,13 +2643,10 @@ def n_conclusions(ctx):
     for ch in ctx.charts:
         linked = []
         for c in ctx.conclusions:
-            vars_c = set()
-            n = c.get("numbers", {})
-            for k in ("variable", "x", "y", "target", "value_column", "column"):
-                if n.get(k): vars_c.add(n[k])
+            vars_c = _conclusion_vars(c)
             if vars_c & set(ch["variables"]):
                 direct = ch["type"] in ("boxplot", "mean_ci_errorbar", "scatter", "correlation_heatmap",
-                                         "residual_diagnostics", "class_scatter", "line")
+                                         "residual_diagnostics", "class_scatter", "line", "proportion_bar")
                 linked.append({"conclusion_id": c["id"], "support": "direct" if direct else "context"})
         cmap.append({"chart_id": ch["chart_id"], "type": ch["type"], "variables": ch["variables"], "linked_conclusions": linked})
     ctx.chart_map = cmap
@@ -1842,6 +2667,14 @@ def n_conclusions(ctx):
     wjson(ctx, "artifacts/uncertainty_summary.json", unc)
     return {"conclusions": len(ctx.conclusions), "grades": unc["counts"]}
 
+def _conclusion_vars(c):
+    n = c.get("numbers", {}) if isinstance(c, dict) else {}
+    out = set()
+    for k in ("variable", "grouping", "x", "y", "target", "value_column", "column",
+              "date_column", "pre_column", "post_column", "id_column", "subgroup_by"):
+        if n.get(k): out.add(n[k])
+    return out
+
 def extract_asks(task_text):
     asks = []
     segments = []
@@ -1849,7 +2682,12 @@ def extract_asks(task_text):
         # one physical line can carry several asks ("比较A差异。预测B。")
         for seg in re.split(r"[。；;]", line):
             segments.append(seg)
-    _ASK_KW = ("？", "?", "比较", "分析", "清洗", "画", "图", "预测", "回归", "分类", "趋势", "相关", "报告", "说明", "差异", "compare", "analy", "clean", "chart", "predict", "regress", "classif", "trend", "correlat", "report")
+    _ASK_KW = ("？", "?", "比较", "分析", "清洗", "画", "图", "预测", "回归", "分类", "趋势", "相关", "报告", "说明", "差异",
+               "统计", "汇总", "平均", "均值", "中位数", "描述", "分布", "找出", "最高", "最低", "最大", "最小", "排名",
+               "比例", "占比", "率", "前后", "配对", "关联", "关系", "检验", "显著", "校正", "筛选", "计数", "频数",
+               "影响", "交互", "亚组", "分层", "协方差", "控制", "调整",
+               "compare", "analy", "clean", "chart", "predict", "regress", "classif", "trend", "correlat", "report",
+               "descri", "summar", "proportion", "paired", "association")
     for line in segments:
         stripped = line.strip()
         if stripped.startswith("#"):
@@ -1858,7 +2696,8 @@ def extract_asks(task_text):
             # are not — headings need a strong task keyword, not 分析/报告
             _HEAD_KW = ("？", "?", "是否", "差异", "相关", "趋势", "预测", "比较", "关系",
                         "影响", "分布", "异常", "清洗", "分组", "显著", "建模", "回归",
-                        "分类", "compare", "difference", "correlat", "trend", "predict",
+                        "分类", "统计", "前后", "配对", "比例", "关联", "最高", "最低",
+                        "compare", "difference", "correlat", "trend", "predict",
                         "regress", "classif", "group")
             s = stripped.lstrip("#").strip().lstrip("-*0123456789.、) ").strip()
             if len(s) >= 4 and any(k in s.lower() for k in _HEAD_KW):
@@ -1874,47 +2713,155 @@ def extract_asks(task_text):
 def n_coverage(ctx):
     asks = extract_asks(ctx.task_text)
     cov = []
+    rows = fact_rows(ctx); roles = fact_roles(ctx)
+    meas = [c for c in fact_cols(ctx) if roles[c]["role"] == "measurement"]
     for i, ask in enumerate(asks):
         low = ask.lower()
         kinds = []
         if any(k in low for k in ("清洗", "缺失", "重复", "异常", "clean", "missing", "duplicate", "outlier")): kinds.append("cleaning")
-        if any(k in low for k in ("差异", "比较", "分组", "group", "compare", "difference")): kinds.append("group_comparison")
-        if any(k in low for k in ("相关", "correlat")): kinds.append("correlation")
-        if any(k in low for k in ("预测", "回归", "predict", "regress", "model", "建模")): kinds.append("regression")
+        if any(k in low for k in ("差异", "比较", "分组", "各组", "组间", "两组", "三组", "group", "compare", "difference",
+                                  "前后", "配对", "paired", "pre", "post", "基线", "随访",
+                                  "比例", "率", "占比", "构成", "关联", "卡方", "proportion", "association")): kinds.append("group_comparison")
+        if any(k in low for k in ("相关", "correlat", "关系")): kinds.append("correlation")
+        if any(k in low for k in ("预测", "回归", "predict", "regress", "model", "建模",
+                                  "校正", "协方差", "交互", "ancova", "adjusted", "interaction",
+                                  "影响", "effect")): kinds.append("regression")
         if any(k in low for k in ("分类", "classif", "识别")): kinds.append("classification")
         if any(k in low for k in ("趋势", "时间", "trend", "time")): kinds.append("time_trend")
         if any(k in low for k in ("图", "chart", "可视化", "plot")): kinds.append("charts")
         if any(k in low for k in ("报告", "说明", "report")): kinds.append("report")
-        if any(k in low for k in ("分布", "描述", "describe", "distribution")): kinds.append("descriptive")
+        if any(k in low for k in ("分布", "描述", "统计", "汇总", "平均", "均值", "中位数", "describe", "distribution", "summar")): kinds.append("descriptive")
+        extreme = any(k in low for k in ("最高", "最低", "最大", "最小", "排名", "top", "highest", "lowest"))
+        if extreme and "cleaning" not in kinds: kinds.append("extreme")
+        # columns this ask actually names (name/alias, plus grouping columns
+        # identified by >=2 mentioned level values)
+        ask_cols = set(mentioned_cols(ask, fact_cols(ctx), getattr(ctx, "dictionary", None)))
+        for cand in getattr(ctx, "_grouping_candidates", []):
+            if len([lv for lv in cand.get("levels_mentioned", [])
+                    if _level_mentioned(lv, ask, low)]) >= 2:
+                ask_cols.add(cand["col"])
+        col_kinds = [k for k in kinds if k in ("group_comparison", "correlation", "regression",
+                                              "classification", "time_trend", "descriptive")]
         ev = []
+        # column-specific kinds count as answered only when a conclusion of
+        # that kind addresses a column the ask names — an irrigation
+        # comparison never answers a cultivar question
+        subgroup_ask = ("correlation" in kinds and (any(k in low for k in ("亚组", "分层", "stratified", "subgroup"))
+                        or ("分别" in low and "相关" in low)
+                        or ("分" in low and "相关" in low and "分析" not in low[:2])))
         for c in ctx.conclusions:
-            if c["kind"] in kinds: ev.append(c["id"])
+            if subgroup_ask and c["kind"] == "correlation" and not c.get("numbers", {}).get("subgroup_by"):
+                continue
+            if c["kind"] in col_kinds and (not ask_cols or (_conclusion_vars(c) & ask_cols)):
+                ev.append(c["id"])
+        if "cleaning" in kinds:
+            ev += [c["id"] for c in ctx.conclusions if c["kind"] == "cleaning"]
+        if "descriptive" in kinds:
+            for col in sorted(ask_cols):
+                if col in getattr(ctx, "describe", {}) and ctx.describe[col].get("n"):
+                    ev.append(f"describe.json:{col}")
+        extreme_answer = None
+        if "extreme" in kinds:
+            want_max = not any(k in low for k in ("最低", "最小", "lowest"))
+            for col in sorted(ask_cols):
+                if col not in meas: continue
+                best = None
+                for ri, r in enumerate(rows):
+                    v = parse_number(r.get(col))
+                    if v is None: continue
+                    if best is None or (v > best[0] if want_max else v < best[0]):
+                        best = (v, ri)
+                if best:
+                    idc = next((c for c in fact_cols(ctx) if roles[c]["role"] == "identifier"), None)
+                    who = f"{idc}={rows[best[1]].get(idc)}" if idc else f"清洗后第 {best[1] + 1} 行"
+                    n_non = sum(1 for r in rows if parse_number(r.get(col)) is not None)
+                    extreme_answer = (f"{col} {'最大值' if want_max else '最小值'} {best[0]}（{who}，"
+                                      f"共 {n_non} 个非缺失值，口径：清洗后完整案例）。")
+                    ev.append(f"describe.json:{col}")
+                    break
         if "charts" in kinds and ctx.charts: ev.append("charts:" + ",".join(ch["chart_id"] for ch in ctx.charts[:3]))
         if "report" in kinds: ev.append("report.md")
+        # an ask naming a column that is not in the table must not be
+        # answered by substituting a similar column: name the actual
+        # column list and stay partial
+        missing_named = []
+        if col_kinds:
+            cols_low = {c.lower() for c in fact_cols(ctx)}
+            # a token that is a name component of an existing column
+            # ("score" in pre_score/post_score) names that measurement,
+            # not a missing column
+            cols_low |= {t for c in fact_cols(ctx)
+                         for t in re.split(r"[^0-9a-zA-Z]+", c.lower()) if t}
+            level_low = set()
+            for cand in getattr(ctx, "_grouping_candidates", []):
+                level_low |= {str(lv).lower() for lv in cand.get("levels_mentioned", [])}
+            for pat in (r"([A-Za-z_][A-Za-z0-9_]*)\s*(?:两组|各组|分组|组间|之间)",
+                        r"(?:按|以|根据|by)\s+([A-Za-z_][A-Za-z0-9_]*)",
+                        r"预测\s*([A-Za-z_][A-Za-z0-9_]*)",
+                        r"([A-Za-z_][A-Za-z0-9_]*)\s*(?:的)?(?:趋势|相关性|差异)"):
+                for mm in re.finditer(pat, ask):
+                    tok = mm.group(1)
+                    if tok.lower() not in cols_low and tok.lower() not in level_low \
+                            and tok not in missing_named:
+                        missing_named.append(tok)
         status = "answered" if ev else ("partial" if kinds else "not_computable")
+        if missing_named and col_kinds:
+            status = "partial"; ev = []
+            reason = (f"问句点名的列 {missing_named} 不在数据表中（实际列：{fact_cols(ctx)}），"
+                      "未以相近列替代回答")
+            item = {"ask_index": i + 1, "ask": ask, "status": status, "evidence": ev, "reason": reason}
+            cov.append(item)
+            continue
         if status != "answered":
-            reason = "对应分析步未产出结论（见 DAG 节点状态与 limitations）" if kinds else "未能把该问句映射到已实现的分析步"
+            if kinds and ask_cols and col_kinds:
+                reason = (f"问句点名列 {sorted(ask_cols)} 未被现有结论覆盖"
+                          f"（实际分组={getattr(ctx, 'grouping', None)}，实际因变量={getattr(ctx, 'target', None)}），"
+                          "同类结论未直接回答本问句")
+            elif kinds:
+                reason = "对应分析步未产出结论（见 DAG 节点状态与 limitations）"
+            else:
+                reason = "未能把该问句映射到已实现的分析步"
         else:
             reason = ""
-        cov.append({"ask_index": i+1, "ask": ask, "status": status, "evidence": ev, "reason": reason})
+        item = {"ask_index": i + 1, "ask": ask, "status": status, "evidence": ev, "reason": reason}
+        if extreme_answer: item["extreme_answer"] = extreme_answer
+        cov.append(item)
     ctx.coverage = cov
     # headline answers
     heads = []
     by_id = {c["id"]: c for c in ctx.conclusions}
     for item in cov:
         ans = ""
-        # prefer the evidence conclusion that actually addresses the columns
-        # named in this ask, not merely the first of the right kind
         ask_cols = set(mentioned_cols(item["ask"], fact_cols(ctx), getattr(ctx, "dictionary", None)))
-        best_id, best_score = None, -1
-        for e in item["evidence"]:
-            if e in by_id:
-                n = by_id[e].get("numbers", {})
-                cvars = {n.get(k) for k in ("variable", "x", "y", "target", "value_column", "column") if n.get(k)}
-                score = len(cvars & ask_cols)
-                if score > best_score: best_score, best_id = score, e
-        if best_id:
-            ans = by_id[best_id]["claim"]
+        for cand in getattr(ctx, "_grouping_candidates", []):
+            if len([lv for lv in cand.get("levels_mentioned", [])
+                    if _level_mentioned(lv, item["ask"], item["ask"].lower())]) >= 2:
+                ask_cols.add(cand["col"])
+        if item.get("extreme_answer"):
+            ans = item["extreme_answer"]
+        if not ans:
+            # prefer the evidence conclusion that actually addresses the
+            # columns named in this ask, not merely the first of the right kind
+            best_id, best_score = None, -1
+            for e in item["evidence"]:
+                if e in by_id:
+                    score = len(_conclusion_vars(by_id[e]) & ask_cols)
+                    # "统计各组平均值" asks per-group numbers: the group
+                    # conclusion (which carries per-group means) outranks
+                    # the overall descriptive conclusion on a tie
+                    if by_id[e]["kind"] == "group_comparison" and "组" in item["ask"]:
+                        score += 1
+                    if score > best_score: best_score, best_id = score, e
+            if best_id:
+                ans = by_id[best_id]["claim"]
+        if not ans:
+            for e in item["evidence"]:
+                if isinstance(e, str) and e.startswith("describe.json:"):
+                    col = e.split(":", 1)[1]
+                    d = ctx.describe.get(col, {})
+                    if d.get("n"):
+                        ans = _describe_claim_text(col, d)
+                        break
         if not ans and "charts" in str(item["evidence"]):
             asked_charts = [ch["chart_id"] for ch in ctx.charts if set(ch["variables"]) & ask_cols]
             ans = (f"已生成 {len(ctx.charts)} 张图（SVG+PNG 预览），选型理由见 chart_specs.json"
@@ -1923,6 +2870,17 @@ def n_coverage(ctx):
             ans = "报告 report.md 已生成，正文数字与 artifacts 同源。"
         if not ans:
             ans = f"该问句状态为 {item['status']}：{item['reason']}"
+            # name the closest existing conclusion as reference only — never
+            # present a different column's conclusion as this ask's answer
+            low = item["ask"].lower()
+            ref_kinds = []
+            if any(k in low for k in ("差异", "比较", "分组", "前后", "配对", "比例", "率", "关联")): ref_kinds.append("group_comparison")
+            if "相关" in low or "关系" in low: ref_kinds.append("correlation")
+            if any(k in low for k in ("预测", "回归", "建模")): ref_kinds.append("regression")
+            if "趋势" in low or "时间" in low: ref_kinds.append("time_trend")
+            ref = next((c for c in ctx.conclusions if c["kind"] in ref_kinds), None)
+            if ref:
+                ans += f"最接近的已有结论（未直接回答本问句，仅供参考）：{ref['claim']}"
         heads.append({"ask": item["ask"], "status": item["status"], "direct_answer": ans, "evidence": item["evidence"]})
     ctx.headline = heads
     wjson(ctx, "artifacts/task_coverage.json", cov)
@@ -2048,7 +3006,13 @@ def semantic_values(ctx):
         "methods": {"pipeline": "event-sourced DAG notebook", "version": VERSION,
                     "rules": ["精确重复删除(DUP_EXACT)", "IQR/范围异常只标记保留", "正态启发式选检验族",
                               "组间 Holm 校正、相关 BH 校正", "回归 OLS/岭 CV 选模 + VIF/Cook/BP 诊断",
-                              "分类分层 5 折 CV", "失败步自动走恢复分支并记事件"],
+                              "分类分层 5 折 CV", "失败步自动走恢复分支并记事件",
+                              "字典声明的哨兵缺失码转缺失、混排单位统一换算到字典单位",
+                              "任务点名的次级分组单独成族检验（Holm 族内校正）",
+                              "配对设计（宽表前后列/长表重复测量）按配对差值检验（配对 t/Wilcoxon 符号秩）",
+                              "分类结局按列联表检验构成差异（卡方/Fisher 精确，比例带 Wilson CI，2×2 给 OR 与率差）",
+                              "效应量带 95% CI（Cohen d/dz 正态近似、eta² 非中心 F 反演、epsilon²/Cramér V 确定性 bootstrap）",
+                              "n<2 的分组水平不纳入检验并在结论中点名；任务覆盖按问句点名列判定，不以同类结论冒充回答"],
                     "code": {"entrypoint": "scripts/notebook_runner.py",
                              "modules": {"scripts/stats_core.py": "统计实现（检验/回归/分类/校正）",
                                          "scripts/report_builder.py": "图表代码（SVG+PNG 渲染与选型）",
@@ -2208,8 +3172,17 @@ def _corr_pairs_of(obj):
             return None, "correlations entry lacks x/y"
         if not isinstance(p.get("x"), str) or not isinstance(p.get("y"), str):
             return None, "correlations entry x/y is not a string"
-        pairs[(p["x"], p["y"])] = p
+        pairs[(p["x"], p["y"], p.get("subgroup_by"), p.get("subgroup_level"))] = p
     return pairs, None
+
+def _test_key(t, default_grouping=None):
+    return (t.get("variable"), t.get("grouping", default_grouping))
+
+def _ci_close(a, b, tol):
+    if a is None or b is None: return a is None and b is None
+    if not isinstance(a, (list, tuple)) or not isinstance(b, (list, tuple)) or len(a) != len(b):
+        return False
+    return all(_num_close(x, y, tol) for x, y in zip(a, b))
 
 def _chk_result_group_vs_artifact(ctx, result):
     art, err = _load_artifact_json(ctx, "artifacts/group_comparisons.json")
@@ -2220,20 +3193,25 @@ def _chk_result_group_vs_artifact(ctx, result):
     if err: return False, f"result malformed: {err}"
     bad = []
     if r_grouping != a_grouping: bad.append(f"grouping result={r_grouping!r} artifact={a_grouping!r}")
-    a_by = {t.get("variable"): t for t in a_tests}
-    r_by = {t.get("variable"): t for t in r_tests}
+    a_by = {_test_key(t, a_grouping): t for t in a_tests}
+    r_by = {_test_key(t, r_grouping): t for t in r_tests}
     if set(r_by) != set(a_by):
-        bad.append(f"variables result={sorted(str(k) for k in r_by)} artifact={sorted(str(k) for k in a_by)}")
-    for var, at in a_by.items():
-        rt = r_by.get(var)
+        bad.append(f"tests result={sorted(str(k) for k in r_by)} artifact={sorted(str(k) for k in a_by)}")
+    for key, at in a_by.items():
+        var = key[0]
+        rt = r_by.get(key)
         if rt is None: continue
         if at.get("status") == "not_computable" or rt.get("status") == "not_computable":
             if at.get("status") != rt.get("status"): bad.append(f"{var}:status")
             continue
         if rt.get("test") != at.get("test"): bad.append(f"{var}:test")
-        for field in ("p_value", "p_holm", "effect_size", "statistic", "estimate"):
+        for field in ("p_value", "p_holm", "effect_size", "statistic", "estimate",
+                      "odds_ratio", "risk_difference", "min_expected", "mean_diff", "median_diff"):
             if field in at or field in rt:
                 if not _num_close(rt.get(field), at.get(field), 1e-6): bad.append(f"{var}:{field}")
+        if "effect_size_ci95" in at or "effect_size_ci95" in rt:
+            if not _ci_close(rt.get("effect_size_ci95"), at.get("effect_size_ci95"), 1e-6):
+                bad.append(f"{var}:effect_size_ci95")
         for field in ("significant_raw", "significant_holm"):
             if field in at and rt.get(field) != at.get(field): bad.append(f"{var}:{field}")
         a_pw = at.get("pairwise") or []; r_pw = rt.get("pairwise") or []
@@ -2248,6 +3226,8 @@ def _chk_result_group_vs_artifact(ctx, result):
                 for field in ("p_value", "p_holm", "effect_size"):
                     if field in ap and not _num_close(rp.get(field), ap.get(field), 1e-6):
                         bad.append(f"{var}:pairwise {ap.get('a')}~{ap.get('b')}:{field}")
+                if "effect_size_ci95" in ap and not _ci_close(rp.get("effect_size_ci95"), ap.get("effect_size_ci95"), 1e-6):
+                    bad.append(f"{var}:pairwise {ap.get('a')}~{ap.get('b')}:effect_size_ci95")
     return not bad, f"mismatched={bad}" if bad else f"tests={len(a_tests)} result copy == artifact"
 
 def _chk_result_corr_vs_artifact(ctx, result):
@@ -2292,13 +3272,16 @@ def _chk_corr_recompute(ctx):
     if err: return False, err
     bad = []; sp_ps = []
     ordered = [p for p in art if isinstance(p, dict) and p.get("status") != "not_computable"
-               and (p.get("x"), p.get("y")) in computable]
+               and (p.get("x"), p.get("y"), p.get("subgroup_by"), p.get("subgroup_level")) in computable]
     for p in ordered:
-        x, y = p["x"], p["y"]; tag = f"{x}~{y}"
-        if x not in hdr or y not in hdr:
+        x, y = p["x"], p["y"]
+        tag = f"{x}~{y}" + (f"[{p.get('subgroup_by')}={p.get('subgroup_level')}]" if p.get("subgroup_by") else "")
+        if x not in hdr or y not in hdr or (p.get("subgroup_by") and p["subgroup_by"] not in hdr):
             bad.append(f"{tag}:column-missing"); sp_ps.append(None); continue
         xs, ys = [], []
         for r in rows:
+            if p.get("subgroup_by") and str(r.get(p["subgroup_by"])) != str(p.get("subgroup_level")):
+                continue
             xv, yv = parse_number(r.get(x)), parse_number(r.get(y))
             if xv is not None and yv is not None: xs.append(xv); ys.append(yv)
         if p.get("n") != len(xs): bad.append(f"{tag}:n artifact={p.get('n')} recompute={len(xs)}")
@@ -2315,10 +3298,17 @@ def _chk_corr_recompute(ctx):
             if not _num_close(ak.get("p_value"), rec["p_value"], 1e-3): bad.append(f"{tag}:{kind}.p_value")
             if ak.get("n") != rec["n"]: bad.append(f"{tag}:{kind}.n")
     if all(v is not None for v in sp_ps) and sp_ps:
-        qs = S.bh(sp_ps)
-        for p, q in zip(ordered, qs):
-            if "spearman_q_bh" in p and not _num_close(p.get("spearman_q_bh"), q, 1e-3):
-                bad.append(f"{p['x']}~{p['y']}:spearman_q_bh artifact={p.get('spearman_q_bh')} recompute={q}")
+        # pooled pairs and subgroup pairs are separate BH families
+        main_idx = [i for i, p in enumerate(ordered) if not p.get("subgroup_by")]
+        sub_idx = [i for i, p in enumerate(ordered) if p.get("subgroup_by")]
+        q_of = {}
+        if main_idx:
+            for i, q in zip(main_idx, S.bh([sp_ps[i] for i in main_idx])): q_of[i] = q
+        if sub_idx:
+            for i, q in zip(sub_idx, S.bh([sp_ps[i] for i in sub_idx])): q_of[i] = q
+        for i, p in enumerate(ordered):
+            if "spearman_q_bh" in p and not _num_close(p.get("spearman_q_bh"), q_of[i], 1e-3):
+                bad.append(f"{p['x']}~{p['y']}:spearman_q_bh artifact={p.get('spearman_q_bh')} recompute={q_of[i]}")
     return not bad, f"mismatched={bad}" if bad else f"pairs={len(ordered)} r/p/q recompute from cleaned table (tol 1e-3)"
 
 def _chk_group_recompute(ctx):
@@ -2327,53 +3317,128 @@ def _chk_group_recompute(ctx):
     grouping, tests, err = _group_tests_of(art)
     if err: return False, f"artifact malformed: {err}"
     computable = [t for t in tests if t.get("status") != "not_computable"]
-    if not grouping or not computable: return True, "no computable group tests to recompute"
+    if not computable: return True, "no computable group tests to recompute"
     hdr, rows, err = _read_cleaned_fact(ctx)
     if err: return False, err
-    if grouping not in hdr: return False, f"grouping column {grouping!r} absent from cleaned table"
-    bad = []; rec_ps = []
+    bad = []
+    # recompute each test from the cleaned table by its declared design,
+    # then Holm within each declared family (primary / secondary:<g> /
+    # categorical / paired) — families never share a correction pool
+    families = {}
     for t in computable:
-        var = t.get("variable")
-        if not isinstance(var, str) or var not in hdr:
-            bad.append(f"{var}:column-missing"); rec_ps.append(None); continue
-        groups = group_data(ctx, grouping, var, rows)
-        if len(groups) < 2:
-            bad.append(f"{var}:groups<2 on recompute"); rec_ps.append(None); continue
-        try:
-            rec = run_group_test(groups, var)
-        except Exception:
-            try:
-                rec = S.kruskal(groups) if len(groups) > 2 else S.mann_whitney(*list(groups.values()))
-            except Exception as e2:
-                bad.append(f"{var}:recompute-failed {type(e2).__name__}"); rec_ps.append(None); continue
-        rec_ps.append(rec.get("p_value"))
-        if t.get("test") != rec.get("test"): bad.append(f"{var}:test artifact={t.get('test')} recompute={rec.get('test')}")
-        for field in ("p_value", "effect_size", "statistic"):
-            if not _num_close(t.get(field), rec.get(field), 1e-3):
-                bad.append(f"{var}:{field} artifact={t.get(field)} recompute={rec.get(field)}")
-        a_groups = t.get("groups") if isinstance(t.get("groups"), dict) else {}
-        for gname, gv in groups.items():
-            ag = a_groups.get(gname)
-            if not isinstance(ag, dict):
-                bad.append(f"{var}:group {gname} missing"); continue
-            if ag.get("n") != len(gv): bad.append(f"{var}:group {gname} n")
-            if "mean" in ag and not _num_close(ag.get("mean"), round(S.mean(gv), 6), 1e-3):
-                bad.append(f"{var}:group {gname} mean")
-            if "median" in ag and not _num_close(ag.get("median"), round(S.median(gv), 6), 1e-3):
-                bad.append(f"{var}:group {gname} median")
-    if all(v is not None for v in rec_ps) and rec_ps:
-        adj = S.holm(rec_ps)
-        for t, a in zip(computable, adj):
-            if "p_holm" in t and not _num_close(t.get("p_holm"), a, 1e-3):
-                bad.append(f"{t.get('variable')}:p_holm artifact={t.get('p_holm')} recompute={a}")
+        families.setdefault(t.get("family", "primary"), []).append(t)
+    for fam, fam_tests in families.items():
+        rec_ps = []
+        for t in fam_tests:
+            var = t.get("variable"); tgroup = t.get("grouping", grouping)
+            tag = f"{var}@{tgroup}"
+            rec = None
+            if isinstance(t.get("paired"), dict):
+                p = t["paired"]
+                try:
+                    if p.get("mode") == "wide":
+                        pre, post = p.get("pre_column"), p.get("post_column")
+                        if pre not in hdr or post not in hdr:
+                            bad.append(f"{tag}:paired-column-missing"); rec_ps.append(None); continue
+                        diffs = [parse_number(r.get(post)) - parse_number(r.get(pre)) for r in rows
+                                 if parse_number(r.get(pre)) is not None and parse_number(r.get(post)) is not None]
+                        rec = run_paired_test(diffs)
+                        if p.get("n_pairs") != len(diffs):
+                            bad.append(f"{tag}:n_pairs artifact={p.get('n_pairs')} recompute={len(diffs)}")
+                    else:
+                        diffs, info = _paired_diffs_long(rows, p.get("id_column"), tgroup, var)
+                        if not diffs:
+                            bad.append(f"{tag}:pairing-not-reproducible"); rec_ps.append(None); continue
+                        rec = run_paired_test(diffs)
+                        if p.get("n_pairs") != info["n_pairs"]:
+                            bad.append(f"{tag}:n_pairs artifact={p.get('n_pairs')} recompute={info['n_pairs']}")
+                        a_groups = t.get("groups") if isinstance(t.get("groups"), dict) else {}
+                        for gname, gv in info["groups"].items():
+                            ag = a_groups.get(gname)
+                            if not isinstance(ag, dict):
+                                bad.append(f"{tag}:group {gname} missing"); continue
+                            if ag.get("n") != gv["n"]: bad.append(f"{tag}:group {gname} n")
+                            if "mean" in ag and not _num_close(ag.get("mean"), gv["mean"], 1e-3):
+                                bad.append(f"{tag}:group {gname} mean")
+                except Exception as e:
+                    bad.append(f"{tag}:recompute-failed {type(e).__name__}"); rec_ps.append(None); continue
+            elif fam == "categorical" or t.get("test") in ("Chi-square", "Fisher exact test"):
+                if not isinstance(var, str) or var not in hdr or tgroup not in hdr:
+                    bad.append(f"{tag}:column-missing"); rec_ps.append(None); continue
+                try:
+                    rec = _run_chi_test(rows, tgroup, var, t.get("outcome_kind", "categorical"))
+                except Exception as e:
+                    bad.append(f"{tag}:recompute-failed {type(e).__name__}"); rec_ps.append(None); continue
+                if rec is None:
+                    bad.append(f"{tag}:chi-not-reproducible"); rec_ps.append(None); continue
+                for field in ("odds_ratio", "risk_difference", "min_expected"):
+                    if field in t and not _num_close(t.get(field), rec.get(field), 1e-3):
+                        bad.append(f"{tag}:{field} artifact={t.get(field)} recompute={rec.get(field)}")
+                a_groups = t.get("groups") if isinstance(t.get("groups"), dict) else {}
+                for gname, gv in rec["groups"].items():
+                    ag = a_groups.get(gname)
+                    if not isinstance(ag, dict):
+                        bad.append(f"{tag}:group {gname} missing"); continue
+                    if ag.get("n") != gv["n"]: bad.append(f"{tag}:group {gname} n")
+                    for lv, pv in gv["proportions"].items():
+                        apv = (ag.get("proportions") or {}).get(lv, {})
+                        if not _num_close(apv.get("prop"), pv["prop"], 1e-3):
+                            bad.append(f"{tag}:group {gname} prop {lv}")
+            else:
+                if not isinstance(var, str) or var not in hdr:
+                    bad.append(f"{tag}:column-missing"); rec_ps.append(None); continue
+                if tgroup not in hdr:
+                    bad.append(f"{tag}:grouping-missing"); rec_ps.append(None); continue
+                groups = group_data(ctx, tgroup, var, rows)
+                if len(groups) < 2:
+                    bad.append(f"{tag}:groups<2 on recompute"); rec_ps.append(None); continue
+                try:
+                    rec = run_group_test(groups, var)
+                except Exception:
+                    try:
+                        rec = S.kruskal(groups) if len(groups) > 2 else S.mann_whitney(*list(groups.values()))
+                    except Exception as e2:
+                        bad.append(f"{tag}:recompute-failed {type(e2).__name__}"); rec_ps.append(None); continue
+                a_groups = t.get("groups") if isinstance(t.get("groups"), dict) else {}
+                for gname, gv in groups.items():
+                    ag = a_groups.get(gname)
+                    if not isinstance(ag, dict):
+                        bad.append(f"{tag}:group {gname} missing"); continue
+                    if ag.get("n") != len(gv): bad.append(f"{tag}:group {gname} n")
+                    if "mean" in ag and not _num_close(ag.get("mean"), round(S.mean(gv), 6), 1e-3):
+                        bad.append(f"{tag}:group {gname} mean")
+                    if "median" in ag and not _num_close(ag.get("median"), round(S.median(gv), 6), 1e-3):
+                        bad.append(f"{tag}:group {gname} median")
+                if "excluded_levels" in t:
+                    rec_excl = {(e["level"], e["n"]) for e in _dropped_levels(rows, tgroup, var)}
+                    art_excl = {(e.get("level"), e.get("n")) for e in t["excluded_levels"] if isinstance(e, dict)}
+                    if rec_excl != art_excl:
+                        bad.append(f"{tag}:excluded_levels artifact={sorted(map(str, art_excl))} recompute={sorted(map(str, rec_excl))}")
+            rec_ps.append(rec.get("p_value"))
+            if t.get("test") != rec.get("test"):
+                bad.append(f"{tag}:test artifact={t.get('test')} recompute={rec.get('test')}")
+            for field in ("p_value", "effect_size", "statistic", "estimate"):
+                if field in t or field in rec:
+                    if not _num_close(t.get(field), rec.get(field), 1e-3):
+                        bad.append(f"{tag}:{field} artifact={t.get(field)} recompute={rec.get(field)}")
+            if "effect_size_ci95" in t or "effect_size_ci95" in rec:
+                if not _ci_close(t.get("effect_size_ci95"), rec.get("effect_size_ci95"), 1e-3):
+                    bad.append(f"{tag}:effect_size_ci95 artifact={t.get('effect_size_ci95')} recompute={rec.get('effect_size_ci95')}")
+        if all(v is not None for v in rec_ps) and rec_ps:
+            adj = S.holm(rec_ps)
+            for t, a in zip(fam_tests, adj):
+                if "p_holm" in t and not _num_close(t.get("p_holm"), a, 1e-3):
+                    bad.append(f"{t.get('variable')}@{t.get('grouping', grouping)}:p_holm artifact={t.get('p_holm')} recompute={a}")
     # pairwise post-hoc entries must also recompute from the cleaned table
     for t in computable:
-        var = t.get("variable")
+        if t.get("paired") or t.get("family") == "categorical":
+            continue
+        var = t.get("variable"); tgroup = t.get("grouping", grouping)
         a_pw = t.get("pairwise")
         if not a_pw: continue
         if not isinstance(a_pw, list):
             bad.append(f"{var}:pairwise-not-list"); continue
-        groups = group_data(ctx, grouping, var, rows)
+        groups = group_data(ctx, tgroup, var, rows)
         if len(groups) < 3:
             bad.append(f"{var}:pairwise-groups<3"); continue
         rec_pw = _pairwise(groups)
@@ -2386,7 +3451,114 @@ def _chk_group_recompute(ctx):
             for field in ("p_value", "p_holm", "effect_size"):
                 if field in ap and not _num_close(ap.get(field), rp.get(field), 1e-3):
                     bad.append(f"{var}:pairwise {ap.get('a')}~{ap.get('b')}:{field} artifact={ap.get(field)} recompute={rp.get(field)}")
-    return not bad, f"mismatched={bad}" if bad else f"tests={len(computable)} p/effect/Holm/pairwise recompute from cleaned table (tol 1e-3)"
+            if "effect_size_ci95" in ap and not _ci_close(ap.get("effect_size_ci95"), rp.get("effect_size_ci95"), 1e-3):
+                bad.append(f"{var}:pairwise {ap.get('a')}~{ap.get('b')}:effect_size_ci95")
+    return not bad, f"mismatched={bad}" if bad else f"tests={len(computable)} p/effect/CI/Holm/pairwise recompute from cleaned table (tol 1e-3)"
+
+def _chk_chart_data(ctx):
+    """Chart specs must recompute from the delivered cleaned table and
+    artifacts — a chart whose numbers drift from the conclusions fails."""
+    specs, err = _load_artifact_json(ctx, "artifacts/chart_specs.json")
+    if err: return False, err
+    if not isinstance(specs, list): return False, "chart_specs is not a list"
+    if not specs: return True, "no charts to cross-check"
+    hdr, rows, err = _read_cleaned_fact(ctx)
+    if err: return False, err
+    corr_art, _ = _load_artifact_json(ctx, "artifacts/correlations.json")
+    corr_by = {}
+    if isinstance(corr_art, list):
+        for p in corr_art:
+            if isinstance(p, dict) and isinstance(p.get("spearman"), dict) and not p.get("subgroup_by"):
+                corr_by[(p.get("x"), p.get("y"))] = p["spearman"]["r"]
+                corr_by[(p.get("y"), p.get("x"))] = p["spearman"]["r"]
+    ts_art, _ = _load_artifact_json(ctx, "artifacts/timeseries.json")
+    reg_art, _ = _load_artifact_json(ctx, "artifacts/regression.json")
+    bad = []
+    for sp in specs:
+        if not isinstance(sp, dict): bad.append("spec-not-object"); continue
+        cid = sp.get("chart_id", "?"); ctype = sp.get("type"); data = sp.get("data") or {}
+        variables = sp.get("variables") or []
+        try:
+            if ctype == "histogram" and variables:
+                vals = [v for v in numeric_col(rows, variables[0]) if v is not None]
+                _, rec = R.histogram_svg(vals, "")
+                if data.get("bins") != rec.get("bins"):
+                    bad.append(f"{cid}:bins artifact={data.get('bins')} recompute={rec.get('bins')}")
+            elif ctype == "boxplot" and len(variables) >= 2:
+                groups = group_data(ctx, variables[1], variables[0], rows)
+                _, rec = R.boxplot_svg(groups, "")
+                for g, gv in rec.items():
+                    av = data.get(g)
+                    if not isinstance(av, dict):
+                        bad.append(f"{cid}:group {g} missing"); continue
+                    for f in ("q1", "median", "q3", "whisker_low", "whisker_high"):
+                        if not _num_close(av.get(f), gv[f], 1e-6): bad.append(f"{cid}:{g}.{f}")
+                    if av.get("n") != gv["n"]: bad.append(f"{cid}:{g}.n")
+            elif ctype == "mean_ci_errorbar" and len(variables) >= 2:
+                groups = group_data(ctx, variables[1], variables[0], rows)
+                _, rec = R.errorbar_svg(groups, "")
+                for g, gv in rec.items():
+                    av = data.get(g)
+                    if not isinstance(av, dict):
+                        bad.append(f"{cid}:group {g} missing"); continue
+                    if not _num_close(av.get("mean"), gv["mean"], 1e-6): bad.append(f"{cid}:{g}.mean")
+                    if not _ci_close(av.get("ci95"), gv["ci95"], 1e-6): bad.append(f"{cid}:{g}.ci95")
+            elif ctype == "scatter" and len(variables) >= 2:
+                n = sum(1 for r in rows if parse_number(r.get(variables[0])) is not None
+                        and parse_number(r.get(variables[1])) is not None)
+                if data.get("n") != n: bad.append(f"{cid}:n artifact={data.get('n')} recompute={n}")
+                if data.get("n_plotted") != min(n, R.MAX_PLOT_POINTS):
+                    bad.append(f"{cid}:n_plotted artifact={data.get('n_plotted')} recompute={min(n, R.MAX_PLOT_POINTS)}")
+            elif ctype == "residual_diagnostics":
+                rn = reg_art.get("n") if isinstance(reg_art, dict) else None
+                if rn is not None and data.get("n") != rn:
+                    bad.append(f"{cid}:n artifact={data.get('n')} regression n={rn}")
+            elif ctype == "class_scatter" and len(variables) >= 3:
+                n = sum(1 for r in rows if parse_number(r.get(variables[0])) is not None
+                        and parse_number(r.get(variables[1])) is not None and not is_missing(r.get(variables[2])))
+                if data.get("n") != n: bad.append(f"{cid}:n artifact={data.get('n')} recompute={n}")
+            elif ctype == "correlation_heatmap":
+                names = data.get("variables") or variables
+                matrix = data.get("matrix")
+                if not isinstance(matrix, list):
+                    bad.append(f"{cid}:matrix-missing")
+                else:
+                    for i, a in enumerate(names):
+                        for j, b in enumerate(names):
+                            expect = 1.0 if a == b else corr_by.get((a, b))
+                            if expect is None:
+                                xs, ys = [], []
+                                for r in rows:
+                                    x, y = parse_number(r.get(a)), parse_number(r.get(b))
+                                    if x is not None and y is not None: xs.append(x); ys.append(y)
+                                try: expect = S.spearman(xs, ys)["r"]
+                                except Exception: expect = 0.0
+                            if not _num_close(matrix[i][j], expect, 1e-3):
+                                bad.append(f"{cid}:{a}~{b} artifact={matrix[i][j]} recompute={expect}")
+            elif ctype == "line":
+                pts = data.get("points") or []
+                if isinstance(ts_art, dict) and ts_art.get("period_means"):
+                    expect = [[str(p), m] for p, m in zip(ts_art["periods"], ts_art["period_means"])]
+                    if len(pts) != len(expect) or any(str(a[0]) != str(b[0]) or not _num_close(a[1], b[1], 1e-6)
+                                                      for a, b in zip(pts, expect)):
+                        bad.append(f"{cid}:points != timeseries period_means")
+            elif ctype == "proportion_bar" and len(variables) >= 2:
+                ocol, gcol = variables[0], variables[1]
+                kind = "binary_meas" if _is_binary_meas(rows, ocol) else "categorical"
+                rec = _run_chi_test(rows, gcol, ocol, kind)
+                ev = data.get("event")
+                if rec is None or ev != rec.get("event_level"):
+                    bad.append(f"{cid}:event artifact={ev} recompute={rec.get('event_level') if rec else None}")
+                else:
+                    for g, gv in (data.get("groups") or {}).items():
+                        rv = rec["groups"].get(g, {}).get("proportions", {}).get(ev, {})
+                        if not _num_close(gv.get("prop"), rv.get("prop"), 1e-6):
+                            bad.append(f"{cid}:{g}.prop artifact={gv.get('prop')} recompute={rv.get('prop')}")
+                        if not _ci_close(gv.get("ci95"), rv.get("ci95"), 1e-6):
+                            bad.append(f"{cid}:{g}.ci95")
+        except Exception as e:
+            bad.append(f"{cid}:recompute-failed {type(e).__name__}: {e}")
+    return not bad, f"mismatched={bad}" if bad else f"charts={len(specs)} chart data recompute from cleaned table/artifacts"
 
 # ---------------- verify ----------------
 def verify(ctx):
@@ -2455,18 +3627,21 @@ def verify(ctx):
     # conclusion numbers must match the delivered artifacts (result-only
     # tampering of a claim or p-value is detectable)
     num_bad = []
-    gt_by_var = {t.get("variable"): t for t in getattr(ctx, "group_tests", [])
+    gt_by_var = {_test_key(t, getattr(ctx, "grouping", None)): t for t in getattr(ctx, "group_tests", [])
                  if isinstance(t, dict) and "p_holm" in t}
-    corr_by_pair = {(p.get("x"), p.get("y")): p for p in getattr(ctx, "correlations", [])
+    corr_by_pair = {(p.get("x"), p.get("y"), p.get("subgroup_by"), p.get("subgroup_level")): p
+                    for p in getattr(ctx, "correlations", [])
                     if isinstance(p, dict) and isinstance(p.get("spearman"), dict)}
     for c in concl:
         n = c.get("numbers", {})
-        if c.get("kind") == "group_comparison" and n.get("variable") in gt_by_var:
-            t = gt_by_var[n["variable"]]
-            if n.get("p_holm") != t["p_holm"] or n.get("effect_size") != t["effect_size"]:
+        if c.get("kind") == "group_comparison" and (n.get("variable"), n.get("grouping")) in gt_by_var:
+            t = gt_by_var[(n["variable"], n.get("grouping"))]
+            if n.get("p_holm") != t["p_holm"] or n.get("effect_size") != t["effect_size"] \
+                    or ("effect_size_ci95" in n and not _ci_close(n.get("effect_size_ci95"), t.get("effect_size_ci95"), 1e-9)):
                 num_bad.append(c["id"])
-        elif c.get("kind") == "correlation" and (n.get("x"), n.get("y")) in corr_by_pair:
-            p = corr_by_pair[(n["x"], n["y"])]
+        elif c.get("kind") == "correlation" and (n.get("x"), n.get("y"),
+                n.get("subgroup_by"), n.get("subgroup_level")) in corr_by_pair:
+            p = corr_by_pair[(n["x"], n["y"], n.get("subgroup_by"), n.get("subgroup_level"))]
             if n.get("spearman_rho") != p["spearman"]["r"] or n.get("q_bh") != p.get("spearman_q_bh"):
                 num_bad.append(c["id"])
         elif c.get("kind") == "regression" and getattr(ctx, "regression", {}).get("r2") is not None:
@@ -2491,7 +3666,8 @@ def verify(ctx):
             _ok, _detail = False, f"malformed structure: {type(e).__name__}: {e}"
         chk(_name, _ok, _detail)
     for _name, _fn in (("correlations_recompute_from_cleaned", _chk_corr_recompute),
-                       ("group_tests_recompute_from_cleaned", _chk_group_recompute)):
+                       ("group_tests_recompute_from_cleaned", _chk_group_recompute),
+                       ("chart_data_matches_artifacts", _chk_chart_data)):
         try:
             _ok, _detail = _fn(ctx)
         except Exception as e:

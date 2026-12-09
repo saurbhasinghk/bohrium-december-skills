@@ -18,7 +18,7 @@
     {
       "check": "event_hash_chain",
       "pass": true,
-      "detail": "chain ok, 36 events, head=90cdaa44d84ff541"
+      "detail": "chain ok, 36 events, head=2e7fee7d78de60eb"
     },
     {
       "check": "event_log_matches_result",
@@ -68,7 +68,12 @@
     {
       "check": "group_tests_recompute_from_cleaned",
       "pass": true,
-      "detail": "tests=5 p/effect/Holm/pairwise recompute from cleaned table (tol 1e-3)"
+      "detail": "tests=5 p/effect/CI/Holm/pairwise recompute from cleaned table (tol 1e-3)"
+    },
+    {
+      "check": "chart_data_matches_artifacts",
+      "pass": true,
+      "detail": "charts=13 chart data recompute from cleaned table/artifacts"
     },
     {
       "check": "conclusions_graded",
@@ -83,7 +88,7 @@
     {
       "check": "report_contains_conclusions",
       "pass": true,
-      "detail": "report_chars=15422"
+      "detail": "report_chars=16098"
     },
     {
       "check": "multiplicity_consistency",

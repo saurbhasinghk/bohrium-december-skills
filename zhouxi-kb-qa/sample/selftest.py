@@ -497,5 +497,51 @@ check("T52 result-only directAnswers tamper (6.0->9.9) fails verify+build naming
       and _b.returncode == 1 and "SELF_CHECK: FAIL" in _b.stdout
       and open(os.path.join(_out, "result.json"), "rb").read() == _tampered)
 
+# v4 version-contrast fixes: v3's depth hardening over-tightened four
+# mechanisms (score fell 66.67 -> 64.67). Each check below failed on v3.
+_, _, _, _, _, _, _a = run_case({"a.md": "# A\n\n溶解氧阈值经修订后，现为6.0 mg/L。\n"}, ["溶解氧阈值是多少？"])
+check("T53 facet in preceding clause still binds （阈值经修订后，现为6.0)",
+      _a["Q1"]["verdict"] == "answered" and "6.0" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# A\n\n溶解氧浓度为6.8 mg/L，阈值为6.0 mg/L。\n"}, ["溶解氧阈值是多少？"])
+check("T54 facet-clause value governs over measured value in same sentence",
+      _a["Q1"]["verdict"] == "answered" and "6.0" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# A\n\n溶解氧阈值见表1。表1列出溶解氧6.0 mg/L。\n"}, ["溶解氧阈值是多少？"])
+check("T55 cross-sentence table reference settles via chunk binding",
+      _a["Q1"]["verdict"] == "answered" and "6.0" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# A\n\n总氮阈值为1.0 mg/L。溶解氧为6.8 mg/L。\n"}, ["溶解氧阈值是多少？"])
+check("T56 chunk binding does not borrow another subject's facet",
+      _a["Q1"]["verdict"] == "not_in_kb", _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# A\n\n第3次监测水温为18°C。第2组样本量为50份。\n"},
+                                ["第3次监测的水温是多少？", "第2组样本量是多少？"])
+check("T57 ordinals 第3次/第2组 are not version premises",
+      _a["Q1"]["verdict"] == "answered" and "18" in _a["Q1"]["direct_answer"]
+      and _a["Q2"]["verdict"] == "answered" and "50" in _a["Q2"]["direct_answer"],
+      _a["Q1"]["direct_answer"] + " | " + _a["Q2"]["direct_answer"])
+_, _, _, _, _r58, _, _a = run_case({"a.md": "# A\n\n平均水温为17.5°C。夏季水温28°C，冬季水温8°C。\n"}, ["平均水温是多少？"])
+check("T58 stated average governs over recomputation from seasonal parts",
+      _a["Q1"]["verdict"] == "answered" and "17.5" in _a["Q1"]["direct_answer"]
+      and "SELF_CHECK: PASS" in _r58.stdout, _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# A\n\n湖滨站采集30份，河口站采集40份，山地站采集27份。\n"},
+                                ["三个站点合计采集了多少样本？"])
+check("T59 station-labelled operands sum without repeating the subject word",
+      _a["Q1"]["verdict"] == "answered" and "97" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# A\n\n总氮浓度为1.0 mg/L，溶解氧为6.0 mg/L。\n"}, ["溶解氧是总氮的几倍？"])
+check("T60 ratio orders operands by subject mention order (6, not 0.167)",
+      _a["Q1"]["verdict"] == "answered" and "6 倍" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# A\n\n溶解氧阈值不得低于6.0 mg/L。\n",
+                                 "b.md": "# B\n\n溶解氧阈值不得低于6.5 mg/L。\n"}, ["溶解氧阈值是多少？"])
+check("T61 different same-direction bounds conflict (≥6.0 vs ≥6.5)",
+      _a["Q1"]["verdict"] == "conflicting_evidence", _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"protocol_v1.md": "# 协议\n\n溶解氧阈值为6.5 mg/L。\n",
+                                 "corr1.md": "# 更正通知（2026-01-10）\n\n更正：溶解氧阈值由6.5更正为6.0 mg/L。\n",
+                                 "corr2.md": "# 再次更正\n\n再次更正：溶解氧阈值更正为5.5 mg/L。\n"},
+                                ["溶解氧阈值是多少？"])
+check("T62 undated correction clashing with dated chain surfaces as conflict",
+      _a["Q1"]["verdict"] == "conflicting_evidence", _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# A\n\n计划湖滨站采集30份，实际湖滨站采集28份，实际河口站采集40份。\n"},
+                                ["实际合计采集了多少样本？"])
+check("T63 stage-named sum counts only that stage (68, not 98)",
+      _a["Q1"]["verdict"] == "answered" and "68" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+
 print("\n%d/%d passed" % (sum(PASS), len(PASS)))
 sys.exit(0 if all(PASS) else 1)

@@ -447,23 +447,34 @@ def extract_study(rec, protocol):
     if direction == "not_reported":
         # Explicit labelled group rates ("Mortality was 8% in the
         # intervention group and 11% in the control group") state a
-        # direction without a direction word. Only the strict
-        # labelled-group pattern counts; an unlabelled "11% versus
-        # 8%" is never guessed at.
+        # direction without a direction word. The intervention arm
+        # may carry its own name ("8% in the early mobilization
+        # group and 11% in the usual care group"): any labelled
+        # "<rate>% in the <label> group" counts, classified as the
+        # comparator only when the label names a comparator
+        # (control / usual care / placebo / standard care / sham).
+        # An unlabelled "11% versus 8%" is never guessed at.
+        _COMP_LABEL = ("control", "usual care", "usual-care", "placebo",
+                       "comparison", "standard care", "standard-care",
+                       "sham", "对照", "常规")
+        _RATE_LABEL = re.compile(
+            r"(\d+(?:\.\d+)?)\s*%\s*(?:in|among|for)\s+(?:the\s+)?"
+            r"((?:[A-Za-z][A-Za-z\-]*\s+){0,3}[A-Za-z][A-Za-z\-]*)"
+            r"\s+group\b", re.I)
         for _rank, text in ((0, rec.get("results", "")),
                             (1, rec.get("abstract", "")),
                             (2, rec.get("full_text", ""))):
             for s in _sentences(text):
                 if not find_hits(s, outcome_terms):
                     continue
-                mi = re.search(
-                    r"(\d+(?:\.\d+)?)\s*%\s*(?:in|among|for)\s+(?:the\s+)?"
-                    r"(?:intervention|treatment|experimental)", s, re.I)
-                mc = re.search(
-                    r"(\d+(?:\.\d+)?)\s*%\s*(?:in|among|for)\s+(?:the\s+)?"
-                    r"(?:control|usual care|placebo)", s, re.I)
-                if mi and mc:
-                    vi, vc = float(mi.group(1)), float(mc.group(1))
+                rates = [(float(m.group(1)), m.group(2).strip().lower())
+                         for m in _RATE_LABEL.finditer(s)]
+                comp = [v for v, lab in rates
+                        if any(c in lab for c in _COMP_LABEL)]
+                interv = [v for v, lab in rates
+                          if not any(c in lab for c in _COMP_LABEL)]
+                if comp and interv:
+                    vi, vc = interv[0], comp[0]
                     direction = ("decreases_outcome" if vi < vc else
                                  "increases_outcome" if vi > vc else
                                  "no_clear_effect")

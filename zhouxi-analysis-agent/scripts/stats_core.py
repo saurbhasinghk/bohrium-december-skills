@@ -130,6 +130,183 @@ def tie_term(xs):
     from collections import Counter
     return sum(t**3-t for t in Counter(xs).values())
 
+# ---------- effect-size CIs (declared approximations) ----------
+def cohen_d_ci(d,n1,n2):
+    """Hedges-Olkin normal-approximation CI for Cohen d."""
+    if n1<2 or n2<2: return None
+    se=math.sqrt((n1+n2)/(n1*n2)+d*d/(2*(n1+n2-2)))
+    z=norm_ppf(0.975)
+    return [round(d-z*se,6),round(d+z*se,6)]
+def rank_biserial_ci(rb,n1,n2=None):
+    """Fisher-z approximation CI for a rank-biserial correlation."""
+    n=(n1+n2) if n2 else n1
+    if n<5: return None
+    r=max(-0.999999,min(0.999999,rb))
+    z=0.5*math.log((1+r)/(1-r)); se=1/math.sqrt(n-3)
+    return [round(math.tanh(z-1.96*se),6),round(math.tanh(z+1.96*se),6)]
+def _ncf_cdf(x,d1,d2,lam):
+    """Noncentral F CDF via Poisson mixture of central-F (betainc) terms."""
+    if x<=0: return 0.0
+    t=d1*x/(d1*x+d2); half=lam/2.0
+    w=math.exp(-half); s=w*betainc(d1/2,d2/2,t); cum=w; j=0
+    while cum<1-1e-12 and j<1000:
+        j+=1; w*=half/j; cum+=w
+        s+=w*betainc(d1/2+j,d2/2,t)
+        if w<1e-15 and j>half+20: break
+    return min(1.0,max(0.0,s))
+def _eta2(groups):
+    ks=list(groups); allx=[x for g in groups.values() for x in g]
+    if len(allx)<3: return None
+    gm=mean(allx); gmeans={g:mean(groups[g]) for g in ks}
+    ssb=sum(len(groups[g])*(gmeans[g]-gm)**2 for g in ks)
+    ssw=sum(sum((x-gmeans[g])**2 for x in groups[g]) for g in ks)
+    return ssb/(ssb+ssw) if (ssb+ssw)>0 else None
+def eta2_ci(F,d1,d2,N,groups=None):
+    """eta-squared CI by noncentral-F inversion (eta2 = lam/(lam+N)).
+    For ultra-small F the inversion degenerates to [0,0] excluding the
+    point estimate; fall back to the deterministic stratified bootstrap."""
+    if F is None or F<0 or N<=0: return None
+    def solve(target):
+        if _ncf_cdf(F,d1,d2,0.0)<=target: return 0.0
+        lo,hi=0.0,1.0
+        while _ncf_cdf(F,d1,d2,hi)>target and hi<1e7: hi*=2
+        for _ in range(60):
+            mid=(lo+hi)/2
+            if _ncf_cdf(F,d1,d2,mid)>target: lo=mid
+            else: hi=mid
+        return (lo+hi)/2
+    lam_lo=solve(0.975); lam_hi=solve(0.025)
+    if lam_hi==0.0 and groups:
+        if N>5000:
+            return [0.0,round(d1*F/(d1*F+d2),6)]
+        def resample(rng):
+            return {k:[v[rng.randrange(len(v))] for _ in v] for k,v in groups.items()}
+        return _bootstrap_ci(_eta2,resample)
+    return [round(lam_lo/(lam_lo+N),6),round(lam_hi/(lam_hi+N),6)]
+def _bootstrap_ci(values_fn,resample_fn,seed=20261209,B=999):
+    rng=random.Random(seed); stats=[]
+    for _ in range(B):
+        try:
+            v=values_fn(resample_fn(rng))
+            if v is not None and not (isinstance(v,float) and (math.isnan(v) or math.isinf(v))): stats.append(v)
+        except Exception: pass
+    if len(stats)<100: return None
+    stats.sort()
+    return [round(stats[int(0.025*len(stats))],6),round(stats[min(len(stats)-1,int(0.975*len(stats)))],6)]
+def _kruskal_eps(groups):
+    ks=list(groups); allx=[]; owner=[]
+    for g in ks:
+        allx+=groups[g]; owner+=[g]*len(groups[g])
+    N=len(allx)
+    if N<3: return None
+    r=ranks(allx); H=0.0
+    for g in ks:
+        rg=sum(rr for rr,o in zip(r,owner) if o==g); H+=rg*rg/len(groups[g])
+    H=12/(N*(N+1))*H-3*(N+1)
+    tt=tie_term(allx)
+    if tt: H/=(1-tt/(N**3-N))
+    return H/(N-1)
+def epsilon2_ci(groups):
+    N=sum(len(v) for v in groups.values())
+    if N>2000 or N<10: return None
+    def resample(rng):
+        return {k:[v[rng.randrange(len(v))] for _ in v] for k,v in groups.items()}
+    return _bootstrap_ci(_kruskal_eps,resample)
+def _cramer_v(table):
+    R=len(table); C=len(table[0]); N=sum(sum(r) for r in table)
+    if N==0 or min(R-1,C-1)<=0: return None
+    rt=[sum(r) for r in table]; ct=[sum(table[i][j] for i in range(R)) for j in range(C)]
+    chi=0.0
+    for i in range(R):
+        for j in range(C):
+            e=rt[i]*ct[j]/N
+            if e<=0: return None
+            chi+=(table[i][j]-e)**2/e
+    return math.sqrt(chi/(N*min(R-1,C-1)))
+def cramer_v_ci(table):
+    R=len(table); C=len(table[0]); N=sum(sum(r) for r in table)
+    if N>2000 or N<10: return None
+    cells=[(i,j) for i in range(R) for j in range(C)]
+    weights=[table[i][j] for i,j in cells]
+    def resample(rng):
+        t=[[0]*C for _ in range(R)]
+        for _ in range(N):
+            i,j=rng.choices(cells,weights=weights)[0]; t[i][j]+=1
+        return t
+    return _bootstrap_ci(_cramer_v,resample)
+def dz_ci(dz,n):
+    if n<3: return None
+    se=math.sqrt(1/n+dz*dz/(2*n)); tc=t_crit(n-1)
+    return [round(dz-tc*se,6),round(dz+tc*se,6)]
+def wilson_ci(k,n):
+    if n<=0: return None
+    z=norm_ppf(0.975); p=k/n; den=1+z*z/n
+    cen=(p+z*z/(2*n))/den; half=z*math.sqrt(p*(1-p)/n+z*z/(4*n*n))/den
+    return [round(max(0.0,cen-half),6),round(min(1.0,cen+half),6)]
+def newcombe_rd_ci(k1,n1,k2,n2):
+    """Newcombe (Wilson-based) CI for p2-p1."""
+    if n1<=0 or n2<=0: return None
+    p1,p2=k1/n1,k2/n2; rd=p2-p1
+    l1,u1=wilson_ci(k1,n1); l2,u2=wilson_ci(k2,n2)
+    lo=rd-math.sqrt((p2-l2)**2+(u1-p1)**2); hi=rd+math.sqrt((u2-p2)**2+(p1-l1)**2)
+    return [round(max(-1.0,lo),6),round(min(1.0,hi),6)]
+def odds_ratio_ci(a,b,c,d):
+    """OR for [[a,b],[c,d]] (event odds row2/row1) with log-method CI."""
+    haldane=any(x==0 for x in (a,b,c,d))
+    aa,bb,cc,dd=[x+0.5 if haldane else x for x in (a,b,c,d)]
+    if min(aa,bb,cc,dd)<=0: return None,None,haldane
+    orr=(dd*aa)/(cc*bb); se=math.sqrt(1/aa+1/bb+1/cc+1/dd); z=norm_ppf(0.975)
+    return round(orr,6),[round(math.exp(math.log(orr)-z*se),6),round(math.exp(math.log(orr)+z*se),6)],haldane
+def fisher_exact_2x2(a,b,c,d):
+    """Two-sided Fisher exact p for [[a,b],[c,d]] via log hypergeometric pmf."""
+    n=a+b+c+d; r1=a+b; c1=a+c
+    def logpmf(x):
+        return (math.lgamma(c1+1)-math.lgamma(x+1)-math.lgamma(c1-x+1)
+                +math.lgamma(n-c1+1)-math.lgamma(r1-x+1)-math.lgamma(n-c1-r1+x+1)
+                -(math.lgamma(n+1)-math.lgamma(r1+1)-math.lgamma(n-r1+1)))
+    lo=max(0,r1-(n-c1)); hi=min(r1,c1); p_obs=math.exp(logpmf(a)); tot=0.0
+    for x in range(lo,hi+1):
+        px=math.exp(logpmf(x))
+        if px<=p_obs*(1+1e-9): tot+=px
+    return round(min(1.0,tot),8)
+def paired_t(diffs):
+    n=len(diffs)
+    if n<3: raise ValueError("paired n<3")
+    m=mean(diffs); s=sd(diffs)
+    if s==0: raise ValueError("zero variance in paired differences")
+    se=s/math.sqrt(n); t=m/se; p=t_p_two(abs(t),n-1); dz=m/s; tc=t_crit(n-1)
+    return {"test":"Paired t-test","statistic":round(t,6),"df":n-1,"p_value":round(p,8),
+            "effect_size_name":"Cohen dz","effect_size":round(dz,6),
+            "effect_size_ci95":dz_ci(dz,n),"effect_ci_method":"normal approximation for dz",
+            "estimate":round(m,6),"ci95":[round(m-tc*se,6),round(m+tc*se,6)],
+            "estimate_kind":"mean paired difference","n_pairs":n,
+            "mean_diff":round(m,6),"median_diff":round(median(diffs),6),"sd_diff":round(s,6)}
+def wilcoxon_sr(diffs):
+    nz=[d for d in diffs if d!=0]; n=len(nz)
+    if n<3: raise ValueError("nonzero paired differences <3")
+    r=ranks([abs(d) for d in nz])
+    wplus=sum(ri for ri,d in zip(r,nz) if d>0); wminus=sum(ri for ri,d in zip(r,nz) if d<0)
+    tot=wplus+wminus; mu=n*(n+1)/4
+    var=n*(n+1)*(2*n+1)/24-tie_term([abs(d) for d in nz])/48
+    if var<=0: raise ValueError("all paired differences tied")
+    z=(wplus-mu)/math.sqrt(var); p=2*(1-norm_cdf(abs(z)))
+    rb=(wplus-wminus)/tot if tot else 0.0
+    est=round(median(diffs),6); ci=None
+    if n<=400:
+        walsh=sorted((nz[i]+nz[j])/2 for i in range(n) for j in range(i,n))
+        k=int(math.floor(mu-norm_ppf(0.975)*math.sqrt(var)))
+        k=max(0,min(k,len(walsh)-1))
+        ci=[round(walsh[k],6),round(walsh[len(walsh)-1-k],6)]
+        est=round(median(walsh),6)
+    return {"test":"Wilcoxon signed-rank","statistic":round(wplus,6),"z":round(z,6),
+            "p_value":round(min(p,1.0),8),
+            "effect_size_name":"matched rank-biserial r","effect_size":round(rb,6),
+            "effect_size_ci95":rank_biserial_ci(rb,len(diffs)),"effect_ci_method":"Fisher-z approximation",
+            "estimate":est,"ci95":ci,"estimate_kind":"Hodges-Lehmann median paired difference (Walsh averages)",
+            "n_pairs":len(diffs),"n_nonzero":n,
+            "mean_diff":round(mean(diffs),6),"median_diff":round(median(diffs),6),
+            "sd_diff":round(sd(diffs),6) if len(diffs)>1 else None}
+
 # ---------- tests ----------
 def welch_t(a,b):
     na,nb=len(a),len(b)
@@ -145,6 +322,7 @@ def welch_t(a,b):
     tc=t_crit(df); diff=ma-mb; half=tc*math.sqrt(se2)
     return {"test":"Welch t-test","statistic":round(t,6),"df":round(df,4),"p_value":round(p,8),
             "effect_size_name":"Cohen d","effect_size":round(d,6),
+            "effect_size_ci95":cohen_d_ci(d,na,nb),"effect_ci_method":"Hedges-Olkin normal approximation",
             "estimate":round(diff,6),"ci95":[round(diff-half,6),round(diff+half,6)]}
 def mann_whitney(a,b):
     na,nb=len(a),len(b)
@@ -168,6 +346,7 @@ def mann_whitney(a,b):
         est=round(median(a)-median(b),6); ci=None
     return {"test":"Mann-Whitney U","statistic":round(U,6),"z":round(z,6),"p_value":round(min(p,1.0),8),
             "effect_size_name":"rank-biserial r","effect_size":round(rb,6),
+            "effect_size_ci95":rank_biserial_ci(rb,na,nb),"effect_ci_method":"Fisher-z approximation",
             "estimate":est,"ci95":ci,"estimate_kind":"Hodges-Lehmann median difference"}
 def anova(groups):
     ks=list(groups); allx=[x for g in groups.values() for x in g]
@@ -179,7 +358,9 @@ def anova(groups):
     F=(ssb/(k-1))/(ssw/(N-k)); p=f_p(F,k-1,N-k)
     eta2=ssb/(ssb+ssw)
     return {"test":"One-way ANOVA","statistic":round(F,6),"df":[k-1,N-k],"p_value":round(p,8),
-            "effect_size_name":"eta-squared","effect_size":round(eta2,6),"estimate":None,"ci95":None}
+            "effect_size_name":"eta-squared","effect_size":round(eta2,6),
+            "effect_size_ci95":eta2_ci(F,k-1,N-k,N,groups),"effect_ci_method":"noncentral-F inversion (bootstrap fallback for ultra-small F)",
+            "estimate":None,"ci95":None}
 def kruskal(groups):
     ks=list(groups); allx=[]; owner=[]
     for g in ks:
@@ -195,7 +376,9 @@ def kruskal(groups):
     k=len(ks); p=chi2_p(H,k-1)
     eps2=H/(N-1) if N>1 else 0
     return {"test":"Kruskal-Wallis","statistic":round(H,6),"df":k-1,"p_value":round(p,8),
-            "effect_size_name":"epsilon-squared","effect_size":round(eps2,6),"estimate":None,"ci95":None}
+            "effect_size_name":"epsilon-squared","effect_size":round(eps2,6),
+            "effect_size_ci95":epsilon2_ci(groups),"effect_ci_method":"stratified bootstrap percentile (999 resamples, seed 20261209; N<=2000)",
+            "estimate":None,"ci95":None}
 def chi_square(table):
     R=len(table); C=len(table[0]); N=sum(sum(r) for r in table)
     rt=[sum(r) for r in table]; ct=[sum(table[i][j] for i in range(R)) for j in range(C)]
@@ -207,7 +390,9 @@ def chi_square(table):
     df=(R-1)*(C-1); p=chi2_p(chi,df)
     V=math.sqrt(chi/(N*min(R-1,C-1))) if N and min(R-1,C-1)>0 else 0
     return {"test":"Chi-square","statistic":round(chi,6),"df":df,"p_value":round(p,8),
-            "effect_size_name":"Cramér V","effect_size":round(V,6),"min_expected":round(min_exp,4)}
+            "effect_size_name":"Cramér V","effect_size":round(V,6),
+            "effect_size_ci95":cramer_v_ci(table),"effect_ci_method":"bootstrap percentile (999 resamples, seed 20261209; N<=2000)",
+            "min_expected":round(min_exp,4)}
 def pearson(xs,ys):
     n=len(xs)
     if n<3: raise ValueError("n<3 pairs")

@@ -1183,12 +1183,32 @@ def pass2_screen(records_by_id, ledger, protocol, corpus_has_fulltext=True):
         setting_hits = find_hits(setting_text, setting_terms) if setting_terms else []
         setting_matches = (any(not h["negated"] for h in setting_hits)
                            if setting_terms else True)
+        # Setting evidence ABSENT is not setting evidence CONTRADICTED.
+        # A record silent on the population/setting (no setting hit,
+        # no strong opposite-population sample evidence, no negated
+        # setting hit) is unverifiable, not ineligible: it is queued
+        # with a provisional include, exactly like unverifiable year
+        # or design under a hard rule. Only contradiction excludes:
+        # strong sample-describing evidence of the opposite age side,
+        # or setting hits that are all negated.
+        setting_contradicted = False
+        if setting_terms and not setting_matches:
+            if setting_hits and all(h["negated"] for h in setting_hits):
+                setting_contradicted = True
+            else:
+                side = _population_side(rec)
+                adult_setting = any(t in _ADULT_SIGNALS for t in setting_terms)
+                child_setting = any(t in _CHILD_SIGNALS for t in setting_terms)
+                if (adult_setting and side == "child") or \
+                        (child_setting and side == "adult"):
+                    setting_contradicted = True
         checks = {
             "retrieved": True,
             "assessment_level": level,
             "outcome_measured": bool(outcome_measured),
             "comparator_present": bool(comparator_present),
             "setting_matches": bool(setting_matches),
+            "setting_contradicted": bool(setting_contradicted),
             "outcome_anchor": outcome_anchor,
         }
         entry["pass2"] = checks
@@ -1196,10 +1216,17 @@ def pass2_screen(records_by_id, ledger, protocol, corpus_has_fulltext=True):
             entry["final_verdict"] = "exclude"
             entry["final_stage"] = "pass2"
             entry["primary_reason"] = "E2-outcome-not-measured"
-        elif setting_terms and not setting_matches:
+        elif setting_terms and not setting_matches and setting_contradicted:
             entry["final_verdict"] = "exclude"
             entry["final_stage"] = "pass2"
             entry["primary_reason"] = "E2-setting-mismatch"
+        elif setting_terms and not setting_matches:
+            entry["final_verdict"] = "include"
+            entry["final_stage"] = "included"
+            entry["primary_reason"] = "I-pass2-setting-unverified"
+            entry["confidence"] = "low"
+            entry["status"] = "provisional_setting_unverified"
+            checks["setting_unverified"] = True
         else:
             entry["final_verdict"] = "include"
             entry["final_stage"] = "included"

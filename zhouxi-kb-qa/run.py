@@ -347,6 +347,7 @@ def _prop_public(p):
                                  for e in p.get("nearest", [])[:3]],
             "adjudication": p["adjudication"],
             "operation": p.get("operation"),
+            "stated_aggregate": p.get("stated_aggregate"),
             "operands": [{"label": o["label"], "value": o["value"], "unit": o.get("unit", ""),
                           "norm_value": o.get("norm_value"), "norm_unit": o.get("norm_unit"),
                           "anchor": o["anchor"], "doc_id": o["doc_id"]} for o in p.get("operands", [])],
@@ -379,9 +380,19 @@ def _operation_sentence(prop, question):
         seen.add(key)
         lab = {"planned": "计划", "actual": "实际", "__total__": "总计",
                "__from__": "提升前", "__to__": "提升后"}.get(o["label"], o["label"])
+        lab = re.sub(r"#\d+$", "", lab)  # doc-fallback labels (a#1) carry stray digits
         u = _UNIT_DISPLAY.get((o.get("unit") or "").lower(), o.get("unit") or "")
         parts.append("%s %s%s" % (lab, o["value"], (" " + u) if u and u not in ("count",) else ""))
     joined = "、".join(parts)
+    names = {"sum": "合计", "mean": "平均", "ratio": "比值", "diff": "相差",
+             "share": "占比", "pct_points": "相差", "pct_change": "增幅"}
+    if prop.get("stated_aggregate"):
+        # the source states the aggregate itself; parts are cited as
+        # context, the stated value is the answer (recomputation is
+        # recorded in adjudication, not printed as a derivation)
+        name = names.get(op, "计算结果")
+        return ("%s为 %s%s（源文件明示，分项数值见引用）。" % (name, val, (" " + unit) if unit else "")) if zh else \
+            ("The %s is %s%s (stated in the source; part values cited)." % (op, val, (" " + unit) if unit else ""))
     if op == "timeline":
         dates = []
         for o in ops:
@@ -482,10 +493,20 @@ def draft_answers(ledger, questions):
                         op_cites.append(cit)
                 if prop["status"] == "settled" and prop["answer_value"] is not None:
                     synth_text = _operation_sentence(prop, q)
-                    _add_claim(synth_text, prop["proposition_id"], op_cites,
+                    synth_cites = list(op_cites)
+                    synth_kw = {}
+                    if prop.get("stated_aggregate"):
+                        sa = prop["stated_aggregate"]
+                        scit = {"anchor": sa["anchor"], "doc_id": sa["doc_id"], "quote": sa["sentence"],
+                                "locator": sa["locator"], "locator_str": _locator_str(sa["locator"])}
+                        if scit not in synth_cites:
+                            synth_cites.append(scit)
+                        synth_kw = {"stated_value": sa["value"], "recomputed_value": sa.get("recomputed_value")}
+                    _add_claim(synth_text, prop["proposition_id"], synth_cites,
                                layer="synthesized", operation=prop["operation"],
                                computed_from=[o["value"] for o in prop["operands"]],
-                               operand_labels=[o["label"] for o in prop["operands"]])
+                               operand_labels=[o["label"] for o in prop["operands"]],
+                               **synth_kw)
         # synthesized comparison claim across two settled propositions
         settled_vals = [(p["proposition_id"], p["answer_value"]) for p in res["propositions"]
                         if p["status"] == "settled" and p["answer_value"] is not None and not p.get("operation")]
@@ -794,6 +815,18 @@ def _operation_arithmetic_ok(claim, prop_public):
     op = claim.get("operation")
     if not op:
         return None
+    # stated-aggregate claims: the answer is the source's own stated
+    # total; verify it verbatim against the cited passages instead of
+    # demanding recomputation equality (parts may legitimately differ)
+    if claim.get("stated_value") is not None:
+        sv = str(claim["stated_value"])
+        if sv not in claim.get("text", ""):
+            return "stated value %s not in claim text" % sv
+        for cit in claim.get("citations", []):
+            for v in graph.extract_values(cit.get("quote", ""), "numeric"):
+                if str(v["value"]) == sv or graph._values_compatible("numeric", sv, v["value"], "", v.get("unit")):
+                    return None
+        return "stated value %s not extractable from cited quotes" % sv
     # operands are the recorded (label, value) pairs; each recorded
     # value must be extractable from the cited quotes (one quote may
     # carry several operands)
@@ -1267,6 +1300,14 @@ def _value_in_quotes(prop, claims):
     # operation propositions: recompute from the recorded operands,
     # whose values must themselves appear in the cited quotes
     if prop.get("operation"):
+        # stated-aggregate answers trace to the stated passage, not
+        # to recomputation over parts
+        stated_val = (prop.get("stated_aggregate") or {}).get("value")
+        if stated_val is None:
+            stated_val = (prop.get("adjudication") or {}).get("stated_value")
+        if stated_val is not None and str(value) == str(stated_val):
+            return any(graph._values_compatible("numeric", str(stated_val), v["value"], "", v.get("unit"))
+                       for q in quotes for v in graph.extract_values(q, "numeric"))
         operands = []
         for o in prop.get("operands", []):
             operands.append({"label": o["label"], "value": o["value"], "unit": o.get("unit", ""),
@@ -1827,7 +1868,17 @@ def _rederive_after_edits(answers, change_records):
                                              "doc_id": c["citations"][0]["doc_id"] if c.get("citations") else rec.get("doc_id", "")})
                 op_value, _u, _d = graph.compute_operation(prop["operation"], new_operands, prop["text"])
                 prop["operands"] = new_operands
-                if op_value is not None:
+                # a stated aggregate survives while a remaining stated
+                # claim still carries its value; recomputation over
+                # parts does not replace the source's own total
+                stated_val = (prop.get("adjudication") or {}).get("stated_value")
+                if stated_val is not None and any(
+                        str(v["value"]) == str(stated_val)
+                        for c in stated_sup
+                        for v in graph.extract_values(c.get("text", ""), "numeric")):
+                    prop["status"], prop["answer_value"] = "settled", stated_val
+                    prop["conflicting_values"] = []
+                elif op_value is not None:
                     prop["status"], prop["answer_value"] = "settled", op_value
                     prop["conflicting_values"] = []
                 elif new_operands and isinstance(_d, str) and "conflicting operands" in _d:

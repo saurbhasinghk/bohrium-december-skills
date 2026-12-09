@@ -127,8 +127,13 @@ a stage/condition composite collapses it honestly.
    proposition only when four bindings hold together: the subject
    concept is matched, every discriminating facet concept （阈值/
    饱和度/保存/浓度…) is matched, the value sits in a clause that
-   names the facet (or inherits a heading), and polarity/stage/
-   version are compatible. A measured value therefore never settles
+   names the facet (or inherits a heading, or follows a facet clause
+   with a relation cue — 阈值经修订后，现为6.0 — or answers a
+   subject+facet binding from a sibling sentence in the same chunk —
+   溶解氧阈值见表1。表1列出溶解氧6.0 / 溶解氧阈值已更新。该值为6.0),
+   and polarity/stage/version are compatible. Within one sentence
+   the facet-clause value governs （溶解氧浓度为6.8，阈值为6.0 → 6.0).
+   A measured value therefore never settles
    a threshold （溶解氧为6.8 does not answer 溶解氧阈值）, another
    quantity's threshold never settles this one （总氮阈值 ≠ 溶解氧阈值）,
    and a bare page number in another clause settles nothing
@@ -142,7 +147,9 @@ a stage/condition composite collapses it honestly.
    not contradict it; bound assertions keep their semantics
    （不得低于6.0 → ≥6.0, 未超过0.5 → ≤0.5, 未检出 with a stated limit
    → below the detection limit, never the limit value and never
-   zero); p-value propositions accept `p=`, `p值为`, `p<` and
+   zero; two different same-direction bounds — ≥6.0 vs ≥6.5 — are
+   different standards and conflict, while a measured point
+   satisfying a bound does not contradict it); p-value propositions accept `p=`, `p值为`, `p<` and
    `p-value was` forms but never a bare significance level.
    `A与B分别为X和Y` binds values positionally to their subjects;
    an exception clause （除河口站外其余…) does not answer a question
@@ -168,14 +175,24 @@ a stage/condition composite collapses it honestly.
 4. **Operation propositions.** Comparison and synthesis questions
    are computed, not quoted: 合计/平均/相差/几倍/占比/百分点/增幅/
    哪个更高/时间顺序 collect operand values whose own clauses name
-   the subject, label them by entity/stage/ordinal （湖滨站/计划/实际/
-   第一次）, deduplicate duplicate copies, and compute over
-   unit-normalized operands. The direct answer states the derived
-   result with its operands （相差为 3 份（由实际 97 份、计划 100 份
-   计算）; 增幅 12.5% is distinguished from 10 个百分点； a share
-   needs an explicit total). Same-label operand conflicts block
-   computation and surface as conflicts. Date answers trim to the
-   asked granularity （哪一年 → 2026, 几月 → 2026-11).
+   the subject — or carry an entity/stage label with a matching unit
+   family （湖滨站采集30份 is a sample-count operand even though the
+   clause never repeats 样本； a staged dissolved-oxygen value never
+   enters a sample-count diff) — label them by entity/stage/ordinal
+   （湖滨站/计划/实际/第一次）, deduplicate duplicate copies, and
+   compute over unit-normalized operands. Ratio/difference operands
+   order by subject mention order in the question （溶解氧是总氮的几倍
+   → 6.0/1.0 = 6); a stage-named aggregate （实际合计） sums only that
+   stage. Aggregate statements （共采集97份 / 平均水温17.5) are
+   results, not operands: when the source states the aggregate
+   itself, the stated value governs and recomputation over parts is
+   recorded in adjudication, never silently substituted. The direct
+   answer states the derived result with its operands （相差为 3 份
+   （由实际 97 份、计划 100 份 计算）; 增幅 12.5% is distinguished from
+   10 个百分点； a share needs an explicit total). Same-label operand
+   conflicts block computation and surface as conflicts. Date
+   answers trim to the asked granularity （哪一年 → 2026, 几月 →
+   2026-11).
 5. **Backward contradiction search.** Every SUPPORTS value is
    re-searched against the whole corpus: same quantity qualifier,
    same unit family, unit-normalized different value, independent
@@ -197,12 +214,19 @@ a stage/condition composite collapses it honestly.
    （由5.0更正为6.0, and a correction-of-correction supersedes the
    earlier one; superseded values are annotated in the answer),
    unless a governed newer version postdates the correction, which
-   reopens the conflict; a stage contrast settles the asked stage,
+   reopens the conflict — a correction that explicitly names that
+   newer version （更正v2版阈值…) governs it instead; an undated
+   correction clashing with a dated chain cannot be ordered and
+   surfaces as a conflict rather than being silently dropped;
+   a stage contrast settles the asked stage,
    or presents 计划/实际 as a labeled composite when no stage is
    asked; version discipline settles only when every contradicting
    edge is an older version-chain member. Premise discipline: a
    question presupposing a version the KB does not hold （协议v3…)
-   is corrected, not answered from v2; a version-specific question
+   is corrected, not answered from v2 — only genuine version
+   references trigger this （第3版/v3版/协议v3/版本3, or a bare vN
+   when the KB holds versioned documents); ordinals like 第3次监测,
+   第2组 and 第2章 are not versions and answer normally; a version-specific question
    that the KB does hold is answered from that version only; a
    presupposed number the evidence contradicts is corrected in the
    answer. Manifest aliases and note supersessions are applied to

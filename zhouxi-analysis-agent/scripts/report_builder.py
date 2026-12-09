@@ -112,7 +112,25 @@ def heatmap_svg(names,matrix,title):
             body+=f'<text x="{70+j*cell+cell/2}" y="{50+i*cell+cell/2+3}" text-anchor="middle" font-size="8">{v:.2f}</text>'
     for i,nm in enumerate(names):
         body+=f'<text x="66" y="{50+i*cell+cell/2+3}" text-anchor="end" font-size="9">{_esc(nm[:10])}</text>'
-    return _svg(body,title), {"variables":names}
+    return _svg(body,title), {"variables":names,"matrix":[[round(float(v),6) if v is not None else None for v in row] for row in matrix]}
+
+def bar_svg(props,title,event_label=""):
+    """Group proportions with Wilson CI whiskers (categorical outcomes)."""
+    names=list(props)
+    if not names: return _svg("",title), {}
+    ys,_,_=_scale([0,1],340,50); body=""; data={}
+    bw=540/max(len(names),1)
+    for i,g in enumerate(names):
+        p=props[g]; v=p["prop"]; lo,hi=(p.get("ci95") or [v,v])
+        x=60+i*bw+bw*0.2; wdt=bw*0.6
+        body+=f'<rect x="{x:.1f}" y="{ys(v):.1f}" width="{wdt:.1f}" height="{max(340-ys(v),1):.1f}" fill="#548235"/>'
+        body+=f'<line x1="{x+wdt/2:.1f}" y1="{ys(hi):.1f}" x2="{x+wdt/2:.1f}" y2="{ys(lo):.1f}" stroke="#333" stroke-width="2"/>'
+        body+=f'<text x="{x+wdt/2:.1f}" y="{ys(hi)-4:.1f}" text-anchor="middle" font-size="10">{v*100:.1f}%</text>'
+        body+=f'<text x="{x+wdt/2:.1f}" y="360" text-anchor="middle" font-size="10">{_esc(g)}</text>'
+        data[g]={"prop":v,"ci95":[lo,hi],"k":p.get("k"),"n":p.get("n")}
+    if event_label:
+        body+=f'<text x="320" y="375" text-anchor="middle" font-size="11">事件：{_esc(event_label)}</text>'
+    return _svg(body,title), {"event":event_label,"groups":data}
 
 def line_svg(xs,ys_,title):
     if not xs: return _svg("",title), {}

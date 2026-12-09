@@ -613,3 +613,85 @@ tier B and every certainty are unchanged.
 - Sample ground truth: `sample/selftest.py` 75 checks, 0
   failures (5 v4 regression guards added: R15 direction/estimate,
   certainties, R04 sample_n, conservation recheck).
+
+## v5 — v2-baseline restoration with per-change re-proof (2026-12-09)
+
+Score trajectory: v1 66.0 (151582) → v2 69.0 (151722, best) →
+v3 66.6667 (151788) → v4 65.6667 (151849). v5 is the last attempt
+(4/5 used). Method: v2 was recovered from GitHub commit `910f59c`
+and every v3/v4 change was re-proven against the v2 code with an
+adversarial harness (39 assertions; each encodes the fixed
+behaviour). On v2, 22 assertions fail (defects reproduced) and
+every guard assertion passes; on v5 all 39 pass. A change was
+kept only when its defect reproduced on v2, its fix passed, and
+no guard case changed verdict. Two v4 leftovers were found and
+fixed in v5 (below). No new product types; no sample data changed.
+
+### v2-restoration audit (v3/v4 change → v2 reproduction → v5 decision)
+
+| Change (origin) | Defect reproduced on v2 | v5 decision |
+|---|---|---|
+| Design/population hard rules, narrowed (v3 #1, v4 #1) | RCT-only task included the cohort study; adults-only task included the children-sample trial (A1, A3) | KEPT (v4 narrowed form). Guards pass on v2 and v5: task listing RCTs+cohorts includes the cohort (A2); adult trial with background children mention included (A3); unstated-design trial provisionally included (A4) |
+| Fallback facet drafting from question concepts + complements (v3 #2, v4 #2) | Mortality protocol left the outcome facet empty (`outcome terms=[]`) and included a pain-only study (B1, M5); Chinese-question/English-record RCT excluded E-exposure-absent (M4) | KEPT. Broadening only adds terms; fever-duration study retrieved under a body-temperature question (M5) |
+| Direction from the primary outcome's clause (v3 #3, v4 #3) | "PET fell by 4.2 °C, and comfort votes increased by 38%" read decreases/unfavourable in both clause orders (C1); mortality HR 1.15 trial read decreases from its length-of-stay sentence (C2); sample R15 misread the same way | KEPT (v4 clause mechanism) |
+| Zero-effect direction (v3 #4) | "Mortality was not reduced (RR 1.02, p=0.81)" extracted direction=None (D1) | KEPT (no_clear_effect with anchor) |
+| Baseline exclusion, estimate dedup, structured estimate (v3 #5, v4 #3/#5) | "45% of participants were female" quoted as the effect; no structured estimate (E1). Dedup guard passes on v2 too (M1) | KEPT (baseline exclusion + clause-anchored structured estimate; dedup retained, zero-change on v2-correct cases) |
+| Outcome grouping by concept + favourability map (v3 #6, v4 #6) | Mortality/pain/LOS collapsed into one `other_outcomes` bucket, favourability indeterminate, conflict unnamed (L1) | KEPT (v4 direction-anchor-first grouping; unknown families keep direction-only harvest) |
+| Quantified certainty downgrade (v3 #7) | — (v2 grades the I1 probe high/moderate; the v3 thresholds graded it low) | ROLLED BACK (already in v4; v5 keeps the v2 basis — tier mix, direction consistency, volume — with heterogeneity reported descriptively: effect range 0.2–3.5 °C stated, grade unmoved) |
+| Pass-2 outcome co-occurrence (v3 #8, v4 #8) | Covariate trap ("station temperature averaged 31.2 °C" + unrelated growth effect) included (F1) | KEPT (v4 repaired signal set). Guards: "1.8 °C lower" and anaphoric continuation included on v2 and v5 (F2) |
+| RIS/BibTeX/NBIB parsers, StringIO CSV, per-line JSONL tolerance (v3 #9) | Mixed exports identified 0; damaged JSONL file named unreadable and dropped whole (G1) | KEPT (pure robustness: identified 5 = 1 unprocessable + 4 screened) |
+| Contract aliases + Chinese seed declarations (v3 #10) | 效应汇总 unfilled → status partial (H1); "种子文献 A1" unrecognised, seed loss silent (K1) | KEPT |
+| PRISMA conservation recheck (v4 increment) | v2 flow carries no numeric recheck (`conservation_recheck` absent) (M3) | KEPT (only-add: numeric lhs/rhs stored; tampering the recheck makes verify FAIL) |
+| Sample-size units + population fallback (v4 #5) | "30 roofs" sample missed (`sample_size=not_reported`) (J1); v2 evidence rows carry no population field at all (M2) | KEPT (extraction only; sample tier letters unchanged, R04 total 9→11 tier B) |
+| Group-rate direction (v4 #3, partial) | v2: both literal and named-arm group rates read not_reported (F4, F4b, F4c). v4 fixed only literal intervention/control labels: named arms ("8% in the early mobilization group and 11% in the usual care group") still not_reported in both orders (F4, F4b on v4) | KEPT + COMPLETED in v5: any labelled "<rate>% in the <label> group" counts; a label is the comparator only when it names one (control/usual care/placebo/standard care/sham/对照/常规). Unlabelled "11% versus 8%" still never guessed (F5 guard passes on v2, v4, v5) |
+| Setting facet filled → pass-2 setting predicate (v3 #2 side effect, tightened in v4) | v2 setting facet was vacuous in fallback drafting, so a setting-silent record was included with no flag (S1 on v2: included, queue empty). v4 made absence an exclusion: the same record is E2-setting-mismatch (S1 on v4) — stricter than every other unverifiable case in the pipeline (year/design/population all queue) | REPAIRED in v5: contradiction excludes (strong opposite-age sample evidence → S2 still excluded; all-negated setting hits exclude); mere absence provisionally includes with `I-pass2-setting-unverified`, confidence low, `setting_unverified: true` in the pass-2 checks, and a queue entry the agent can flip. Restores the v2 conclusion and adds the transparency v2 lacked |
+
+### Sample conclusions vs the v2 baseline (byte-level diff of products)
+
+Identical: included {R01,R04,R13,R14,R15,R16,R18}, kappa 0.875,
+flow 18/16/7, certainties air_temperature moderate /
+surface_temperature low / thermal_comfort low, tier letters.
+Differences, each tied to a reproduced v2 defect above: R15
+direction increases/favourable (v2 decreases/unfavourable — the
+C1 misread on the sample itself) with structured estimate 38%;
+R04 appraisal total 9→11 (sample_reporting now credits
+"30 roofs"; tier B unchanged); flow gains the numeric
+`conservation_recheck` (18=18, 16=16, 9=9, 8=8, 9=9); synthesis
+statements gain descriptive heterogeneity lines; evidence rows
+gain `sample_n`, `population` and `effect_estimate` fields.
+
+### v5 acceptance runs (all real executions)
+
+- Adversarial harness (39 assertions): v2 → 22 failures (each a
+  reproduced defect above) with all guards passing; v4 → 3
+  failures (F4, F4b named-arm group rates; S1 setting-silent
+  exclusion); v5 → 39/39 pass.
+- Clean-directory main path (fresh `skills/weekly-skill`, sample
+  in `input/`, absolute-path commands): `--auto` SELF_CHECK PASS
+  (18/16/7, kappa 0.875, MISSING names R18/R12/R11 as in v2);
+  `build` PASS; `verify` PASS (rc 0); all 10 contract fields
+  filled, `unfilled_fields: []`, status completed.
+- Guard: empty-input-dir rerun refuses (rc 1) with the prior
+  result.json byte-identical. Tamper: included_ids + flow.included
+  tampering fails verify naming flow, included_ids, contract
+  field, stored-size and artifact mismatches; rebuild restores
+  VERIFY PASS.
+- Sample ground truth: `sample/selftest.py` 75 checks, 0
+  failures (unchanged from v4; sample conclusions identical to
+  v4 and, per the diff above, to v2 except the two documented
+  corrections).
+
+### Honest limits added by v5
+
+- Group-rate direction covers Latin-alphabet arm labels
+  ("<rate>% in the <label> group"). Chinese label-before-rate
+  forms ("干预组死亡率8%，对照组11%") are not parsed; such
+  studies keep direction from direction words or stay
+  not_reported rather than guessed.
+- Setting-contradiction detection is age-sided (strong
+  child/adult sample evidence) plus all-negated setting hits.
+  A record in a non-age wrong setting that never names the
+  protocol setting (e.g. a veterinary study under a human
+  question with no animal hard rule in the task) queues as
+  setting-unverified instead of excluding — the queue, not
+  silence, is the safeguard.

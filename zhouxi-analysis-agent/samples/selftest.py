@@ -684,6 +684,299 @@ check("T42 integer-coded grp groups with 001/1/2 distinct",
       and set(gc42["tests"][0]["groups"].keys()) == {"001", "1", "2"}
       and "VERIFY: PASS" in r42.stdout, str(gc42.get("grouping")))
 
+# --- T43 secondary grouping: the cultivar ask gets its own test ---
+random.seed(42)
+rows43 = []
+pid43 = 0
+for irr, base43 in (("drip", 8.5), ("sprinkler", 7.0), ("flood", 5.5)):
+    for cul, add43 in (("hongyan", 1.2), ("fenhong", -0.8)):
+        for _i in range(8):
+            pid43 += 1
+            rows43.append([f"P{pid43:02d}", irr, cul, round(base43 + add43 + random.uniform(-.4, .4), 2),
+                           round(4.5 + random.uniform(-.3, .3), 2)])
+d43, out43, work43, r43, res43 = run_case(
+    {"data.csv": csv_text(["plot_id", "irrigation", "cultivar", "yield_kg", "brix"], rows43)},
+    {"case_id": "t43-secondary", "output_contract": CONTRACT},
+    task="- 比较三种 irrigation 的 yield_kg 是否有差异。\n- 比较 cultivar 两个品种的 yield_kg 是否有差异。\n- 给出一份报告。\n")
+check("T43 cultivar ask answered by cultivar test",
+      "cultivar" in res43["headline_answers"][1]["direct_answer"]
+      and res43["headline_answers"][1]["status"] == "answered",
+      res43["headline_answers"][1]["direct_answer"][:120])
+check("T43 secondary family in artifact",
+      any(t.get("family") == "secondary:cultivar" for t in
+          json.load(open(os.path.join(out43, "artifacts/group_comparisons.json")))["tests"]))
+
+# --- T44 categorical outcome: cure-rate comparison, arm is the grouping ---
+random.seed(42)
+rows44 = []
+pid44 = 0
+for arm44, p44 in (("treatment", 0.85), ("control", 0.4)):
+    for _i in range(40):
+        pid44 += 1
+        rows44.append([f"S{pid44:02d}", arm44, random.randint(30, 70), "治愈" if random.random() < p44 else "未愈"])
+d44, out44, work44, r44, res44 = run_case(
+    {"trial.csv": csv_text(["patient_id", "arm", "age", "cured"], rows44)},
+    {"case_id": "t44-categorical", "output_contract": CONTRACT},
+    task="- 比较 treatment 与 control 两组的治愈率（cured）是否有差异。\n- 比较两组 age 是否有差异。\n- 给出一份报告。\n")
+gc44 = json.load(open(os.path.join(out44, "artifacts/group_comparisons.json")))
+check("T44 grouping is arm (value-mentioned), not cured", gc44["grouping"] == "arm", str(gc44["grouping"]))
+chi44 = [t for t in gc44["tests"] if t.get("family") == "categorical"]
+check("T44 chi-square cure-rate test with OR/RD",
+      bool(chi44) and chi44[0]["variable"] == "cured" and chi44[0].get("odds_ratio") is not None
+      and "治愈" in res44["headline_answers"][0]["direct_answer"],
+      str(chi44)[:200])
+check("T44 age ask answered by arm test",
+      "arm" in res44["headline_answers"][1]["direct_answer"], res44["headline_answers"][1]["direct_answer"][:120])
+
+# --- T45 wide paired pre/post ---
+random.seed(42)
+rows45 = []
+for i in range(1, 21):
+    pre45 = random.uniform(40, 60)
+    rows45.append([f"S{i:02d}", round(pre45, 1), round(pre45 + random.uniform(6, 12), 1)])
+d45, out45, work45, r45, res45 = run_case(
+    {"paired.csv": csv_text(["subj_id", "pre_score", "post_score"], rows45)},
+    {"case_id": "t45-widepaired", "output_contract": CONTRACT},
+    task="- 比较治疗前后 score 的差异（pre_score 与 post_score）。\n- 给出一份报告。\n")
+check("T45 wide paired test answers the ask",
+      res45["headline_answers"][0]["status"] == "answered"
+      and "配对差值" in res45["headline_answers"][0]["direct_answer"]
+      and "Paired t-test" in res45["headline_answers"][0]["direct_answer"],
+      res45["headline_answers"][0]["direct_answer"][:160])
+
+# --- T46 long paired: repeated subject rows must not use independent test ---
+random.seed(42)
+rows46 = []
+for i in range(1, 21):
+    pre46 = random.uniform(40, 60)
+    rows46.append([f"S{i:02d}", "治疗前", round(pre46, 1)])
+    rows46.append([f"S{i:02d}", "治疗后", round(pre46 + random.uniform(6, 12), 1)])
+d46, out46, work46, r46, res46 = run_case(
+    {"long.csv": csv_text(["subj_id", "timepoint", "score"], rows46)},
+    {"case_id": "t46-longpaired", "output_contract": CONTRACT},
+    task="- 比较治疗前后 score 的差异。\n- 给出一份报告。\n")
+gc46 = json.load(open(os.path.join(out46, "artifacts/group_comparisons.json")))
+check("T46 long paired substitution (dz, not independent d)",
+      gc46["tests"] and gc46["tests"][0].get("paired", {}).get("mode") == "long"
+      and gc46["tests"][0]["effect_size_name"] == "Cohen dz"
+      and gc46["tests"][0]["effect_size"] > 3,
+      str(gc46["tests"])[:200])
+
+# --- T47 dictionary-declared sentinel -999 becomes missing ---
+random.seed(42)
+rows47 = [[i, "A" if i % 2 else "B", -999 if i in (5, 11, 19) else round(random.uniform(5, 9), 2)] for i in range(1, 31)]
+d47, out47, work47, r47, res47 = run_case(
+    {"d.csv": csv_text(["id", "grp", "yield_kg"], rows47),
+     "dictionary.md": "# 数据字典\n- id: 编号 primary key\n- grp: 分组\n- yield_kg: 产量，单位 kg，范围 0-15，-999 表示缺失\n"},
+    {"case_id": "t47-sentinel", "output_contract": CONTRACT},
+    task="- 清洗数据，处理缺失与异常。\n- 比较 grp 两组 yield_kg 差异。\n- 给出一份报告。\n")
+desc47 = json.load(open(os.path.join(out47, "artifacts/describe.json")))
+check("T47 sentinel excluded from mean (n=27, mean in 5-9)",
+      desc47["yield_kg"]["n"] == 27 and 5 < desc47["yield_kg"]["mean"] < 9,
+      str(desc47["yield_kg"]))
+
+# --- T48 mixed units kg/g convert to dictionary unit ---
+random.seed(42)
+rows48 = []
+for i in range(1, 31):
+    kg48 = random.uniform(1.0, 1.4)
+    rows48.append([i, "A" if i % 3 else "B", f"{kg48:.2f} kg" if i % 2 else f"{int(kg48 * 1000)} g"])
+d48, out48, work48, r48, res48 = run_case(
+    {"d.csv": csv_text(["id", "grp", "weight"], rows48),
+     "dictionary.md": "# 数据字典\n- id: 编号 primary key\n- grp: 分组\n- weight: 重量，单位 kg\n"},
+    {"case_id": "t48-unitmix", "output_contract": CONTRACT},
+    task="- 描述 weight 的分布。\n- 比较 grp 两组 weight 差异。\n- 给出一份报告。\n")
+desc48 = json.load(open(os.path.join(out48, "artifacts/describe.json")))
+check("T48 unit mix unified to kg (mean ~1.2 not ~613)",
+      1.0 < desc48["weight"]["mean"] < 1.4, str(desc48["weight"]["mean"]))
+check("T48 describe ask extracted and answered",
+      res48["headline_answers"][0]["status"] == "answered"
+      and "weight" in res48["headline_answers"][0]["direct_answer"],
+      res48["headline_answers"][0]["direct_answer"][:120])
+
+# --- T49 daily trend inside one month ---
+random.seed(42)
+rows49 = [[f"2026-03-{dd:02d}", round(10 + dd * 0.8 + random.uniform(-.5, .5), 2)] for dd in range(1, 16)]
+d49, out49, work49, r49, res49 = run_case(
+    {"ts.csv": csv_text(["day", "value"], rows49)},
+    {"case_id": "t49-daily", "output_contract": CONTRACT},
+    task="- 分析 value 随时间的变化趋势。\n- 给出一份报告。\n")
+ts49 = json.load(open(os.path.join(out49, "artifacts/timeseries.json")))
+check("T49 daily granularity trend computed",
+      ts49.get("granularity") == "day" and ts49.get("trend_slope_per_period", 0) > 0.5
+      and ts49.get("trend_slope_ci95"), str(ts49)[:200])
+
+# --- T50 n=1 level disclosed, not silently dropped ---
+random.seed(42)
+rows50 = [[i, "A", round(random.uniform(50, 60), 1)] for i in range(1, 13)] + \
+         [[i, "B", round(random.uniform(60, 70), 1)] for i in range(13, 25)] + [[25, "C", 99.0]]
+d50, out50, work50, r50, res50 = run_case(
+    {"d.csv": csv_text(["id", "grp", "score"], rows50)},
+    {"case_id": "t50-tinylevel", "output_contract": CONTRACT},
+    task="- 比较 A、B、C 三组 score 是否有差异。\n- 给出一份报告。\n")
+check("T50 excluded level C named in claim",
+      "未纳入检验的水平：C" in res50["headline_answers"][0]["direct_answer"],
+      res50["headline_answers"][0]["direct_answer"][:200])
+
+# --- T51 strict-JSON deliverable under perfect collinearity ---
+random.seed(42)
+rows51 = []
+for i in range(1, 31):
+    x51 = random.uniform(1, 10)
+    rows51.append([i, round(x51, 2), round(2 * x51, 2), 5, round(3 * x51 + random.uniform(-1, 1), 2)])
+d51, out51, work51, r51, res51 = run_case(
+    {"d.csv": csv_text(["id", "x1", "x2", "const_col", "y"], rows51)},
+    {"case_id": "t51-collinear", "output_contract": CONTRACT},
+    task="- 预测 y：建立回归模型。\n- 给出一份报告。\n")
+raw51 = open(os.path.join(out51, "result.json")).read()
+check("T51 no Infinity/NaN tokens in result.json",
+      "Infinity" not in raw51 and "NaN" not in raw51)
+check("T51 VIF non-computability disclosed, not 'no collinearity'",
+      any("VIF 不可算" in c["claim"] for c in res51["conclusions"] if c["kind"] == "regression"))
+
+# --- T52 ask extraction: 统计/找出最高 are asks; extreme computed ---
+random.seed(42)
+rows52 = [[i, "A" if i % 2 else "B", round(random.uniform(50, 90), 1)] for i in range(1, 21)]
+d52, out52, work52, r52, res52 = run_case(
+    {"d.csv": csv_text(["id", "grp", "score"], rows52)},
+    {"case_id": "t52-asks", "output_contract": CONTRACT},
+    task="- 统计各组 score 的平均值。\n- 找出 score 最高的学员编号。\n- 给出一份报告。\n")
+check("T52 three asks extracted (none silently dropped)",
+      len(res52["headline_answers"]) == 3, str([h["ask"] for h in res52["headline_answers"]]))
+top52 = max(rows52, key=lambda r: r[2])
+check("T52 extreme ask names the top row",
+      f"id={top52[0]}" in res52["headline_answers"][1]["direct_answer"]
+      and str(top52[2]) in res52["headline_answers"][1]["direct_answer"],
+      res52["headline_answers"][1]["direct_answer"][:160])
+check("T52 per-group means headline uses group conclusion",
+      "各组（n/均值/中位数）" in res52["headline_answers"][0]["direct_answer"],
+      res52["headline_answers"][0]["direct_answer"][:160])
+
+# --- T53 categorical x categorical association ---
+random.seed(42)
+rows53 = []
+for i in range(1, 61):
+    sex53 = "男" if i % 2 else "女"
+    smk53 = "吸烟" if random.random() < (0.5 if sex53 == "男" else 0.15) else "不吸烟"
+    rows53.append([i, sex53, smk53, round(random.uniform(18, 30), 1)])
+d53, out53, work53, r53, res53 = run_case(
+    {"d.csv": csv_text(["id", "sex", "smoker", "bmi"], rows53)},
+    {"case_id": "t53-catcat", "output_contract": CONTRACT},
+    task="- 分析 sex 与 smoker 是否有关联。\n- 比较 sex 两组 bmi 差异。\n- 给出一份报告。\n")
+check("T53 association ask answered by chi-square conclusion",
+      res53["headline_answers"][0]["status"] == "answered"
+      and "Cramér V" in res53["headline_answers"][0]["direct_answer"],
+      res53["headline_answers"][0]["direct_answer"][:160])
+
+# --- T54 effect-size CI + chart-data tamper detection ---
+specs54 = json.load(open(os.path.join(out53, "artifacts/chart_specs.json")))
+check("T54 heatmap spec carries matrix",
+      any(s["chart_id"] == "heatmap_corr" and isinstance(s.get("data", {}).get("matrix"), list) for s in specs54)
+      or not any(s["chart_id"] == "heatmap_corr" for s in specs54))
+gc54 = json.load(open(os.path.join(out43, "artifacts/group_comparisons.json")))
+check("T54 effect-size CIs present and contain estimates",
+      all(t.get("effect_size_ci95") and t["effect_size_ci95"][0] <= t["effect_size"] <= t["effect_size_ci95"][1]
+          for t in gc54["tests"] if "p_value" in t),
+      str([t.get("effect_size_ci95") for t in gc54["tests"]]))
+# tamper chart data -> verify must FAIL chart_data_matches_artifacts
+specs54b = json.load(open(os.path.join(out43, "artifacts/chart_specs.json")))
+for s54 in specs54b:
+    if s54["chart_id"] == "box_group":
+        first_g = next(iter(s54["data"])); s54["data"][first_g]["median"] += 1.0
+json.dump(specs54b, open(os.path.join(out43, "artifacts/chart_specs.json"), "w"), ensure_ascii=False, indent=2)
+r54 = subprocess.run([sys.executable, RUNNER, "verify", "--case", os.path.join(d43, "in/case.json"),
+                      "--input-dir", os.path.join(d43, "in"), "--out", out43, "--work", work43],
+                     capture_output=True, text=True)
+check("T54 tampered chart data fails verify",
+      "FAIL chart_data_matches_artifacts" in r54.stdout, r54.stdout[-300:])
+# tamper effect CI in artifact -> recompute must FAIL
+gc54b = json.load(open(os.path.join(out44, "artifacts/group_comparisons.json")))
+gc54b["tests"][0]["effect_size_ci95"] = [9.0, 9.5]
+json.dump(gc54b, open(os.path.join(out44, "artifacts/group_comparisons.json"), "w"), ensure_ascii=False, indent=2)
+r54b = subprocess.run([sys.executable, RUNNER, "verify", "--case", os.path.join(d44, "in/case.json"),
+                       "--input-dir", os.path.join(d44, "in"), "--out", out44, "--work", work44],
+                      capture_output=True, text=True)
+check("T54 tampered effect CI fails recompute",
+      "FAIL group_tests_recompute_from_cleaned" in r54b.stdout, r54b.stdout[-300:])
+
+# --- T55 coverage honesty: unasked-column comparison is partial, not answered ---
+random.seed(42)
+rows55 = [[i, "A" if i % 2 else "B", round(random.uniform(50, 60), 1)] for i in range(1, 31)]
+d55, out55, work55, r55, res55 = run_case(
+    {"d.csv": csv_text(["id", "grp", "score"], rows55)},
+    {"case_id": "t55-honesty", "output_contract": CONTRACT},
+    task="- 比较 site 两组的 score 是否有差异。\n- 给出一份报告。\n")
+check("T55 missing-column ask is partial with named reason",
+      res55["headline_answers"][0]["status"] == "partial"
+      and "site" in res55["headline_answers"][0]["direct_answer"],
+      res55["headline_answers"][0]["direct_answer"][:200])
+
+# --- T56 ANCOVA: adjusted effect with grouping dummies ---
+random.seed(42)
+rows56 = []
+pid56 = 0
+for irr56, base56 in (("drip", 9.0), ("flood", 6.0)):
+    for _i in range(24):
+        pid56 += 1
+        fert56 = random.uniform(20, 80)
+        rows56.append([f"P{pid56:02d}", irr56, round(fert56, 1),
+                       round(base56 + fert56 * 0.03 + random.uniform(-.5, .5), 2)])
+d56, out56, work56, r56, res56 = run_case(
+    {"data.csv": csv_text(["plot_id", "irrigation", "fertilizer_kg", "yield_kg"], rows56)},
+    {"case_id": "t56-ancova", "output_contract": CONTRACT},
+    task="- 控制 irrigation 后，fertilizer_kg 对 yield_kg 的影响如何？\n- 给出一份报告。\n")
+reg56 = [c for c in res56["conclusions"] if c["kind"] == "regression"]
+check("T56 ANCOVA dummies + adjusted coefficient reported",
+      bool(reg56) and reg56[0]["numbers"].get("adjusted_for") == "irrigation"
+      and "校正后 fertilizer_kg 系数" in reg56[0]["claim"]
+      and any(c["predictor"].startswith("irrigation=") for c in reg56[0]["numbers"]["coefficients"]),
+      reg56[0]["claim"][:200] if reg56 else "no regression conclusion")
+check("T56 ANCOVA ask answered",
+      res56["headline_answers"][0]["status"] == "answered", res56["headline_answers"][0]["direct_answer"][:120])
+
+# --- T57 subgroup correlations ---
+random.seed(42)
+rows57 = []
+pid57 = 0
+for cul57, slope57 in (("hongyan", 0.05), ("fenhong", -0.04)):
+    for _i in range(30):
+        pid57 += 1
+        fert57 = random.uniform(20, 80)
+        rows57.append([f"P{pid57:02d}", cul57, round(fert57, 1),
+                       round(5 + fert57 * slope57 + random.uniform(-.4, .4), 2)])
+d57, out57, work57, r57, res57 = run_case(
+    {"data.csv": csv_text(["plot_id", "cultivar", "fertilizer_kg", "yield_kg"], rows57)},
+    {"case_id": "t57-subgroup", "output_contract": CONTRACT},
+    task="- 分 cultivar 看 fertilizer_kg 与 yield_kg 的相关性。\n- 给出一份报告。\n")
+sub57 = [c for c in res57["conclusions"] if c["kind"] == "correlation" and c["numbers"].get("subgroup_by")]
+check("T57 subgroup correlations computed per cultivar",
+      len(sub57) == 2 and {c["numbers"]["subgroup_level"] for c in sub57} == {"hongyan", "fenhong"}
+      and res57["headline_answers"][0]["status"] == "answered"
+      and "亚组内" in res57["headline_answers"][0]["direct_answer"],
+      str([c["claim"][:60] for c in sub57]))
+
+# --- T58 Fisher exact on small expected counts + binary outcome rate ---
+random.seed(42)
+rows58 = []
+pid58 = 0
+for arm58, p58 in (("treatment", 0.9), ("control", 0.3)):
+    for _i in range(12):
+        pid58 += 1
+        rows58.append([f"S{pid58:02d}", arm58, 1 if random.random() < p58 else 0])
+d58, out58, work58, r58, res58 = run_case(
+    {"trial.csv": csv_text(["patient_id", "arm", "recovered"], rows58)},
+    {"case_id": "t58-fisher", "output_contract": CONTRACT},
+    task="- 比较 treatment 与 control 两组的 recovered 康复率是否有差异。\n- 给出一份报告。\n")
+gc58 = json.load(open(os.path.join(out58, "artifacts/group_comparisons.json")))
+chi58 = [t for t in gc58["tests"] if t.get("family") == "categorical"]
+check("T58 binary outcome rate test present",
+      bool(chi58) and chi58[0]["variable"] == "recovered" and chi58[0].get("event_level") == "1",
+      str(chi58)[:200])
+check("T58 Fisher used when expected counts small (or chi-square with note)",
+      bool(chi58) and ("Fisher" in chi58[0]["test"] or chi58[0]["min_expected"] >= 5
+                       or "期望频数" in chi58[0].get("note", "")),
+      str(chi58[0].get("test") if chi58 else None))
+
 print()
 if FAIL:
     print(f"SELFTEST: FAIL ({len(FAIL)}): {FAIL}"); sys.exit(1)

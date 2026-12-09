@@ -149,7 +149,10 @@
       "detail": {
         "grouping": "irrigation",
         "tests_run": 5,
-        "significant_holm": 2
+        "significant_holm": 2,
+        "families": {
+          "primary": 5
+        }
       }
     },
     "correlations": {
@@ -163,7 +166,8 @@
       "detail": {
         "pairs_computed": 10,
         "significant_bh": 2,
-        "significant_raw": 3
+        "significant_raw": 3,
+        "subgroup_pairs": 0
       }
     },
     "regression": {
@@ -294,7 +298,7 @@
       "status": "passed",
       "has_recovery_branch": false,
       "detail": {
-        "report_chars": 15422,
+        "report_chars": 16098,
         "sections": 9
       }
     }

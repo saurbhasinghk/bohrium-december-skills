@@ -136,7 +136,23 @@
     ],
     "linked_conclusions": [
       {
+        "conclusion_id": "C05",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C06",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C07",
+        "support": "direct"
+      },
+      {
         "conclusion_id": "C08",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C09",
         "support": "direct"
       },
       {
@@ -178,7 +194,23 @@
     ],
     "linked_conclusions": [
       {
+        "conclusion_id": "C05",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C06",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C07",
+        "support": "direct"
+      },
+      {
         "conclusion_id": "C08",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C09",
         "support": "direct"
       },
       {
@@ -225,6 +257,22 @@
       },
       {
         "conclusion_id": "C05",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C06",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C07",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C08",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C09",
         "support": "direct"
       },
       {
@@ -478,6 +526,18 @@
       },
       {
         "conclusion_id": "C05",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C06",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C07",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C08",
         "support": "direct"
       },
       {

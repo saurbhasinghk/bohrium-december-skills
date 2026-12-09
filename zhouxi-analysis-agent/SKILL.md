@@ -161,7 +161,11 @@ never matches `response_time`).
 - **Dictionary, roles, alignment**: dictionary documents are matched
   line-by-line to columns by exact name (unit, valid range, key flag,
   source line kept; a range is accepted only with a range keyword or
-  unit on the line). Roles (identifier / datetime / categorical /
+  unit on the line; the unit is read from the token after the column
+  name or a unit keyword, never from the column name itself).
+  Declared missing-value sentinels (`-999 表示缺失`, `missing code
+  -999`) and declared units are recorded per column and enforced in
+  cleaning (below). Roles (identifier / datetime / categorical /
   measurement / text) keep IDs and dates out of measurement
   statistics; identifier-named columns stay identifiers even when
   keys repeat (repeated measures). The fact table is scored by
@@ -185,37 +189,86 @@ never matches `response_time`).
 - **Cleaning**: exact duplicates removed (`DUP_EXACT`); IQR outliers
   and dictionary range violations flagged and kept; missing values
   kept and handled per-step by complete cases, with counts disclosed.
-  Conservation holds per table and is re-verified.
+  Conservation holds per table and is re-verified. Declared-value
+  repairs run before statistics, each reason-coded in the ledger:
+  dictionary-declared sentinel codes (`-999` etc.) become missing
+  (`SENTINEL_MISSING`, never averaged as data), and a column mixing
+  units of one dimension (`1.2 kg` beside `1200 g`) is unified to the
+  dictionary unit, or the most frequent unit when none is declared
+  (`UNIT_CONVERTED`; mass mg/g/kg, length mm/cm/m/km, volume ml/l).
+  Join-key and identifier columns are never rewritten by unit
+  conversion — decorated keys (`5mg` vs `5g`) keep their identity.
+  Cross-dimension mixes stay unconverted with a stated limitation.
 - **Statistics**: normality heuristic (|skew| ≤ 1, |excess kurtosis|
   ≤ 2, Jarque-Bera alongside) selects Welch t vs Mann-Whitney and
   ANOVA vs Kruskal-Wallis; Brown-Forsythe variance homogeneity and
   per-comparison MDE (Cohen d at 80% power) are measured, and each
   conclusion's `method_rationale` cites them. Multi-group tests add
   pairwise post-hoc comparisons (Holm within the variable) so the
-  conclusion names exactly which groups differ; Mann-Whitney carries
-  a Hodges-Lehmann estimate with CI; descriptive means carry t CIs.
-  Group tests get Holm family correction; correlations (Pearson +
-  Spearman) get Benjamini-Hochberg q-values over all pairs (capped
-  at 24 measurement columns with disclosure). Every result carries
-  effect size, 95% CI where defined, and n. Non-significant results
-  say "未检测到…差异" (not detected) with the CI — never "no effect".
-  Repeated identifier keys raise an independence warning that
-  downgrades conclusion grades, and duplicate keys with conflicting
-  values are disclosed as `DUP_KEY_CONFLICT`.
+  conclusion names exactly which groups differ — including the pairs
+  that do not; Mann-Whitney carries a Hodges-Lehmann estimate with
+  CI; descriptive means carry t CIs. Every group test also carries an
+  effect-size 95% CI (Cohen d: Hedges–Olkin; rank-biserial: Fisher z;
+  eta²: noncentral-F inversion with a deterministic-bootstrap
+  fallback at near-zero F; epsilon² and Cramér V: deterministic
+  bootstrap, fixed seed, N ≤ 2000). Levels with n < 2 cannot be
+  tested and are named in the conclusion as excluded, never silently
+  dropped. Grouping factors are identified by column name/alias
+  mentions **or by ≥2 mentioned level values** ("treatment 与 control
+  两组" identifies `arm` even when the column name never appears);
+  rate-framed outcome columns （治愈率 → `cured`) are penalized as
+  grouping candidates so an outcome never hijacks the grouping.
+  Additional task-named groupings (e.g. `cultivar` beside
+  `irrigation`) are tested in their own Holm family over the
+  measurements their asks name. Categorical and binary outcomes get
+  contingency-table tests (chi-square, or Fisher exact when a 2×2
+  expected count < 5) with per-group proportions and Wilson CIs,
+  2×2 odds ratios and Newcombe risk differences. Paired designs are
+  detected and tested as paired: wide pre/post column pairs
+  (`pre_score`/`post_score`, 治疗前/治疗后， baseline/follow-up) and
+  long repeated-measures layouts (identifier repeated across exactly
+  two grouping levels with ≥5 complete pairs covering ≥80% of
+  subjects) use paired t / Wilcoxon signed-rank with Cohen dz —
+  never an independent-samples test on paired rows. Group tests get
+  Holm correction within each declared family (primary /
+  secondary:<grouping> / categorical / paired; families never share
+  a correction pool); correlations (Pearson + Spearman) get
+  Benjamini-Hochberg q-values over all pairs (capped at 24
+  measurement columns with disclosure), and subgroup asks （亚组/
+  分层/"分 X 看…相关") get within-level correlations under their own
+  BH family. Every result carries effect size, 95% CI where defined,
+  and n. Non-significant results say "未检测到…差异" (not detected)
+  with the CI — never "no effect". Repeated identifier keys raise an
+  independence warning that downgrades conclusion grades (paired
+  conclusions are exempt — the pairing is the design), and duplicate
+  keys with conflicting values are disclosed as `DUP_KEY_CONFLICT`.
 - **Models**: regression compares OLS and ridge (λ=1/10/100) by
   deterministic 5-fold CV, so collinear designs degrade to ridge;
   coefficients carry SE, 95% CI, p, and standardized β; diagnostics
-  include VIF (inverse correlation matrix), Cook's distance influence
-  points, Breusch-Pagan, residual Jarque-Bera, and a log1p transform
-  screen for right-skewed predictors (adopted as a sensitivity
-  headline only on ≥2% CV-RMSE improvement). Classification compares
-  centroid / kNN-3 / kNN-5 / GaussianNB by stratified 5-fold CV
-  (accuracy, balanced accuracy, confusion matrix, ANOVA-F feature
-  ranking) with the regression target excluded from features as a
-  leakage guard. Time trends aggregate by period from parsed dates
-  only — `year_provenance` records the source column and years seen;
-  years are never taken from file metadata or outside information —
-  and add a Spearman monotonic-trend check beside the OLS slope.
+  include VIF (inverse correlation matrix; a singular design says
+  "VIF 不可算" with the reason, never "no collinearity"), Cook's
+  distance influence points, Breusch-Pagan, residual Jarque-Bera,
+  and a log1p transform screen for right-skewed predictors (adopted
+  as a sensitivity headline only on ≥2% CV-RMSE improvement).
+  Adjustment asks （校正/控制…后/协方差/ANCOVA) add the grouping
+  factor as dummy terms (reference = first level) and report the
+  adjusted coefficient of the asked predictor; interaction asks add
+  dummy×numeric products and state whether the interaction is
+  significant. Classification compares centroid / kNN-3 / kNN-5 /
+  GaussianNB by stratified 5-fold CV (accuracy, balanced accuracy,
+  confusion matrix, per-class recall, ANOVA-F feature ranking) with
+  the regression target excluded from features as a leakage guard.
+  Time trends aggregate by period from parsed dates only —
+  `year_provenance` records the source column and years seen; years
+  are never taken from file metadata or outside information — monthly
+  first, falling back to daily aggregation when fewer than 3 monthly
+  periods exist (a within-month daily series is still a trend), with
+  a slope 95% CI from the period-means OLS residuals and a Spearman
+  monotonic-trend check beside the OLS slope; a non-significant
+  Spearman check is stated as such, so a slope sign is never dressed
+  up as an established trend. All JSON deliverables serialize
+  non-finite numbers as `null` — `Infinity`/`NaN` tokens never reach
+  `result.json`, so strict JSON parsers always succeed.
 - **Synthesis**: conclusions carry a magnitude band (Cohen d / eta² /
   epsilon² / |ρ| / R² / balanced-accuracy cutoffs), a strength grade
   (strong / moderate / weak) from declared rules combining adjusted
@@ -223,7 +276,18 @@ never matches `response_time`).
   evidence would change the grade. `chart_conclusion_map.json` links
   each chart to the conclusions it directly evidences vs distribution
   context. `headline_answers.json` answers each task ask directly
-  with numbers inline. Sensitivity recomputes headline group tests,
+  with numbers inline. Coverage is column-specific: an ask counts as
+  answered only when a conclusion addresses a column the ask names
+  (by name, alias, or ≥2 mentioned level values) — an irrigation
+  comparison never answers a cultivar question, and a subgroup ask
+  needs a subgroup conclusion. Asks naming a column absent from the
+  table stay `partial` with the actual column list named; the closest
+  existing conclusion may be shown only labeled as not directly
+  answering the ask. Descriptive asks （描述 X 的分布） are answered
+  from the describe artifact for the named column even when it is not
+  among the headline descriptive conclusions, and extreme asks
+  （找出 X 最高的行） are computed from the cleaned table naming the
+  identifier value. Sensitivity recomputes headline group tests,
   regression R², and the strongest BH-significant correlation under
   exclude-IQR and median-impute policies and labels each check
   robust or fragile. Charts include the task-asked correlation pair
@@ -246,7 +310,16 @@ never matches `response_time`).
   error bars for effect precision, scatter for the strongest pair,
   correlation heatmap for collinearity blocks, residuals-vs-fitted
   for regression diagnostics, class scatter for separability, line
-  for time trends — each spec records its selection rationale.
+  for time trends, per-group proportion bars with Wilson CIs for
+  categorical outcomes, a boxplot for task-named secondary groupings,
+  and a pre-vs-post scatter for wide paired designs — each spec
+  records its selection rationale. The verify gate (20 checks)
+  recomputes group tests by declared design and family, correlations
+  (pooled and subgroup BH families separately), and every chart's
+  data (histogram bins, box/error-bar group statistics, scatter and
+  residual counts, heatmap matrix, trend points, proportion bars)
+  from the cleaned table and artifacts, so a chart can never quietly
+  disagree with the conclusions it evidences.
 - **Failure behavior**: exit 0 with an honest partial deliverable for
   missing case file, empty tables, encoding corruption, and
   unparseable inputs (a missing/broken case file is named in
@@ -277,8 +350,10 @@ dictionary range of 0–15), its `dictionary.md`, `case.json` (21
 contract fields including an intentionally unfillable
 `sponsor_notes`), and `task.md`. Running `--auto` on it produces:
 conservation `49 = 48 + 1`, yield-by-irrigation significant after
-Holm correction with pairwise post-hoc naming the differing pairs
-(drip vs sprinkler, drip vs flood, sprinkler vs flood), temp/humidity
+Holm correction (Kruskal-Wallis p=8e-08, ε²=0.792056, effect 95% CI
+[0.711559, 0.860962]) with pairwise post-hoc naming the differing
+pairs (drip vs sprinkler, drip vs flood, sprinkler vs flood) and any
+non-significant pair, temp/humidity
 VIF ≈ 7.5 recorded in diagnostics, sensitivity checks 4/5 robust
 (regression R² fragile under outlier exclusion: 0.265 → 0.686,
 disclosed; the temp~humidity correlation is robust), 13 charts
@@ -293,4 +368,13 @@ SQLite + Chinese contract fields, DAG regression recovery to a
 single predictor (R²=0.994) with failure/recovery events logged,
 Iris-shaped classification (balanced accuracy 1.0), Wine-shaped BH
 correction (raw 4 → BH 2, true pair survives), tamper detection on
-an edited cleaned table, and byte-identical reruns.
+an edited cleaned table, and byte-identical reruns — plus, for the
+declared v5 rules: secondary-grouping asks answered by their own
+family, cure-rate contingency tests with the grouping identified by
+level values, wide and long paired designs, sentinel and unit-mix
+repairs, daily-granularity trends, n=1 level disclosure, strict-JSON
+deliverables under perfect collinearity, ask extraction for
+统计/描述/极值 phrasings, categorical×categorical association,
+effect-CI and chart-data tamper detection, missing-column coverage
+honesty, ANCOVA adjustment, subgroup correlations, and Fisher exact
+on small expected counts.

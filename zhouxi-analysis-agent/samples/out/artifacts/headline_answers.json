@@ -10,7 +10,7 @@
   {
     "ask": "比较三种 irrigation 的 yield_kg 是否有差异，给出效应量与不确定度",
     "status": "answered",
-    "direct_answer": "yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。各组（n/均值/中位数）：drip（n=16，均值 9.515，中位数 8.43）；sprinkler（n=15，均值 6.992，中位数 6.89）；flood（n=15，均值 5.701333，中位数 5.71）。两两事后比较（Holm 校正）显著对：drip vs sprinkler（p=3.318e-05，rank-biserial r=0.875）；drip vs flood（p=4.47e-06，rank-biserial r=1.0）；sprinkler vs flood（p=4.47e-06，Cohen d=2.261791）。差异大小以效应量与 CI 为准，不等同于因果效应。",
+    "direct_answer": "yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056，效应量 95% CI [0.711559, 0.860962]）。各组（n/均值/中位数）：drip（n=16，均值 9.515，中位数 8.43）；sprinkler（n=15，均值 6.992，中位数 6.89）；flood（n=15，均值 5.701333，中位数 5.71）。两两事后比较（Holm 校正）显著对：drip vs sprinkler（p=3.318e-05，rank-biserial r=0.875）；drip vs flood（p=4.47e-06，rank-biserial r=1.0）；sprinkler vs flood（p=4.47e-06，Cohen d=2.261791）。差异大小以效应量与 CI 为准，不等同于因果效应。",
     "evidence": [
       "C05",
       "C06",
@@ -27,7 +27,6 @@
       "C10",
       "C11",
       "C12",
-      "C13",
       "C14",
       "C15",
       "C16",
@@ -46,7 +45,7 @@
   {
     "ask": "按 harvest_date 分析 yield_kg 的时间趋势",
     "status": "answered",
-    "direct_answer": "yield_kg 按月（harvest_date，2026-03 至 2026-08，共 6 期，每期 n=7–8）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051，Spearman 趋势 ρ=0.142857（p=0.78717201）；首期均值 7.0175、末期均值 7.1025（口径：期均值 OLS，非逐行拟合）。",
+    "direct_answer": "yield_kg 按月（harvest_date，2026-03 至 2026-08，共 6 期，每期 n=7–8）呈上升趋势：斜率 0.090087/期（95% CI [-0.742762, 0.922935]），趋势 R²=0.022051，Spearman 趋势 ρ=0.142857（p=0.78717201）；首期均值 7.0175、末期均值 7.1025（口径：期均值 OLS，非逐行拟合）。注：Spearman 趋势检验未达显著（p=0.78717201），方向表述仅为斜率符号，不构成显著趋势证据。",
     "evidence": [
       "C20"
     ]

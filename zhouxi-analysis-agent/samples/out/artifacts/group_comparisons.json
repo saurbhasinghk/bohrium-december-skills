@@ -11,6 +11,11 @@
       "p_value": 0.63008093,
       "effect_size_name": "eta-squared",
       "effect_size": 0.02032,
+      "effect_size_ci95": [
+        0.0,
+        0.123373
+      ],
+      "effect_ci_method": "noncentral-F inversion (bootstrap fallback for ultra-small F)",
       "estimate": null,
       "ci95": null,
       "groups": {
@@ -44,6 +49,10 @@
           "p_value": 0.76058488,
           "effect_size_name": "Cohen d",
           "effect_size": 0.108773,
+          "effect_size_ci95": [
+            -0.584726,
+            0.802271
+          ],
           "estimate": 1.83125,
           "ci95": [
             -10.352619,
@@ -61,6 +70,10 @@
           "p_value": 0.38177178,
           "effect_size_name": "Cohen d",
           "effect_size": 0.31385,
+          "effect_size_ci95": [
+            -0.383637,
+            1.011338
+          ],
           "estimate": 5.7625,
           "ci95": [
             -7.495597,
@@ -78,6 +91,10 @@
           "p_value": 0.50484651,
           "effect_size_name": "Cohen d",
           "effect_size": 0.238762,
+          "effect_size_ci95": [
+            -0.456819,
+            0.934342
+          ],
           "estimate": 3.93125,
           "ci95": [
             -7.977043,
@@ -97,6 +114,9 @@
         "homogeneous": true
       },
       "selection_rationale": "分布启发式通过，用单因素 ANOVA，并做两两事后比较（Holm 校正）定位差异对",
+      "grouping": "irrigation",
+      "family": "primary",
+      "excluded_levels": [],
       "p_holm": 1.0,
       "significant_raw": false,
       "significant_holm": false
@@ -111,6 +131,11 @@
       "p_value": 0.98427527,
       "effect_size_name": "eta-squared",
       "effect_size": 0.000704,
+      "effect_size_ci95": [
+        0.001338,
+        0.161962
+      ],
+      "effect_ci_method": "noncentral-F inversion (bootstrap fallback for ultra-small F)",
       "estimate": null,
       "ci95": null,
       "groups": {
@@ -144,6 +169,10 @@
           "p_value": 0.86059956,
           "effect_size_name": "Cohen d",
           "effect_size": -0.062624,
+          "effect_size_ci95": [
+            -0.755757,
+            0.630509
+          ],
           "estimate": -0.12,
           "ci95": [
             -1.503663,
@@ -161,6 +190,10 @@
           "p_value": 0.92880625,
           "effect_size_name": "Cohen d",
           "effect_size": -0.031855,
+          "effect_size_ci95": [
+            -0.724854,
+            0.661143
+          ],
           "estimate": -0.06,
           "ci95": [
             -1.419997,
@@ -178,6 +211,10 @@
           "p_value": 0.93008787,
           "effect_size_name": "Cohen d",
           "effect_size": 0.031281,
+          "effect_size_ci95": [
+            -0.661717,
+            0.724278
+          ],
           "estimate": 0.06,
           "ci95": [
             -1.32505,
@@ -197,6 +234,9 @@
         "homogeneous": true
       },
       "selection_rationale": "分布启发式通过，用单因素 ANOVA，并做两两事后比较（Holm 校正）定位差异对",
+      "grouping": "irrigation",
+      "family": "primary",
+      "excluded_levels": [],
       "p_holm": 1.0,
       "significant_raw": false,
       "significant_holm": false
@@ -211,6 +251,11 @@
       "p_value": 0.92386785,
       "effect_size_name": "eta-squared",
       "effect_size": 0.003513,
+      "effect_size_ci95": [
+        0.0,
+        0.046126
+      ],
+      "effect_ci_method": "noncentral-F inversion (bootstrap fallback for ultra-small F)",
       "estimate": null,
       "ci95": null,
       "groups": {
@@ -244,6 +289,10 @@
           "p_value": 0.79225295,
           "effect_size_name": "Cohen d",
           "effect_size": -0.093965,
+          "effect_size_ci95": [
+            -0.787324,
+            0.599395
+          ],
           "estimate": -0.308125,
           "ci95": [
             -2.67696,
@@ -261,6 +310,10 @@
           "p_value": 0.90226844,
           "effect_size_name": "Cohen d",
           "effect_size": 0.043784,
+          "effect_size_ci95": [
+            -0.649257,
+            0.736824
+          ],
           "estimate": 0.136875,
           "ci95": [
             -2.120391,
@@ -278,6 +331,10 @@
           "p_value": 0.70585761,
           "effect_size_name": "Cohen d",
           "effect_size": 0.134729,
+          "effect_size_ci95": [
+            -0.559061,
+            0.828519
+          ],
           "estimate": 0.445,
           "ci95": [
             -1.940695,
@@ -297,6 +354,9 @@
         "homogeneous": true
       },
       "selection_rationale": "分布启发式通过，用单因素 ANOVA，并做两两事后比较（Holm 校正）定位差异对",
+      "grouping": "irrigation",
+      "family": "primary",
+      "excluded_levels": [],
       "p_holm": 1.0,
       "significant_raw": false,
       "significant_holm": false
@@ -308,6 +368,11 @@
       "p_value": 2e-08,
       "effect_size_name": "epsilon-squared",
       "effect_size": 0.792056,
+      "effect_size_ci95": [
+        0.711559,
+        0.860962
+      ],
+      "effect_ci_method": "stratified bootstrap percentile (999 resamples, seed 20261209; N<=2000)",
       "estimate": null,
       "ci95": null,
       "groups": {
@@ -341,6 +406,10 @@
           "p_value": 3.318e-05,
           "effect_size_name": "rank-biserial r",
           "effect_size": 0.875,
+          "effect_size_ci95": [
+            0.754629,
+            0.938394
+          ],
           "estimate": 1.415,
           "ci95": [
             0.85,
@@ -358,6 +427,10 @@
           "p_value": 2.1e-06,
           "effect_size_name": "rank-biserial r",
           "effect_size": 1.0,
+          "effect_size_ci95": [
+            0.999998,
+            1.0
+          ],
           "estimate": 2.665,
           "ci95": [
             2.23,
@@ -375,6 +448,10 @@
           "p_value": 1.49e-06,
           "effect_size_name": "Cohen d",
           "effect_size": 2.261791,
+          "effect_size_ci95": [
+            1.33275,
+            3.190833
+          ],
           "estimate": 1.290667,
           "ci95": [
             0.862366,
@@ -394,6 +471,9 @@
         "homogeneous": true
       },
       "selection_rationale": "分布启发式未通过，用 Kruskal-Wallis 秩检验，并做两两 Mann-Whitney 事后比较（Holm 校正）定位差异对",
+      "grouping": "irrigation",
+      "family": "primary",
+      "excluded_levels": [],
       "p_holm": 8e-08,
       "significant_raw": true,
       "significant_holm": true
@@ -408,6 +488,11 @@
       "p_value": 1e-08,
       "effect_size_name": "eta-squared",
       "effect_size": 0.551717,
+      "effect_size_ci95": [
+        0.327777,
+        0.668967
+      ],
+      "effect_ci_method": "noncentral-F inversion (bootstrap fallback for ultra-small F)",
       "estimate": null,
       "ci95": null,
       "groups": {
@@ -441,6 +526,10 @@
           "p_value": 0.05710797,
           "effect_size_name": "Cohen d",
           "effect_size": 0.699667,
+          "effect_size_ci95": [
+            -0.015542,
+            1.414877
+          ],
           "estimate": 0.15125,
           "ci95": [
             -0.00487,
@@ -458,6 +547,10 @@
           "p_value": 2.4e-07,
           "effect_size_name": "Cohen d",
           "effect_size": 2.382109,
+          "effect_size_ci95": [
+            1.463695,
+            3.300523
+          ],
           "estimate": 0.60875,
           "ci95": [
             0.4238,
@@ -475,6 +568,10 @@
           "p_value": 1.717e-05,
           "effect_size_name": "Cohen d",
           "effect_size": 1.835915,
+          "effect_size_ci95": [
+            1.00166,
+            2.67017
+          ],
           "estimate": 0.4575,
           "ci95": [
             0.276891,
@@ -494,6 +591,9 @@
         "homogeneous": true
       },
       "selection_rationale": "分布启发式通过，用单因素 ANOVA，并做两两事后比较（Holm 校正）定位差异对",
+      "grouping": "irrigation",
+      "family": "primary",
+      "excluded_levels": [],
       "p_holm": 5e-08,
       "significant_raw": true,
       "significant_holm": true

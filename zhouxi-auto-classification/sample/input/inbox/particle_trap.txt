@@ -1,0 +1,7 @@
+Title: Particle Tracking in Turbulent Ocean Currents for Larval Dispersal
+Authors: Chen Na; He Ping
+Year: 2021
+Venue: Marine Ecology Progress
+Keywords: particle tracking; ocean currents; larval dispersal
+Abstract: Particle tracking simulations in turbulent ocean currents predict larval dispersal. The word particle contains art as a substring but this is marine ecology, not art history.
+Body: Ocean current fields drove particle trajectories across the shelf.

@@ -1,0 +1,70 @@
+{
+  "checks": [
+    {
+      "check": "case_id_present",
+      "pass": true,
+      "detail": "zhouxi-greenhouse-sample"
+    },
+    {
+      "check": "contract_fields_present",
+      "pass": true,
+      "detail": "missing=[]"
+    },
+    {
+      "check": "contract_fields_derived",
+      "pass": true,
+      "detail": "derived=20/21 unfilled=['sponsor_notes']"
+    },
+    {
+      "check": "event_hash_chain",
+      "pass": true,
+      "detail": "chain ok, 36 events, head=6c2e6cba06ce03c8"
+    },
+    {
+      "check": "conservation_accounting",
+      "pass": true,
+      "detail": "{'greenhouse': {'rows_in': 49, 'rows_cleaned': 48, 'excluded': {'DUP_EXACT': 1}, 'n_flags': 3, 'conservation': '49 = 48 + 1'}}"
+    },
+    {
+      "check": "headline_stats_recompute",
+      "pass": true,
+      "detail": "means/n match cleaned tables"
+    },
+    {
+      "check": "dag_all_nodes_concluded",
+      "pass": true,
+      "detail": "pending=[]"
+    },
+    {
+      "check": "conclusions_traceable",
+      "pass": true,
+      "detail": "n=18 bad=[]"
+    },
+    {
+      "check": "conclusions_graded",
+      "pass": true,
+      "detail": "graded=18/18"
+    },
+    {
+      "check": "charts_valid",
+      "pass": true,
+      "detail": "charts=11"
+    },
+    {
+      "check": "report_contains_conclusions",
+      "pass": true,
+      "detail": "report_chars=11443"
+    },
+    {
+      "check": "multiplicity_consistency",
+      "pass": true,
+      "detail": "adjusted p >= raw p everywhere"
+    },
+    {
+      "check": "headline_answers_present",
+      "pass": true,
+      "detail": "asks=8"
+    }
+  ],
+  "verdict": "PASS"
+}

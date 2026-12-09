@@ -1,0 +1,202 @@
+---
+name: event-sourced-analysis-notebook
+description: "Run a multi-step research data analysis as an event-sourced notebook executed over an explicit DAG plan: one absolute-path command inventories CSV/TSV/TXT/XLSX/SQLite/JSON inputs, aligns fields and joins tables on evidenced keys, cleans with conservation accounting, profiles distributions and statistical assumptions, runs Holm/BH-corrected group tests and correlations, CV-selected OLS/ridge regression with VIF/Cook/Breusch-Pagan/log-transform diagnostics, stratified-CV classification, and date-provenance time trends, generates SVG+PNG charts with selection rationale, and projects every conclusion from a SHA-256 hash-chained event log so each number traces to the exact DAG node events and source rows that produced it. Failed DAG steps automatically take declared recovery branches (rank-test fallback, single-predictor regression, chart-data fallback, encoding recovery) and are recorded as events instead of aborting the chain. Use for multi-step tabular/SQLite research-data tasks: import, field alignment, cleaning, statistics, modeling, visualization, and report generation in one reproducible chain."
+---
+
+# Event-Sourced Analysis Notebook — 多步骤数据分析 Agent
+
+## Do this first — one command runs the whole DAG
+
+```bash
+python3 /skills/weekly-skill/scripts/notebook_runner.py --auto --case /input/case.json --input-dir /input --out /app/output --work /app/work
+```
+
+`--auto` (alias `init`/`run`) is not a shell and never writes an empty
+provisional result: it declares the DAG plan as the first event, then
+executes all 17 nodes — ingest → dictionary → align/join → clean →
+profile → describe → assumptions → group tests → correlations →
+regression → classification → time trend → charts → sensitivity →
+conclusions → task coverage → report — writing a hash-chained event
+for every start, completion, failure, and recovery, then builds a
+contract-complete `result.json` (case_id + every `output_contract`
+field filled with derived content, or honest `null` named in
+`unfilled_contract_fields`) and self-verifies. **If you run nothing
+else, the deliverable is already a genuine, recomputable analysis.**
+
+## Then verify (mandatory gate)
+
+```bash
+python3 /skills/weekly-skill/scripts/notebook_runner.py verify --case /input/case.json --input-dir /input --out /app/output --work /app/work
+```
+
+Verify independently recomputes from the delivered files: contract
+presence and derived content, event hash-chain integrity, cleaning
+conservation (`rows_in = rows_cleaned + excluded`), headline means/n
+from the cleaned CSVs, DAG node conclusion (no pending nodes),
+conclusion traceability and grading, chart SVG/PNG validity, report
+conclusion coverage, and multiplicity consistency (adjusted p ≥ raw
+p). It must print `VERIFY: PASS`. Fix table:
+
+| Failure | Fix |
+|---|---|
+| `contract_fields_*` | Re-run `--auto`; a still-unfilled field has no honest source — leave it `null` and named, or supply it via the flat agent file (below) and run `build` |
+| `event_hash_chain` | The event log was edited — re-run `--auto` to replay the DAG from scratch |
+| `conservation_accounting` / `headline_stats_recompute` | A delivered cleaned table was edited — re-run `--auto`; never hand-edit cleaned tables |
+| `dag_all_nodes_concluded` | A node is pending — re-run `--auto` |
+| `charts_valid` | Re-run `--auto` to regenerate charts |
+| `report_contains_conclusions` | Report is stale — re-run `--auto` |
+
+At most 2 repair rounds; after that deliver the honest partial result
+with the failing check disclosed in `limitations`.
+
+## Optional agent input — exactly one flat file
+
+The only file an agent may fill is `/app/work/agent_notes.json`, a flat
+JSON object. Recognized keys: `grouping_override` and
+`target_override` (exact column names, boundary-matched — substrings
+never cross-match), plus any contract field name mapped to a string
+value for fields the driver honestly cannot derive. After editing it,
+rebuild the projection without recomputing statistics:
+
+```bash
+python3 /skills/weekly-skill/scripts/notebook_runner.py build --case /input/case.json --input-dir /input --out /app/output --work /app/work
+```
+
+`build` prints `MISSING: ...` listing every contract field still
+unfilled, then re-run `verify`. Never edit artifacts, cleaned tables,
+or `result.json` by hand — they are projections of the event log.
+
+## Check task coverage
+
+Read `/app/output/artifacts/task_coverage.json` (also in
+`result.json`). Every extracted task ask is `answered`, `partial`, or
+`not_computable` with evidence conclusion ids. For a `partial` ask the
+driver genuinely cannot compute (a named domain model, a specific
+calculation it did not perform): compute it yourself from the
+delivered artifacts with the same discipline (named inputs, declared
+checks, reason-coded exclusions), write the artifact under
+`/app/output/artifacts/`, add its text value to the flat agent file
+under the relevant contract field, then run `build` and `verify`. If
+the task names a column that is not in the table, report the actual
+column list from `profile.json` in limitations — do not substitute a
+similar column (exact/boundary matching is deliberate: `response`
+never matches `response_time`).
+
+## How the notebook works (declared rules)
+
+- **Event sourcing**: every fact enters as an immutable event in
+  `work/events.jsonl` (`seq, type, node, payload, prev_hash, hash`).
+  Conclusions carry `traceability.event_seqs`; the report and
+  `result.json` are projections rebuilt from artifacts, and `verify`
+  checks the hash chain, so post-hoc number editing is detectable.
+- **DAG execution with recovery branches**: each node declares
+  dependencies and a completion criterion (`artifacts/dag_plan.json`).
+  Declared recoveries run automatically: ingest falls back to latin-1
+  re-read on encoding failure; group tests fall back to rank tests,
+  then to a disclosed empty result; multi-predictor regression
+  failure (singular design, too few complete cases) degrades to a
+  single-predictor regression on the strongest Spearman correlate;
+  chart failure delivers chart data tables instead of graphics. A
+  failed node blocks only its dependents, which conclude
+  `not_computable` with the upstream reason — every analysis question
+  ends with a conclusion, never a pending bucket.
+- **Ingest**: recursive inventory with SHA-256 per file; CSV/TSV/TXT/
+  DAT/SSV with delimiter sniffing and UTF-8 → GB18030 → latin-1
+  decoding (encoding and corrupt-char count recorded); XLSX all
+  sheets; SQLite tables+views read-only with schema and a
+  `SELECT` reconciliation log; JSON/JSONL flattened. `case.json`
+  itself is the contract carrier, never ingested as a data table.
+- **Dictionary, roles, alignment**: dictionary documents are matched
+  line-by-line to columns by exact name (unit, valid range, key flag,
+  source line kept). Roles (identifier / datetime / categorical /
+  measurement / text) keep IDs and dates out of measurement
+  statistics; continuous floats stay measurements even at 100%
+  distinct values. Cross-table joins require exact key-name match
+  plus ≥50% value containment, left-join onto the largest fact table,
+  and report matched/unmatched/duplicate-key counts.
+- **Cleaning**: exact duplicates removed (`DUP_EXACT`); IQR outliers
+  and dictionary range violations flagged and kept; missing values
+  kept and handled per-step by complete cases, with counts disclosed.
+  Conservation holds per table and is re-verified.
+- **Statistics**: normality heuristic (|skew| ≤ 1, |excess kurtosis|
+  ≤ 2, Jarque-Bera alongside) selects Welch t vs Mann-Whitney and
+  ANOVA vs Kruskal-Wallis; Brown-Forsythe variance homogeneity and
+  per-comparison MDE (Cohen d at 80% power) are measured, and each
+  conclusion's `method_rationale` cites them. Group tests get Holm
+  family correction; correlations (Pearson + Spearman) get
+  Benjamini-Hochberg q-values over all pairs. Every result carries
+  effect size, 95% CI where defined, and n. Non-significant results
+  say "未检测到…差异" (not detected) with the CI — never "no effect".
+  Repeated identifier keys raise an independence warning that
+  downgrades conclusion grades.
+- **Models**: regression compares OLS and ridge (λ=1/10/100) by
+  deterministic 5-fold CV, so collinear designs degrade to ridge;
+  diagnostics include VIF (inverse correlation matrix), Cook's
+  distance influence points, Breusch-Pagan, residual Jarque-Bera, and
+  a log1p transform screen for right-skewed predictors (adopted as a
+  sensitivity headline only on ≥2% CV-RMSE improvement).
+  Classification compares centroid / kNN-3 / kNN-5 / GaussianNB by
+  stratified 5-fold CV (accuracy, balanced accuracy, confusion
+  matrix, ANOVA-F feature ranking) with the regression target
+  excluded from features as a leakage guard. Time trends aggregate by
+  period from parsed dates only — `year_provenance` records the
+  source column and years seen; years are never taken from file
+  metadata or outside information.
+- **Synthesis**: conclusions carry a magnitude band (Cohen d / eta² /
+  epsilon² / |ρ| / R² / balanced-accuracy cutoffs), a strength grade
+  (strong / moderate / weak) from declared rules combining adjusted
+  significance, independence warnings, and model strength, plus what
+  evidence would change the grade. `chart_conclusion_map.json` links
+  each chart to the conclusions it directly evidences vs distribution
+  context. `headline_answers.json` answers each task ask directly
+  with numbers inline. Sensitivity recomputes headline group tests
+  and regression R² under exclude-IQR and median-impute policies and
+  labels each check robust or fragile.
+- **Deliverables** under `/app/output`: `result.json` (`case_id` +
+  every contract field; Chinese and English names map by
+  longest-alias, boundary-safe matching), `report.md` (opens with
+  per-ask direct answers, then data/caliber, cleaning ledger, DAG
+  plan and node outcomes, conclusions with grades and supporting
+  charts, chart rationale, sensitivity/uncertainty, failure branches
+  and limitations, reproduction command), and `artifacts/` (profile,
+  dictionary, field alignment, cleaned tables, anomalies, describe,
+  assumptions, group comparisons, correlations, regression +
+  diagnostics, classification, time series, SQL reconciliation,
+  conclusions, chart specs + SVG/PNG, chart-conclusion map,
+  uncertainty summary, sensitivity, task coverage, headline answers,
+  DAG plan, lineage, verification). Charts: histograms for
+  distribution shape, boxplots for group distributions, mean±95% CI
+  error bars for effect precision, scatter for the strongest pair,
+  correlation heatmap for collinearity blocks, residuals-vs-fitted
+  for regression diagnostics, class scatter for separability, line
+  for time trends — each spec records its selection rationale.
+- **Failure behavior**: exit 0 with an honest partial deliverable for
+  missing case file, empty tables, encoding corruption, and
+  unparseable inputs; `status` is `partial` only when a contract
+  field is honestly unfillable or a DAG node failed without recovery,
+  with the limits named in `limitations`.
+
+## Worked example (bundled sample)
+
+`samples/` holds a greenhouse tomato irrigation trial
+(`greenhouse.csv`, 49 rows: 3 irrigation regimes, fertilizer,
+collinear temp/humidity, yield, brix, harvest dates, plus a planted
+exact duplicate, 2 missing yields, and one 28.5 kg outlier against a
+dictionary range of 0–15), its `dictionary.md`, `case.json` (21
+contract fields including an intentionally unfillable
+`sponsor_notes`), and `task.md`. Running `--auto` on it produces:
+conservation `49 = 48 + 1`, yield-by-irrigation significant after
+Holm correction, temp/humidity VIF ≈ 7.5 recorded in diagnostics,
+sensitivity checks 3/4 robust (regression R² fragile under outlier
+exclusion: 0.265 → 0.686, disclosed), 11 charts, 18 graded
+conclusions, `VERIFY: PASS`, status `partial` solely for
+`sponsor_notes`. `samples/selftest.py` verifies on synthetic
+ground-truth cases: Concrete-shaped collinearity (VIF slag/ash
+> 1000) and log(age) screen, null-effect wording, empty-table
+partial delivery, the `response`/`response_time` substring trap,
+date-year provenance (2024/2025/2026 from the column only), GBK +
+SQLite + Chinese contract fields, DAG regression recovery to a
+single predictor (R²=0.994) with failure/recovery events logged,
+Iris-shaped classification (balanced accuracy 1.0), Wine-shaped BH
+correction (raw 4 → BH 2, true pair survives), tamper detection on
+an edited cleaned table, and byte-identical reruns.

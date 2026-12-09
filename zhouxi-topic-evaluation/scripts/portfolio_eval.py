@@ -1,0 +1,1080 @@
+#!/usr/bin/env python3
+"""Research-topic portfolio decision engine (zhouxi line).
+
+Distinct method: topics are treated as a *portfolio of bets*, not as
+rows in a weighted-score ledger. For every candidate topic the engine
+computes (a) novelty against the closest provided prior work with
+token-containment coverage and year provenance, (b) resource premises
+and numeric gaps, (c) a three-scenario expected value (EV) whose
+pessimistic loss is capped by explicit kill criteria, (d) milestone
+gates with observable kill/pivot thresholds, and (e) a portfolio
+selection under a resource budget with a diversification discount for
+correlated bets. Every topic ends in exactly one decision:
+advance / revise / abandon. There is no pending bucket.
+
+Pipeline (stdlib only):
+  auto   mine materials -> draft fill.tsv -> build full artifact set
+  init   same as auto (writes a contract-complete provisional set)
+  build  re-read the agent-edited flat fill.tsv, recompute, verify
+  verify recompute from delivered report.json and check invariants
+
+The agent edits exactly ONE flat file: <work-dir>/fill.tsv with lines
+  topic_id<TAB>field<TAB>value
+"""
+import argparse, csv, io, json, math, os, re, sys, zipfile
+from pathlib import Path
+
+# ---------------------------------------------------------------- text utils
+STOP = set("""the a an and or of to in for on with is are was were be been by at from as it its
+this that these those we our their they he she his her not no than then into over under between
+using used use via per each all any can could should would may might will shall do does did
+have has had having but if when while where which who whom what how why also more most other
+some such only own same so too very just about after before during out up down off again
+further once here there both few nor show shows result results study studies paper""".split())
+CJK = re.compile(r"[\u4e00-\u9fff]")
+YEAR_RE = re.compile(r"\b(19|20)\d{2}\b")
+NEG_CUES = ["不采用", "不涉及", "不使用", "未采用", "未使用", "并非", "不是新", "不提出",
+            "无创新", "仅复现", "只复现", "仅重复", "not novel", "no novelty", "does not propose",
+            "do not propose", "without proposing", "merely replicates", "only replicates",
+            "no new method", "not a new", "is not new", "未提出", "不做创新", "no innovation"]
+
+def stem(w):
+    for suf in ("ing", "edly", "ed", "ies", "es", "s"):
+        if len(w) > len(suf) + 3 and w.endswith(suf):
+            return w[: -len(suf)] + ("y" if suf == "ies" else "")
+    return w
+
+def latin_tokens(text):
+    """Word-boundary latin tokens (substring traps cannot fire: 'art'
+    never matches inside 'part', 'ai' never inside 'said')."""
+    out = []
+    for m in re.finditer(r"[A-Za-z][A-Za-z0-9\-]*", text or ""):
+        w = m.group(0).lower().strip("-")
+        if len(w) >= 2 and w not in STOP and stem(w) not in STOP:
+            out.append(stem(w))
+    return out
+
+def cjk_bigrams(text):
+    chars = [c for c in (text or "") if CJK.match(c)]
+    return [chars[i] + chars[i + 1] for i in range(len(chars) - 1)]
+
+def token_set(text):
+    return set(latin_tokens(text)) | set(cjk_bigrams(text))
+
+def para_token_set(text):
+    """Paraphrase signal: stemmed latin + CJK unigrams and bigrams."""
+    chars = [c for c in (text or "") if CJK.match(c)]
+    return set(latin_tokens(text)) | set(chars) | set(cjk_bigrams(text))
+
+def containment(needle, hay):
+    """Fraction of needle tokens present in hay token set (exact token
+    equality only — no substring matching anywhere in this engine)."""
+    if not needle:
+        return 0.0
+    return len(needle & hay) / len(needle)
+
+def split_sentences(text):
+    parts = re.split(r"(?<=[。！？；.!?;])\s*|\n+", text or "")
+    return [p.strip() for p in parts if p and len(p.strip()) >= 4]
+
+def has_negation(sentence):
+    s = (sentence or "").lower()
+    return any(c.lower() in s for c in NEG_CUES)
+
+def years_in(text):
+    return [int(m.group(0)) for m in YEAR_RE.finditer(text or "")]
+
+def first_year(text):
+    ys = years_in(text)
+    return min(ys) if ys else None
+
+def cue_hit(sentence, cues):
+    """Cue match with latin word boundaries; CJK cues match as phrases."""
+    s = sentence or ""
+    low = s.lower()
+    for c in cues:
+        if CJK.search(c):
+            if c in s:
+                return True
+        elif re.search(r"\b" + re.escape(c.lower()) + r"(?:s|es|ed|ing|d)?\b", low):
+            return True
+    return False
+
+# ---------------------------------------------------------------- file mining
+def read_text_file(path):
+    """Return (text, encoding_damaged). Damaged = high replacement /
+    control-char ratio after tolerant decoding; never crash."""
+    raw = Path(path).read_bytes()
+    damaged = False
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        text = raw.decode("utf-8", errors="replace")
+        damaged = True
+    if text:
+        bad = sum(1 for ch in text if ch == "\ufffd" or (ord(ch) < 9))
+        if bad / max(len(text), 1) > 0.02:
+            damaged = True
+    return text, damaged
+
+def pdf_text(path):
+    """Stdlib PDF text-layer extraction: literal + hex strings, TJ
+    spacing, UTF-16BE, simple ToUnicode bfchar. Scanned PDFs yield ''."""
+    raw = Path(path).read_bytes()
+    # ToUnicode bfchar map
+    cmap = {}
+    for m in re.finditer(rb"beginbfchar(.*?)endbfchar", raw, re.S):
+        for a, b in re.findall(rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", m.group(1)):
+            try:
+                cmap[int(a, 16)] = bytes.fromhex(b.decode()).decode("utf-16-be", "ignore")
+            except Exception:
+                pass
+    out = []
+    for m in re.finditer(rb"stream\r?\n(.*?)endstream", raw, re.S):
+        data = m.group(1)
+        try:
+            import zlib
+            data = zlib.decompress(data)
+        except Exception:
+            pass
+        s = data.decode("latin-1", "ignore")
+        for lit in re.findall(r"\((?:\\.|[^()\\])*)\)", s):
+            lit = lit.replace("\\(", "(").replace("\\)", ")").replace("\\\\", "\\")
+            lit = re.sub(r"\\([0-7]{1,3})", lambda mm: chr(int(mm.group(1), 8) & 0xFF), lit)
+            out.append(lit)
+        for hx in re.findall(r"<([0-9A-Fa-f]{4,})>", s):
+            try:
+                b = bytes.fromhex(hx)
+                if b.startswith(b"\xfe\xff"):
+                    out.append(b[2:].decode("utf-16-be", "ignore"))
+                elif cmap:
+                    txt = "".join(cmap.get(int.from_bytes(b[i:i+2], "big"), "")
+                                  for i in range(0, len(b) - 1, 2))
+                    if txt:
+                        out.append(txt)
+                elif all(32 <= c < 127 or c in (10, 13) for c in b):
+                    out.append(b.decode("latin-1"))
+            except Exception:
+                pass
+    text = "\n".join(out)
+    if text:
+        printable = sum(1 for c in text if c.isprintable() or c in "\n\t")
+        if printable / len(text) < 0.6:
+            return "", True
+    return text, False
+
+def docx_text(path):
+    try:
+        with zipfile.ZipFile(path) as z:
+            xml = z.read("word/document.xml").decode("utf-8", "ignore")
+        xml = re.sub(r"</w:p>", "\n", xml)
+        return re.sub(r"<[^>]+>", "", xml), False
+    except Exception:
+        return "", True
+
+def html_text(path):
+    t, d = read_text_file(path)
+    t = re.sub(r"(?is)<(script|style).*?</\1>", " ", t)
+    t = re.sub(r"<[^>]+>", " ", t)
+    return re.sub(r"\s+", " ", t), d
+
+def load_materials(case_path, exclude_dirs):
+    """Discover and read every material under the case directory."""
+    base = Path(case_path).resolve().parent
+    files, problems, damaged_files = [], [], []
+    texts = {}   # relpath -> text
+    for p in sorted(base.rglob("*")):
+        if not p.is_file():
+            continue
+        rp = str(p.resolve())
+        if any(rp.startswith(str(Path(d).resolve())) for d in exclude_dirs if d):
+            continue
+        rel = str(p.relative_to(base))
+        ext = p.suffix.lower()
+        try:
+            if ext in (".md", ".txt", ".csv", ".json", ".tsv", ".yaml", ".yml"):
+                if p.name == "case.json" and p.parent == base:
+                    t, d = read_text_file(p)
+                else:
+                    t, d = read_text_file(p)
+            elif ext == ".pdf":
+                t, d = pdf_text(p)
+            elif ext == ".docx":
+                t, d = docx_text(p)
+            elif ext in (".html", ".htm"):
+                t, d = html_text(p)
+            else:
+                problems.append(f"unsupported format skipped: {rel}")
+                continue
+        except Exception as e:
+            problems.append(f"unreadable file {rel}: {e}")
+            continue
+        if d:
+            damaged_files.append(rel)
+            problems.append(f"encoding damaged (tolerant decode used): {rel}")
+        texts[rel] = t
+        files.append(rel)
+    return texts, files, problems, damaged_files
+
+# ---------------------------------------------------------------- dimensions
+DIM_CUES = {
+    "task": ["task", "objective", "aim", "goal", "任务", "目标", "研究问题", "旨在"],
+    "method": ["method", "approach", "model", "algorithm", "propose", "framework", "方法", "模型", "算法", "提出", "框架", "采用"],
+    "data": ["data", "dataset", "sample", "cohort", "records", "数据", "样本", "数据集", "队列"],
+    "evaluation": ["evaluation", "metric", "accuracy", "auc", "measured", "评价", "指标", "评估", "准确率", "验证"],
+    "conclusion": ["results show", "conclusion", "findings", "improved", "结论", "结果表明", "发现", "显著"],
+}
+GENERIC = token_set("study research topic method data model analysis evaluation results paper work 研究 方法 数据 模型 分析 评估 结果 工作 课题 选题")
+
+def best_sentence(sentences, cues):
+    best, best_score = "", -1
+    for s in sentences:
+        sc = sum(1 for c in cues if cue_hit(s, [c]))
+        if sc > best_score:
+            best, best_score = s, sc
+    return best if best_score > 0 else ""
+
+def mine_records(texts):
+    """Split materials into source records (headed chunks, reference
+    entries, JSON array items, CSV rows)."""
+    records = []
+    for rel, text in texts.items():
+        if rel.endswith("case.json") or rel.endswith("task.md"):
+            # task.md may still carry a reference list; mine refs only
+            if rel.endswith("case.json"):
+                continue
+        if rel.endswith(".json"):
+            try:
+                obj = json.loads(text)
+            except Exception:
+                continue
+            items = obj if isinstance(obj, list) else obj.get("records") or obj.get("sources") or []
+            for it in items if isinstance(items, list) else []:
+                body = json.dumps(it, ensure_ascii=False) if not isinstance(it, str) else it
+                records.append((rel, body))
+            continue
+        if rel.endswith(".csv"):
+            try:
+                rows = list(csv.reader(io.StringIO(text)))
+                for r in rows[1:]:
+                    records.append((rel, " ".join(r)))
+            except Exception:
+                pass
+            continue
+        # headed chunks / reference entries
+        chunks = re.split(r"\n(?=#{1,4}\s)|\n(?=\[\d+\]\s*[A-Z\u4e00-\u9fff])", text)
+        for ch in chunks:
+            ch = ch.strip()
+            if len(ch) < 40:
+                continue
+            head = ch.splitlines()[0] if ch.splitlines() else ""
+            if rel.endswith("task.md") and not re.match(r"\[\d+\]", head):
+                continue
+            if re.match(r"#{1,4}\s*T\d+\b", head) or re.search(r"(candidate topics|选题|候选选题)", head, re.I):
+                continue
+            if re.search(r"(candidate|proposal|选题|候选|方案|task|任务说明)", head, re.I) and \
+               not re.search(r"(source|record|文献|参考|prior)", head, re.I):
+                continue
+            sents = split_sentences(ch)
+            dims = sum(1 for cues in DIM_CUES.values() if best_sentence(sents, cues))
+            if dims >= 3 or re.match(r"\[\d+\]", head) or re.match(r"#{1,4}\s*S\d+\b", head):
+                records.append((rel, ch))
+    out = []
+    for i, (rel, body) in enumerate(records, 1):
+        sents = split_sentences(body)
+        title = (body.splitlines()[0].strip("# ").strip() if body.splitlines() else f"record {i}")[:120]
+        out.append({
+            "id": f"S{i}", "source_file": rel, "title": title,
+            "year": first_year(body), "sentences": sents,
+            "dimensions": {d: best_sentence(sents, cues) for d, cues in DIM_CUES.items()},
+            "tokens": token_set(body), "para_tokens": para_token_set(body),
+            "body": body,
+        })
+    return out
+
+CN_NUM = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
+def mine_topics(case, texts):
+    topics = []
+    def add(tid, title, body):
+        body = (body or "").strip()
+        if not body and not title:
+            return
+        topics.append({"id": tid, "title": (title or body[:60]).strip(), "body": body or title})
+    for key in ("topics", "candidates", "candidate_topics", "proposals", "选题", "候选选题", "research_topics"):
+        v = case.get(key)
+        if isinstance(v, list):
+            for i, it in enumerate(v, 1):
+                if isinstance(it, dict):
+                    add(str(it.get("id") or f"T{i}"), it.get("title") or it.get("name") or "",
+                        " ".join(str(x) for x in it.values()))
+                else:
+                    add(f"T{i}", str(it)[:60], str(it))
+        elif isinstance(v, dict):
+            for k, val in v.items():
+                add(str(k), str(val)[:60] if isinstance(val, str) else str(k),
+                    val if isinstance(val, str) else json.dumps(val, ensure_ascii=False))
+    if topics:
+        return topics
+    # mine from materials: headings / numbered / Chinese-numeral items
+    for rel, text in texts.items():
+        if rel.endswith("case.json"):
+            continue
+        lines = text.splitlines()
+        i = 0
+        while i < len(lines):
+            ln = lines[i].strip()
+            m = re.match(r"#{1,4}\s*(?:选题|候选|方案|Topic|Candidate|Proposal)?\s*([A-Z]?\d+|[一二三四五六七八九十])?\s*[:：.\-]?\s*(.+)", ln, re.I)
+            is_head = ln.startswith("#") and (re.match(r"#{1,4}\s*T\d+\b", ln)
+                                              or re.search(r"(选题|候选|方案|topic|candidate|proposal)\s*([一二三四五六七八九十]|\d+)\s*[:：]", ln, re.I)
+                                              or re.search(r"#{1,4}\s*(选题|候选|方案)\s*[:：]\s*\S", ln))
+            is_item = re.match(r"(?:选题|候选|方案)\s*([一二三四五六七八九十]|\d+)\s*[:：]", ln)
+            if is_head or is_item:
+                title = re.sub(r"^#{1,4}\s*", "", ln)
+                title = re.sub(r"^(选题|候选|方案)\s*([一二三四五六七八九十]|\d+)\s*[:：]\s*", "", title)
+                body_lines = [ln]
+                j = i + 1
+                while j < len(lines) and not re.match(r"#{1,4}\s", lines[j].strip()) and \
+                      not re.match(r"(?:选题|候选|方案)\s*([一二三四五六七八九十]|\d+)\s*[:：]", lines[j].strip()):
+                    body_lines.append(lines[j]); j += 1
+                tid = f"T{len(topics)+1}"
+                mm = re.search(r"\b(T\d+)\b", ln)
+                if mm:
+                    tid = mm.group(1)
+                add(tid, title, "\n".join(body_lines))
+                i = j
+                continue
+            i += 1
+    # dedupe by title token overlap
+    seen, uniq = [], []
+    for t in topics:
+        ts = token_set(t["title"] + t["body"][:80])
+        if any(containment(ts, s) > 0.85 for s in seen):
+            continue
+        seen.append(ts); uniq.append(t)
+    return uniq
+
+# ---------------------------------------------------------------- sharpening
+SHARP_CUES = {
+    "object": ["object", "population", "cohort", "samples of", "研究对象", "对象是", "样本为", "针对"],
+    "variables": ["variable", "outcome", "endpoint", "measure", "变量", "结局", "指标为", "测量"],
+    "baseline": ["baseline", "compare against", "compared with", "versus", "vs.", "基线", "对照", "相比", "比较对象"],
+    "falsifiable": ["fails if", "falsif", "reject if", "below", "at least", "可证伪", "失败条件", "若未", "不低于", "至少"],
+}
+DELTA_CUES = ["novel", "new method", "new approach", "first to", "unlike existing", "propose a",
+              "创新", "新方法", "首次", "区别于", "不同于", "增量", "提出一种", "提出新的"]
+VALUE_CUES = {
+    "beneficiaries": ["patients", "clinicians", "users", "engineers", "farmers", "benefit", "受益", "患者", "用户", "工程师", "农户", "临床"],
+    "cost": ["cost", "burden", "loss", "waste", "误诊", "成本", "损失", "负担", "浪费", "效率低"],
+    "change": ["would enable", "would allow", "improve", "reduce", "可实现", "将使", "降低", "提高", "改善"],
+}
+
+def draft_topic(topic, records, constraint_sents):
+    sents = split_sentences(topic["body"])
+    sharp = {}
+    for f, cues in SHARP_CUES.items():
+        s = best_sentence(sents, cues)
+        if f == "baseline" and s and cue_hit(s, ["standard deviation", "标准差"]):
+            s = ""
+        sharp[f] = s
+    # delta: cue sentence, negation-aware
+    delta_sent, delta_negated, delta_grounded = "", False, False
+    for s in sents:
+        if cue_hit(s, DELTA_CUES):
+            if has_negation(s):
+                delta_negated = True
+                continue
+            delta_sent = s; delta_grounded = True; break
+    if not delta_sent and not delta_negated:
+        cand = [s for s in sents if s not in sharp.values() and len(s) > 20]
+        delta_sent = max(cand, key=len) if cand else ""
+    # novelty: containment of delta tokens in source sentences
+    dtok = token_set(delta_sent) - GENERIC
+    dpara = para_token_set(delta_sent) - GENERIC
+    closest = []
+    for r in records:
+        best_c, best_s, best_p = 0.0, "", 0.0
+        for s in r["sentences"]:
+            c = containment(dtok, token_set(s))
+            if c > best_c:
+                best_c, best_s = c, s
+            best_p = max(best_p, containment(dpara, para_token_set(s)))
+        overall = containment(token_set(topic["body"]) - GENERIC, r["tokens"])
+        closest.append({"source_id": r["id"], "title": r["title"], "year": r["year"],
+                        "source_file": r["source_file"], "delta_containment": round(best_c, 4),
+                        "para_containment": round(best_p, 4), "topic_containment": round(overall, 4),
+                        "covering_sentence": best_s})
+    closest.sort(key=lambda x: (-x["delta_containment"], -x["topic_containment"]))
+    closest = closest[:3]
+    covered = bool(closest and closest[0]["delta_containment"] >= 0.60)
+    possible = bool(closest and not covered and
+                    (closest[0]["delta_containment"] >= 0.45 or closest[0]["para_containment"] >= 0.50))
+    # delta type
+    if delta_negated or not delta_sent:
+        dtype = "none_found"
+    elif covered:
+        dtype = "none_found"
+    elif cue_hit(delta_sent, ["new question", "新问题", "首次提出问题"]):
+        dtype = "new_question"
+    elif cue_hit(delta_sent, ["apply", "transfer", "应用到", "迁移", "用于", "引入到"]):
+        dtype = "scenario_transfer"
+    elif cue_hit(delta_sent, ["combine", "结合", "组合", "融合"]):
+        dtype = "new_combination"
+    elif cue_hit(delta_sent, ["revise", "contradict", "修正", "推翻", "质疑"]):
+        dtype = "conclusion_revision"
+    else:
+        dtype = "new_method"
+    # premises
+    premises = draft_premises(topic, sents, constraint_sents)
+    # value
+    value = {k: best_sentence(sents, cues) for k, cues in VALUE_CUES.items()}
+    quantified = bool(value["cost"] and re.search(r"\d+(\.\d+)?\s*(%|percent|倍|万|亿|元|美元|hours|小时|天|个月)", value["cost"]))
+    return {"sharp": sharp, "delta_sentence": delta_sent, "delta_negated": delta_negated,
+            "delta_grounded": delta_grounded,
+            "delta_type": dtype, "closest": closest, "covered": covered, "possible_coverage": possible,
+            "premises": premises, "value": value, "cost_quantified": quantified}
+
+PREMISE_DEFS = {
+    "data_access": (["data", "dataset", "database", "registry", "数据", "数据集", "数据库", "登记库", "样本库"],
+                    ["available", "public", "download", "accessible", "可获取", "公开", "可下载", "已获批"],
+                    ["not open", "cannot obtain", "unavailable", "no access", "不对外开放", "无法获得", "不可获取", "未获批", "拒绝"]),
+    "compute": (["gpu", "compute", "cluster", "算力", "计算资源", "服务器"],
+                ["available", "allocated", "provided", "可用", "已分配", "提供"],
+                ["unavailable", "no gpu", "insufficient", "无算力", "算力不足", "不可用", "没有gpu", "无gpu"]),
+    "equipment": (["equipment", "instrument", "device", "设备", "仪器", "装置"],
+                  ["available", "installed", "可用", "已安装", "具备"],
+                  ["unavailable", "broken", "no equipment", "设备不可用", "无设备", "损坏"]),
+    "time_window": (["month", "deadline", "timeline", "时间", "期限", "个月", "周期"],
+                    ["within", "months available", "个月内", "周期充足", "window is", "窗口为", "周期为"],
+                    ["insufficient time", "时间不足", "来不及", "窗口已过"]),
+    "skills": (["team", "expertise", "skills", "团队", "技能", "人员"],
+               ["experienced", "expertise in", "具备", "熟悉", "有经验"],
+               ["no expertise", "lacks", "缺乏", "无相关经验", "不会"]),
+    "ethics_compliance": (["ethics", "approval", "consent", "伦理", "审批", "知情同意"],
+                          ["approved", "approval obtained", "已获批", "已通过", "not required", "无需审批", "不需要伦理"],
+                          ["not approved", "rejected", "未获批", "未通过", "被拒"]),
+    "budget": (["budget", "funding", "经费", "预算", "资金"],
+               ["funded", "budget allocated", "经费已落实", "预算充足", "budget is", "预算为"],
+               ["no funding", "unfunded", "无经费", "经费未落实", "预算不足"]),
+}
+def draft_premises(topic, topic_sents, constraint_sents):
+    ttokens = token_set(topic["body"]) - GENERIC
+    out = {}
+    all_sents = topic_sents + constraint_sents
+    for name, (type_cues, ok_cues, bad_cues) in PREMISE_DEFS.items():
+        status, evidence, note = "assumed", "", "not mentioned in materials; unverified assumption"
+        for s in all_sents:
+            if not cue_hit(s, type_cues):
+                continue
+            # resource-specific sentences bind only topics sharing a distinctive token,
+            # unless the sentence is in the topic's own body
+            in_topic = s in topic_sents
+            if not in_topic:
+                # bind only on >=2 distinctive tokens shared with the topic's
+                # own premise-mentioning sentences (one shared domain word,
+                # e.g. "aging", must not drag another topic's contradiction in)
+                premise_tokens = set()
+                for ts in topic_sents:
+                    if cue_hit(ts, type_cues):
+                        premise_tokens |= token_set(ts) - GENERIC
+                overlap = (token_set(s) - GENERIC) & premise_tokens
+                if len(overlap) < 2 and name in ("data_access", "compute", "equipment"):
+                    continue
+            if cue_hit(s, bad_cues):
+                status, evidence, note = "missing", s, "materials contradict availability"
+                break
+            if cue_hit(s, ok_cues):
+                status, evidence, note = "evidenced", s, "availability stated in materials"
+        out[name] = {"status": status, "evidence": evidence, "note": note,
+                     "verification": f"Confirm {name} in writing (access letter / allocation / approval) before milestone M1."}
+    return out
+
+def parse_number_near(text, cues):
+    for s in split_sentences(text):
+        if cue_hit(s, cues):
+            m = re.search(r"(\d[\d,]*\.?\d*)", s)
+            if m:
+                return float(m.group(1).replace(",", "")), s
+    return None, ""
+
+# ---------------------------------------------------------------- EV engine
+def compute_topic(tid, topic, d, fill):
+    def f(field, default=""):
+        return fill.get((tid, field), default)
+    sharp = {k: (f(k) or d["sharp"].get(k, "")) for k in SHARP_CUES}
+    gaps = [k for k, v in sharp.items() if not v]
+    testability = 5 if not gaps and re.search(r"\d|至少|不低于|below|at least", sharp["falsifiable"]) else \
+                  4 if not gaps else max(1, 4 - len(gaps))
+    dtype = f("delta_type") or d["delta_type"]
+    covered = d["covered"]
+    if f("covers_delta").lower() in ("false", "no", "0"):
+        covered = False
+    if f("covers_delta").lower() in ("true", "yes", "1"):
+        covered = True
+    # novelty 0-5
+    if not d["closest"]:
+        novelty = None
+    elif dtype == "none_found" or covered:
+        novelty = 0 if dtype == "none_found" and not d["delta_sentence"] else 1
+        if covered:
+            novelty = min(novelty, 1)
+    elif d["possible_coverage"]:
+        novelty = 2
+    else:
+        c0 = d["closest"][0]["delta_containment"]
+        novelty = 5 if c0 < 0.15 else 4 if c0 < 0.30 else 3 if c0 < 0.45 else 2
+        if dtype in ("scenario_transfer", "new_combination") and novelty > 3 and not f("nonobvious_argument"):
+            novelty = 3
+        if not d.get("delta_grounded") and not f("delta_statement"):
+            novelty = min(novelty, 2)  # no grounded delta claim in materials: novelty stays weak until agent grounds it
+    if f("novelty"):
+        try:
+            novelty = max(0, min(5, float(f("novelty"))))
+        except ValueError:
+            pass
+    # significance
+    val = d["value"]
+    sig = 2
+    if val["beneficiaries"]:
+        sig = 3
+        if val["cost"] or val["change"]:
+            sig = 4
+        if val["cost"] and d["cost_quantified"]:
+            sig = 5
+    if f("significance"):
+        try: sig = max(0, min(5, float(f("significance"))))
+        except ValueError: pass
+    # feasibility from premises (agent may override statuses in fill)
+    premises = {}
+    for name, p in d["premises"].items():
+        st = f(f"premise_{name}") or p["status"]
+        premises[name] = {**p, "status": st}
+    n_missing = sum(1 for p in premises.values() if p["status"] == "missing")
+    n_assumed = sum(1 for p in premises.values() if p["status"] == "assumed")
+    feas = 0 if n_missing >= 2 else 1 if n_missing == 1 else 5 if n_assumed == 0 else 4 if n_assumed <= 2 else 3
+    if f("feasibility"):
+        try: feas = max(0, min(5, float(f("feasibility"))))
+        except ValueError: pass
+    # risk: scoop / dead_end / method with numeric expected loss
+    risks = []
+    c0 = d["closest"][0]["delta_containment"] if d["closest"] else 0.0
+    scoop_p = 0.8 if covered else 0.6 if d["possible_coverage"] else 0.3 if c0 >= 0.3 else 0.15
+    risks.append({"type": "scoop", "probability": scoop_p, "impact": 4,
+                  "description": "closest prior work covers or scoops the delta",
+                  "mitigation": f("mitigation_scoop") or "Re-run coverage check against the closest source before M2; pivot delta if containment rises.",
+                  "trigger": "new source with delta containment >= 0.60 appears",
+                  "fallback": "pivot to the uncovered dimension or abandon at gate M2"})
+    dead_p = 0.85 if n_missing else 0.4 if n_assumed >= 3 else 0.2
+    risks.append({"type": "dead_end", "probability": dead_p, "impact": 5 if n_missing else 3,
+                  "description": "a required resource premise cannot be secured",
+                  "mitigation": f("mitigation_dead_end") or "Secure written premise confirmations at M1; kill criteria cap sunk cost.",
+                  "trigger": "M1 premise confirmation not obtained by its date",
+                  "fallback": "switch to the portfolio fallback topic"})
+    meth_p = 0.5 if gaps else 0.25
+    risks.append({"type": "method", "probability": meth_p, "impact": 3,
+                  "description": "baseline comparison fails to show the claimed effect",
+                  "mitigation": f("mitigation_method") or "Reproduce the baseline first (M2) before building the new method.",
+                  "trigger": "interim effect below the falsifiable threshold at M3",
+                  "fallback": "report the negative result as a conclusion revision or stop"})
+    for r in risks:
+        r["expected_loss"] = round(r["probability"] * r["impact"], 3)
+    risk_loss = sum(r["expected_loss"] for r in risks)
+    risk_manage = 5 if risk_loss < 1.5 else 4 if risk_loss < 2.5 else 3 if risk_loss < 3.5 else 2 if risk_loss < 5 else 1
+    extreme_risk = any(r["probability"] >= 0.8 and r["impact"] >= 5 for r in risks)
+    # resource cost (units: person-months-ish, transparent estimate)
+    cost = None
+    if f("resource_cost"):
+        try: cost = float(f("resource_cost"))
+        except ValueError: pass
+    if cost is None:
+        cost = round(2.0 + 0.5 * n_assumed + 1.0 * n_missing + (0.5 if gaps else 0.0), 2)
+    # scenario EV
+    nov = novelty if novelty is not None else 2.0
+    p_succ = 0.50 + 0.08 * (feas - 3) - 0.05 * risk_loss + 0.04 * (nov - 3)
+    if f("p_success"):
+        try: p_succ = float(f("p_success"))
+        except ValueError: pass
+    p_succ = max(0.05, min(0.90, p_succ))
+    value = sig * (1.0 + nov / 5.0)  # value-if-success on a 0..10 scale
+    kill_cap = 0.6  # kill criteria cap pessimistic loss at 60% of cost
+    scenarios = [
+        {"name": "optimistic", "probability": round(p_succ * 0.4, 4),
+         "payoff": round(value * 1.4 - cost * 0.8, 3), "basis": "effect exceeds threshold, premises land early"},
+        {"name": "base", "probability": round(p_succ * 0.6, 4),
+         "payoff": round(value - cost, 3), "basis": "effect meets threshold, premises land as assumed"},
+        {"name": "pessimistic", "probability": round(1 - p_succ, 4),
+         "payoff": round(-cost * kill_cap, 3), "basis": "killed at a milestone gate; loss capped by kill criteria"},
+    ]
+    ev = round(sum(s["probability"] * s["payoff"] for s in scenarios), 4)
+    ev_per_cost = round(ev / cost, 4) if cost else 0.0
+    # milestones + kill criteria
+    thr = sharp["falsifiable"] or "the pre-registered effect threshold (to be fixed at M1)"
+    milestones = [
+        {"gate": "M1", "name": "premise lock", "metric": "all missing/assumed premises confirmed in writing",
+         "threshold": "0 missing premises; assumed premises each have a named verifier",
+         "kill_criterion": "any premise still missing at M1 -> abandon or switch to fallback",
+         "kill_action": "abandon"},
+        {"gate": "M2", "name": "baseline reproduction", "metric": "baseline reproduced on the topic's data",
+         "threshold": "baseline metric within 10% of the closest prior work's reported value",
+         "kill_criterion": "baseline cannot be reproduced -> revise design before spending on the new method",
+         "kill_action": "revise"},
+        {"gate": "M3", "name": "interim effect", "metric": thr,
+         "threshold": "effect direction correct and >= 50% of the claimed threshold at interim",
+         "kill_criterion": "interim effect < 50% of threshold -> kill; sunk cost capped at the pessimistic scenario",
+         "kill_action": "abandon"},
+        {"gate": "M4", "name": "full evaluation", "metric": thr,
+         "threshold": "full falsifiable condition evaluated on held-out data",
+         "kill_criterion": "condition not met -> publish as conclusion revision or stop; do not extend silently",
+         "kill_action": "revise"},
+    ]
+    # decision: exactly one of advance / revise / abandon
+    reasons = []
+    if covered or dtype == "none_found":
+        decision = "abandon"; reasons.append("delta is covered by prior work or no delta is claimed (novelty provenance in closest-work table)")
+    elif n_missing >= 1:
+        decision = "abandon"; reasons.append("a required premise is contradicted/missing in the materials; EV cannot be realized as stated")
+    elif extreme_risk and ev <= 0:
+        decision = "abandon"; reasons.append("extreme risk (p>=0.8, impact>=5) with non-positive expected value")
+    elif gaps:
+        decision = "revise"; reasons.append(f"sharpened question incomplete: missing {', '.join(gaps)}")
+    elif ev <= 0:
+        decision = "revise"; reasons.append("expected value non-positive under current premises; redesign or cut cost before advancing")
+    elif n_assumed >= 3:
+        decision = "revise"; reasons.append("three or more unverified premises; lock premises at M1 first")
+    elif novelty is None:
+        decision = "revise"; reasons.append("no source records to judge novelty against; novelty is cannot_assess")
+    elif novelty <= 2:
+        decision = "revise"; reasons.append("novelty weak or possible coverage unresolved; strengthen or re-scope the delta")
+    else:
+        decision = "advance"; reasons.append("positive EV, no missing premise, novelty separated from closest work; proceed under milestone gates")
+    return {
+        "id": tid, "title": topic["title"], "sharpened_question": sharp, "sharpening_gaps": gaps,
+        "testability": testability, "delta_statement": f("delta_statement") or d["delta_sentence"],
+        "delta_type": dtype, "delta_negated": d["delta_negated"], "covered": covered,
+        "possible_coverage": d["possible_coverage"], "closest_prior_work": d["closest"],
+        "novelty": novelty, "novelty_status": "assessed" if novelty is not None else "cannot_assess",
+        "significance": sig, "value_case": {**d["value"], "cost_quantified": d["cost_quantified"]},
+        "feasibility": feas, "premises": premises, "risks": risks, "risk_loss": round(risk_loss, 3),
+        "risk_manageability": risk_manage, "extreme_risk": extreme_risk,
+        "resource_cost": cost, "p_success": round(p_succ, 4), "scenarios": scenarios,
+        "expected_value": ev, "ev_per_cost": ev_per_cost, "milestones": milestones,
+        "decision": decision, "decision_reasons": reasons,
+        "kill_criteria": [m["kill_criterion"] for m in milestones],
+    }
+
+def portfolio(topics, budget):
+    """Rank by EV per cost; select advance topics under budget with a
+    15% diversification discount for correlated bets (same closest
+    source + same delta type as an already-selected topic)."""
+    ranked = sorted(topics, key=lambda t: (-t["ev_per_cost"], -t["expected_value"], t["id"]))
+    for i, t in enumerate(ranked, 1):
+        t["rank"] = i
+    selected, spent, seen_keys = [], 0.0, set()
+    for t in ranked:
+        adj_ev = t["expected_value"]
+        key = (t["closest_prior_work"][0]["source_id"] if t["closest_prior_work"] else None, t["delta_type"])
+        corr = key in seen_keys and key[0] is not None
+        if corr:
+            adj_ev = round(adj_ev * 0.85, 4)
+        t["portfolio_adjusted_ev"] = adj_ev
+        t["correlated_with_selected"] = bool(corr)
+        if t["decision"] == "advance" and spent + t["resource_cost"] <= budget:
+            selected.append(t["id"]); spent += t["resource_cost"]; seen_keys.add(key)
+            t["portfolio_status"] = "selected"
+        elif t["decision"] == "advance":
+            t["portfolio_status"] = "advance_but_over_budget"
+        elif t["decision"] == "revise":
+            t["portfolio_status"] = "hold_for_revision"
+        else:
+            t["portfolio_status"] = "excluded_abandoned"
+    fallback = next((t["id"] for t in ranked if t["decision"] == "advance" and t["id"] not in selected), None) or \
+               next((t["id"] for t in ranked if t["decision"] == "revise"), None)
+    return {"ranking": [t["id"] for t in ranked], "budget": budget, "budget_spent": round(spent, 2),
+            "selected": selected, "fallback_topic": fallback,
+            "note": "selection = advance topics in EV-per-cost order until the resource budget is exhausted; "
+                    "correlated bets (same closest source and delta type) carry a 15% EV discount in portfolio_adjusted_ev"}
+
+# ---------------------------------------------------------------- contract
+ALIASES = {
+    "topic_evaluations": ["选题评估", "评估结果", "topics", "evaluations"], "ranking": ["排名", "排序", "rank"],
+    "novelty_assessment": ["新颖性评估", "创新点判定", "创新性评估", "novelty", "innovation_claims", "创新点识别"],
+    "feasibility_assessment": ["可行性评估", "可行性结论", "可行性核查", "feasibility", "premise_checks"],
+    "risk_registers": ["风险登记", "风险", "risks"], "decision_summary": ["决策结论", "决策摘要", "推荐结论", "结论", "decision"],
+    "research_gaps": ["研究空白", "空白", "gaps"], "uncertainties": ["不确定性", "uncertainty"],
+    "evidence_matrix": ["证据矩阵", "证据表", "evidence"], "comparison": ["比较矩阵", "已有工作比较", "差异对照", "prior_work_comparison"],
+    "question_decomposition": ["问题拆解", "研究问题拆解", "sharpened_questions", "问题定义"],
+    "search_scope": ["检索范围", "检索协议", "search_protocol", "证据范围"],
+    "conflicting_evidence": ["冲突证据", "冲突"], "status": ["状态"],
+    "portfolio": ["组合", "选题组合", "portfolio_selection"], "expected_value": ["期望值", "情景期望值", "scenario_ev"],
+    "milestones": ["里程碑", "milestone_plan"], "kill_criteria": ["杀死标准", "终止标准", "kill"],
+    "alternatives": ["备选方案", "备选"], "decision_rationale": ["决策依据", "依据"],
+    "value_case": ["价值论证", "价值", "重要性"], "evidence_chain": ["证据链"],
+    "resource_gaps": ["资源缺口", "资源", "premises"], "scenarios": ["情景", "情景分析"],
+    "recommendation": ["推荐", "推进建议"], "conclusions": ["综合结论"],
+}
+def norm_key(s):
+    s = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", str(s))
+    return re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "_", s.lower()).strip("_")
+
+def fill_contract(case, facts):
+    fields = []
+    oc = case.get("output_contract") or case.get("contract") or {}
+    if isinstance(oc, dict):
+        fields = oc.get("fields") or oc.get("required") or list(oc.keys())
+    elif isinstance(oc, list):
+        fields = oc
+    if not fields:
+        fields = ["topic_evaluations", "ranking", "novelty_assessment", "feasibility_assessment",
+                  "risk_registers", "decision_summary", "research_gaps", "uncertainties", "status"]
+    alias_to_fact = {}
+    for fact, names in ALIASES.items():
+        alias_to_fact[norm_key(fact)] = fact
+        for n in names:
+            alias_to_fact[norm_key(n)] = fact
+    result, unfilled = {}, []
+    for fld in fields:
+        nf = norm_key(fld)
+        if nf in facts:
+            result[fld] = facts[nf]; continue
+        if nf in alias_to_fact and alias_to_fact[nf] in facts:
+            result[fld] = facts[alias_to_fact[nf]]; continue
+        # token-overlap fallback (CJK bigrams + latin tokens)
+        ftok = token_set(str(fld))
+        best, best_sc = None, 0.0
+        for fk, fv in facts.items():
+            sc = containment(ftok, token_set(fk.replace("_", " ")))
+            if sc > best_sc:
+                best, best_sc = fv, sc
+        if best is not None and best_sc >= 0.5:
+            result[fld] = best
+        else:
+            result[fld] = None; unfilled.append(fld)
+    return result, unfilled, fields
+
+# ---------------------------------------------------------------- pipeline
+def parse_fill(path):
+    fill = {}
+    if path and Path(path).exists():
+        for ln in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+            if not ln.strip() or ln.startswith("#"):
+                continue
+            parts = ln.split("\t")
+            if len(parts) >= 3:
+                fill[(parts[0].strip(), parts[1].strip())] = "\t".join(parts[2:]).strip()
+    return fill
+
+def write_fill(path, topics, drafts, existing):
+    lines = ["# fill.tsv — the ONLY file the agent edits. Format: topic_id<TAB>field<TAB>value",
+             "# Fields: object variables baseline falsifiable delta_statement delta_type covers_delta",
+             "#         nonobvious_argument novelty significance feasibility p_success resource_cost",
+             "#         premise_<name> (evidenced|assumed|missing) mitigation_scoop mitigation_dead_end mitigation_method",
+             "# Empty value = keep the mechanical draft. Delete a MISSING marker by supplying the value."]
+    for t, d in zip(topics, drafts):
+        tid = t["id"]
+        lines.append(f"# --- {tid}: {t['title']}")
+        for fld in ("object", "variables", "baseline", "falsifiable"):
+            v = existing.get((tid, fld), d["sharp"].get(fld, ""))
+            if not v:
+                lines.append(f"# MISSING {tid}.{fld}: sharpen from materials, then fill the next line")
+            lines.append(f"{tid}\t{fld}\t{v}")
+        dv = existing.get((tid, "delta_statement"), d["delta_sentence"] if d.get("delta_grounded") else "")
+        if not dv:
+            lines.append(f"# MISSING {tid}.delta_statement: no grounded delta claim in materials; state the delta or leave empty (novelty stays capped)")
+        lines.append(f"{tid}\tdelta_statement\t{dv}")
+        lines.append(f"{tid}\tdelta_type\t{existing.get((tid,'delta_type'), d['delta_type'])}")
+        lines.append(f"{tid}\tcovers_delta\t{existing.get((tid,'covers_delta'), str(d['covered']).lower())}")
+        for name, p in d["premises"].items():
+            lines.append(f"{tid}\tpremise_{name}\t{existing.get((tid,'premise_'+name), p['status'])}")
+    Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+def find_conflicts_and_gaps(records):
+    conflicts, gaps = [], []
+    for r in records:
+        for s in r["sentences"]:
+            if cue_hit(s, ["limitation", "future work", "remains", "open question", "局限", "未来工作", "仍未", "尚待", "空白"]):
+                gaps.append({"gap": s, "source_id": r["id"], "source_file": r["source_file"]})
+    for i, a in enumerate(records):
+        for b in records[i + 1:]:
+            shared = (a["tokens"] & b["tokens"]) - GENERIC
+            if len(shared) < 3:
+                continue
+            pos = ["improved", "significantly", "优于", "显著提高", "outperform"]
+            neg = ["no difference", "no significant", "did not significantly", "not significant", "无显著差异", "未见差异", "无显著"]
+            pa = any(cue_hit(s, pos) and not cue_hit(s, neg) for s in a["sentences"])
+            na = any(cue_hit(s, neg) for s in a["sentences"])
+            pb = any(cue_hit(s, pos) and not cue_hit(s, neg) for s in b["sentences"])
+            nb = any(cue_hit(s, neg) for s in b["sentences"])
+            if (pa and nb) or (pb and na):
+                conflicts.append({"source_a": a["id"], "source_b": b["id"],
+                                  "conflict": "opposite-polarity conclusions on shared claims",
+                                  "shared_terms": sorted(shared)[:8],
+                                  "resolution_basis": "prefer the larger / more direct source; both are reported, neither is hidden"})
+    return conflicts, gaps[:10]
+
+def mine_search_scope(texts):
+    scope = {"databases": [], "queries": [], "screening": {}, "statement": ""}
+    blob = "\n".join(texts.values())
+    for db in ("PubMed", "Scopus", "Web of Science", "CNKI", "知网", "IEEE", "Embase", "arXiv"):
+        if db.lower() in blob.lower():
+            scope["databases"].append(db)
+    for m in re.finditer(r'query\s*["“]([^"”]{3,120})["”]|检索式[:：]\s*([^\n]{3,120})', blob, re.I):
+        scope["queries"].append((m.group(1) or m.group(2)).strip())
+    for key, pats in (("identified", [r"identified\s+([\d,]+)", r"检出\s*([\d,]+)"]),
+                      ("screened", [r"screened\s+([\d,]+)", r"初筛\s*([\d,]+)", r"筛选\s*([\d,]+)"]),
+                      ("included", [r"included\s+([\d,]+)", r"纳入\s*([\d,]+)"])):
+        for s in split_sentences(blob):
+            if cue_hit(s, ["search", "screen", "检索", "筛选", "protocol", "协议"]):
+                m = next((re.search(p, s, re.I) for p in pats if re.search(p, s, re.I)), None)
+                if m:
+                    scope["screening"][key] = int(m.group(1).replace(",", "")); break
+    scope["statement"] = ("Novelty is judged only against the provided records; "
+                          "'not found' means not found in this scope, never 'does not exist'.")
+    return scope
+
+def build_all(case_path, out_dir, work_dir, fill_path=None):
+    case_path, out_dir, work_dir = Path(case_path), Path(out_dir), Path(work_dir)
+    out_dir.mkdir(parents=True, exist_ok=True); work_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        case = json.loads(case_path.read_text(encoding="utf-8", errors="replace"))
+    except Exception as e:
+        case = {"case_id": "UNKNOWN", "_case_error": str(e)}
+    case_id = str(case.get("case_id") or case.get("id") or "UNKNOWN")
+    texts, files, problems, damaged = load_materials(case_path, [out_dir, work_dir])
+    if case.get("_case_error"):
+        problems.append(f"case.json unreadable: {case['_case_error']}")
+    records = mine_records(texts)
+    topics = mine_topics(case, texts)
+    constraint_sents = []
+    for rel, text in texts.items():
+        if "constraint" in rel.lower() or "约束" in rel:
+            constraint_sents += split_sentences(text)
+    if not constraint_sents:
+        for text in texts.values():
+            constraint_sents += [s for s in split_sentences(text)
+                                 if cue_hit(s, ["constraint", "约束", "scenario", "场景", "budget", "预算"])]
+    drafts = [draft_topic(t, records, constraint_sents) for t in topics]
+    fill_file = Path(fill_path) if fill_path else work_dir / "fill.tsv"
+    existing = parse_fill(fill_file)
+    write_fill(fill_file, topics, drafts, existing)
+    fill = parse_fill(fill_file)
+    computed = [compute_topic(t["id"], t, d, fill) for t, d in zip(topics, drafts)]
+    # budget: parse from constraints, else default = sum of advance costs (no artificial scarcity) capped
+    budget = None
+    for s in constraint_sents:
+        m = re.search(r"(?:budget|预算)[^\d]{0,20}(\d[\d,]*\.?\d*)", s, re.I)
+        if m:
+            budget = float(m.group(1).replace(",", "")); break
+    if budget is None:
+        adv = [t for t in computed if t["decision"] == "advance"]
+        budget = round(sum(t["resource_cost"] for t in adv), 2) if adv else round(sum(t["resource_cost"] for t in computed), 2)
+        budget_note = "no explicit budget in materials; budget set to the summed cost of advance topics (selection not budget-bound)"
+    else:
+        budget_note = "budget parsed from constraint materials"
+    pf = portfolio(computed, budget)
+    pf["budget_note"] = budget_note
+    conflicts, gaps = find_conflicts_and_gaps(records)
+    scope = mine_search_scope(texts)
+    counts = {"topics_total": len(computed),
+              "advance": sum(1 for t in computed if t["decision"] == "advance"),
+              "revise": sum(1 for t in computed if t["decision"] == "revise"),
+              "abandon": sum(1 for t in computed if t["decision"] == "abandon")}
+    partial_reasons = []
+    if not topics:
+        partial_reasons.append("no candidate topics found in case or materials")
+    if not records:
+        partial_reasons.append("no source records mined; novelty cannot_assess for every topic")
+    if damaged:
+        partial_reasons.append(f"encoding-damaged materials mined tolerantly: {damaged}")
+    missing = []
+    for t in computed:
+        for g in t["sharpening_gaps"]:
+            missing.append(f"MISSING {t['id']}.{g}: sharpen from materials in fill.tsv")
+        if t["novelty"] is None:
+            missing.append(f"MISSING {t['id']}.novelty: no source records to compare against")
+        if t["possible_coverage"]:
+            missing.append(f"MISSING {t['id']}.coverage_review: possible delta coverage needs agent review (set covers_delta in fill.tsv)")
+    status = "partial" if (partial_reasons or problems and not computed) else "completed"
+    facts = {
+        "topic_evaluations": computed, "ranking": pf["ranking"], "portfolio": pf,
+        "novelty_assessment": [{"id": t["id"], "novelty": t["novelty"], "status": t["novelty_status"],
+                                "delta_type": t["delta_type"], "covered": t["covered"],
+                                "closest_prior_work": t["closest_prior_work"]} for t in computed],
+        "feasibility_assessment": [{"id": t["id"], "feasibility": t["feasibility"], "premises": t["premises"]} for t in computed],
+        "resource_gaps": [{"id": t["id"], "missing_premises": [k for k, v in t["premises"].items() if v["status"] == "missing"],
+                           "assumed_premises": [k for k, v in t["premises"].items() if v["status"] == "assumed"],
+                           "resource_cost": t["resource_cost"]} for t in computed],
+        "risk_registers": [{"id": t["id"], "risks": t["risks"], "risk_loss": t["risk_loss"], "extreme_risk": t["extreme_risk"]} for t in computed],
+        "expected_value": [{"id": t["id"], "expected_value": t["expected_value"], "ev_per_cost": t["ev_per_cost"],
+                            "p_success": t["p_success"], "scenarios": t["scenarios"]} for t in computed],
+        "scenarios": [{"id": t["id"], "scenarios": t["scenarios"]} for t in computed],
+        "milestones": [{"id": t["id"], "milestones": t["milestones"]} for t in computed],
+        "kill_criteria": [{"id": t["id"], "kill_criteria": t["kill_criteria"]} for t in computed],
+        "decision_summary": {"counts": counts, "portfolio": pf,
+                             "decisions": [{"id": t["id"], "decision": t["decision"], "reasons": t["decision_reasons"],
+                                            "portfolio_status": t["portfolio_status"]} for t in computed]},
+        "decision_rationale": [{"id": t["id"], "decision": t["decision"], "reasons": t["decision_reasons"],
+                                "expected_value": t["expected_value"], "rank": t.get("rank")} for t in computed],
+        "recommendation": {"selected": pf["selected"], "fallback_topic": pf["fallback_topic"],
+                           "advance": [t["id"] for t in computed if t["decision"] == "advance"],
+                           "revise": [t["id"] for t in computed if t["decision"] == "revise"],
+                           "abandon": [t["id"] for t in computed if t["decision"] == "abandon"]},
+        "alternatives": {"fallback_topic": pf["fallback_topic"], "ranking": pf["ranking"],
+                         "note": "if a selected topic is killed at a gate, fall back in ranking order among advance topics"},
+        "research_gaps": gaps, "conflicting_evidence": conflicts,
+        "evidence_matrix": [{"id": r["id"], "title": r["title"], "year": r["year"], "source_file": r["source_file"],
+                             "dimensions": r["dimensions"]} for r in records],
+        "comparison": [{"id": t["id"], "closest_prior_work": t["closest_prior_work"],
+                        "delta_statement": t["delta_statement"], "delta_type": t["delta_type"]} for t in computed],
+        "question_decomposition": [{"id": t["id"], "sharpened_question": t["sharpened_question"],
+                                    "gaps": t["sharpening_gaps"]} for t in computed],
+        "search_scope": scope,
+        "value_case": [{"id": t["id"], "significance": t["significance"], "value_case": t["value_case"]} for t in computed],
+        "evidence_chain": [{"id": t["id"], "chain": [f"novelty={t['novelty']} via closest-work containment",
+                                                     f"feasibility={t['feasibility']} via premise statuses",
+                                                     f"EV={t['expected_value']} via scenario probabilities",
+                                                     f"decision={t['decision']}"]} for t in computed],
+        "uncertainties": {"partial_reasons": partial_reasons, "problems": problems,
+                          "cannot_assess": [t["id"] for t in computed if t["novelty"] is None],
+                          "possible_coverage_unreviewed": [t["id"] for t in computed if t["possible_coverage"]],
+                          "scope_statement": scope["statement"]},
+        "conclusions": [{"id": t["id"], "decision": t["decision"], "reasons": t["decision_reasons"]} for t in computed],
+        "status": status,
+    }
+    result, unfilled, fields = fill_contract(case, facts)
+    if unfilled:
+        status = "partial"
+        facts["status"] = status
+        result, unfilled, fields = fill_contract(case, facts)
+    result_out = {"case_id": case_id, **result, "status": status,
+                  "unfilled_contract_fields": unfilled, "disposition_counts": counts,
+                  "problems": problems, "sources": files}
+    report = {"case_id": case_id, "status": status, "topics": computed, "portfolio": pf,
+              "records": facts["evidence_matrix"], "conflicts": conflicts, "gaps": gaps,
+              "search_scope": scope, "counts": counts, "missing": missing,
+              "partial_reasons": partial_reasons, "problems": problems, "contract_fields": fields}
+    (out_dir / "result.json").write_text(json.dumps(result_out, ensure_ascii=False, indent=2), encoding="utf-8")
+    (out_dir / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+    (out_dir / "portfolio_report.md").write_text(render_report(report), encoding="utf-8")
+    (out_dir / "evidence_matrix.md").write_text(render_evidence(report), encoding="utf-8")
+    (out_dir / "milestone_plan.md").write_text(render_milestones(report), encoding="utf-8")
+    return report, result_out, missing, fill_file
+
+def render_report(r):
+    lines = [f"# Topic portfolio decision — {r['case_id']}", "",
+             f"Status: **{r['status']}**. Scope: {r['search_scope']['statement']}", "",
+             "| rank | topic | decision | novelty | feasibility | EV | EV/cost | portfolio |",
+             "|---|---|---|---|---|---|---|---|"]
+    for t in sorted(r["topics"], key=lambda x: x.get("rank", 99)):
+        lines.append(f"| {t.get('rank','-')} | {t['id']} {t['title'][:40]} | {t['decision']} | {t['novelty']} | "
+                     f"{t['feasibility']} | {t['expected_value']} | {t['ev_per_cost']} | {t['portfolio_status']} |")
+    lines += ["", "## Decisions (every topic has exactly one; no pending bucket)"]
+    for t in r["topics"]:
+        lines.append(f"- **{t['id']} → {t['decision']}**: {'; '.join(t['decision_reasons'])}")
+    lines += ["", "## Portfolio", f"Budget {r['portfolio']['budget']} ({r['portfolio']['budget_note']}); "
+              f"spent {r['portfolio']['budget_spent']}; selected {r['portfolio']['selected']}; "
+              f"fallback {r['portfolio']['fallback_topic']}.", "",
+              "## Scenario expected values"]
+    for t in r["topics"]:
+        sc = "; ".join(f"{s['name']} p={s['probability']} payoff={s['payoff']}" for s in t["scenarios"])
+        lines.append(f"- {t['id']}: EV={t['expected_value']} (p_success={t['p_success']}, cost={t['resource_cost']}); {sc}")
+    lines += ["", "## Uncertainties"]
+    for p in r["partial_reasons"] + r["problems"]:
+        lines.append(f"- {p}")
+    return "\n".join(lines) + "\n"
+
+def render_evidence(r):
+    lines = ["# Evidence matrix (provided records only)", "",
+             "| id | year | title | task | method | data | evaluation | conclusion |",
+             "|---|---|---|---|---|---|---|---|"]
+    for rec in r["records"]:
+        d = rec["dimensions"]
+        cell = lambda x: (x or "—").replace("|", "/")[:80]
+        lines.append(f"| {rec['id']} | {rec['year'] or '—'} | {rec['title'][:50]} | {cell(d['task'])} | {cell(d['method'])} | {cell(d['data'])} | {cell(d['evaluation'])} | {cell(d['conclusion'])} |")
+    lines += ["", "## Closest prior work per topic (delta containment, year provenance)"]
+    for t in r["topics"]:
+        for c in t["closest_prior_work"]:
+            lines.append(f"- {t['id']} vs {c['source_id']} ({c['year'] or 'year n/a'}, {c['source_file']}): "
+                         f"delta_containment={c['delta_containment']}, para={c['para_containment']}; "
+                         f"covering sentence: {c['covering_sentence'][:140]}")
+    return "\n".join(lines) + "\n"
+
+def render_milestones(r):
+    lines = ["# Milestone gates and kill criteria", ""]
+    for t in r["topics"]:
+        lines.append(f"## {t['id']} {t['title'][:60]} — decision: {t['decision']}")
+        for m in t["milestones"]:
+            lines.append(f"- **{m['gate']} {m['name']}**: metric = {m['metric']}; threshold = {m['threshold']}; "
+                         f"kill criterion = {m['kill_criterion']} (action: {m['kill_action']})")
+    return "\n".join(lines) + "\n"
+
+def verify(out_dir, case_path):
+    out_dir = Path(out_dir)
+    checks = []
+    def chk(name, ok, detail=""):
+        checks.append((name, bool(ok), detail))
+    try:
+        result = json.loads((out_dir / "result.json").read_text(encoding="utf-8"))
+        report = json.loads((out_dir / "report.json").read_text(encoding="utf-8"))
+    except Exception as e:
+        print(f"FAIL load artifacts: {e}"); return 1
+    chk("case_id present", bool(result.get("case_id")))
+    fields = report.get("contract_fields", [])
+    chk("all contract fields present", all(f in result for f in fields),
+        f"missing={[f for f in fields if f not in result]}")
+    unfilled = result.get("unfilled_contract_fields", [])
+    chk("unfilled fields are null", all(result.get(f) is None for f in unfilled))
+    chk("status honest (unfilled=>partial)", not unfilled or result.get("status") == "partial")
+    topics = report.get("topics", [])
+    counts = report.get("counts", {})
+    chk("disposition conserved", counts.get("advance", 0) + counts.get("revise", 0) + counts.get("abandon", 0) == counts.get("topics_total", -1) == len(topics),
+        str(counts))
+    chk("every topic has a decision", all(t.get("decision") in ("advance", "revise", "abandon") for t in topics))
+    chk("every topic has milestones+kill criteria", all(t.get("milestones") and t.get("kill_criteria") for t in topics))
+    ok_ev = True
+    for t in topics:
+        ev = round(sum(s["probability"] * s["payoff"] for s in t["scenarios"]), 4)
+        if abs(ev - t["expected_value"]) > 0.01:
+            ok_ev = False
+        ps = sum(s["probability"] for s in t["scenarios"])
+        if abs(ps - 1.0) > 0.01:
+            ok_ev = False
+    chk("EV recomputes and scenario probabilities sum to 1", ok_ev)
+    ranked = sorted(topics, key=lambda x: (-x["ev_per_cost"], -x["expected_value"], x["id"]))
+    chk("ranking recomputes", [t["id"] for t in ranked] == report.get("portfolio", {}).get("ranking"))
+    chk("selected are advance topics within budget",
+        all(next(t for t in topics if t["id"] == sid)["decision"] == "advance" for sid in report.get("portfolio", {}).get("selected", [])) and
+        report.get("portfolio", {}).get("budget_spent", 0) <= report.get("portfolio", {}).get("budget", 0) + 1e-9)
+    chk("abandoned topics not selected",
+        not (set(report.get("portfolio", {}).get("selected", [])) & {t["id"] for t in topics if t["decision"] == "abandon"}))
+    chk("markdown artifacts exist", all((out_dir / f).exists() for f in ("portfolio_report.md", "evidence_matrix.md", "milestone_plan.md")))
+    fails = 0
+    for name, ok, detail in checks:
+        print(f"{'PASS' if ok else 'FAIL'} {name}" + (f" [{detail}]" if detail and not ok else ""))
+        fails += 0 if ok else 1
+    print("SELF_CHECK: " + ("PASS" if fails == 0 else "FAIL"))
+    return 0 if fails == 0 else 1
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("mode", choices=["auto", "init", "build", "run", "verify"])
+    ap.add_argument("--case", default="/input/case.json")
+    ap.add_argument("--out-dir", default="/app/output")
+    ap.add_argument("--work-dir", default="/app/work")
+    ap.add_argument("--fill", default=None)
+    a = ap.parse_args(argv)
+    if a.mode == "verify":
+        return verify(a.out_dir, a.case)
+    report, result, missing, fill_file = build_all(a.case, a.out_dir, a.work_dir, a.fill)
+    print(f"{a.mode}: case_id={report['case_id']} records={len(report['records'])} topics={len(report['topics'])} "
+          f"advance={report['counts']['advance']} revise={report['counts']['revise']} abandon={report['counts']['abandon']} "
+          f"status={report['status']} unfilled={result['unfilled_contract_fields']} problems={len(report['problems'])}")
+    for t in sorted(report["topics"], key=lambda x: x.get("rank", 99)):
+        print(f"{t['id']}: rank={t.get('rank')} decision={t['decision']} EV={t['expected_value']} "
+              f"novelty={t['novelty']} feasibility={t['feasibility']} portfolio={t['portfolio_status']}")
+    for m in missing:
+        print(m)
+    print(f"fill file (agent edits only this): {fill_file}")
+    rc = verify(a.out_dir, a.case)
+    return rc
+
+if __name__ == "__main__":
+    sys.exit(main())

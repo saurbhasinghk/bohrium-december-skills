@@ -1,0 +1,118 @@
+{
+  "case_id": "sample-zhouxi-auto-classification",
+  "task": "Organize the supplied research library into a hierarchy, classify each item, plan placement and renaming, resolve duplicates and versions, build a searchable index, and answer search questions from the library only.",
+  "output_contract": [
+    "case_id",
+    "status",
+    "summary",
+    "taxonomy_tree",
+    "inventory",
+    "classification",
+    "placement_plan",
+    "duplicates_and_versions",
+    "conflicts",
+    "search_results",
+    "index",
+    "uncertainties",
+    "change_log",
+    "journal_submission_id"
+  ],
+  "questions": [
+    "Which items discuss sonar mapping with autonomous underwater vehicles?",
+    "Which items discuss lithium-ion battery cathodes?",
+    "Which items discuss quantum gravity?"
+  ],
+  "taxonomy": {
+    "mode": "multi_label",
+    "categories": [
+      {
+        "id": "marine-robotics",
+        "label": "Marine Robotics",
+        "definition": "Autonomous underwater vehicles, gliders, sonar mapping and ocean survey robotics.",
+        "inclusion": [
+          "autonomous underwater vehicle",
+          "underwater glider",
+          "sonar",
+          "seabed",
+          "bathymetry",
+          "ocean sampling"
+        ],
+        "exclusion": [
+          "lithium-ion battery cathode"
+        ],
+        "positive_examples": [
+          "Autonomous Underwater Vehicle Sonar Mapping of Seabed Terrain"
+        ],
+        "negative_examples": [
+          "Nickel-Rich Cathode Materials for Lithium-Ion Batteries"
+        ],
+        "boundary_rule": "Vehicle/sonar evidence central; battery-only papers excluded."
+      },
+      {
+        "id": "battery-materials",
+        "label": "Battery Materials",
+        "definition": "Battery cathode/anode materials, electrolytes and energy storage chemistry.",
+        "inclusion": [
+          "cathode",
+          "lithium-ion battery",
+          "battery",
+          "electrolyte",
+          "anode"
+        ],
+        "exclusion": [
+          "underwater glider"
+        ],
+        "positive_examples": [
+          "Nickel-Rich Cathode Materials for Lithium-Ion Batteries"
+        ],
+        "negative_examples": [
+          "Underwater Glider Propulsion Without Batteries"
+        ],
+        "boundary_rule": "Battery material evidence central; propulsion without batteries excluded."
+      },
+      {
+        "id": "clinical-nutrition",
+        "label": "Clinical Nutrition",
+        "definition": "Human diet, nutrition trials and clinical outcomes.",
+        "inclusion": [
+          "diet",
+          "nutrition",
+          "glycemic",
+          "diabetes",
+          "randomized trial",
+          "patients"
+        ],
+        "exclusion": [
+          "animal model"
+        ],
+        "positive_examples": [
+          "Mediterranean Diet and Glycemic Control in Adults with Diabetes"
+        ],
+        "negative_examples": [
+          "Particle Tracking in Turbulent Ocean Currents"
+        ],
+        "boundary_rule": "Human clinical nutrition evidence required."
+      },
+      {
+        "id": "marine-ecology",
+        "label": "Marine Ecology",
+        "definition": "Ocean currents, larval dispersal, coastal wetlands and marine ecosystems.",
+        "inclusion": [
+          "ocean currents",
+          "larval dispersal",
+          "particle tracking",
+          "coastal wetlands",
+          "marine ecology"
+        ],
+        "exclusion": [],
+        "positive_examples": [
+          "Particle Tracking in Turbulent Ocean Currents for Larval Dispersal"
+        ],
+        "negative_examples": [
+          "Nickel-Rich Cathode Materials"
+        ],
+        "boundary_rule": "Ecological ocean process evidence central."
+      }
+    ]
+  }
+}

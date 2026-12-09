@@ -1,0 +1,14 @@
+{
+  "case_id": "worked-example-perovskite",
+  "output_contract": [
+    "experiment_plan",
+    "evidence_and_risks",
+    "confirmation_items",
+    "recommended_parameters",
+    "key_parameters",
+    "parameter_advice",
+    "search_strategy",
+    "stopping_criteria",
+    "cost_estimate"
+  ]
+}

@@ -1,0 +1,985 @@
+[
+  {
+    "id": "C01",
+    "kind": "cleaning",
+    "claim": "清洗按声明规则执行：共 49 行入、48 行保留，排除 1 行（精确重复）；IQR 异常与字典范围违规只标记不删除，缺失值保留并在各分析步用完整案例。",
+    "numbers": {
+      "rows_in": 49,
+      "rows_cleaned": 48,
+      "excluded": 1,
+      "n_anomaly_records": 4
+    },
+    "method": "DUP_EXACT removal + IQR/range flagging",
+    "method_rationale": "精确重复删除、异常标记保留，避免静默丢数据；守恒 rows_in = rows_cleaned + excluded 逐表成立。",
+    "traceability": {
+      "event_seqs": [
+        9
+      ],
+      "recompute": "re-run notebook_runner.py --auto on the same /input; numbers derive from artifacts listed in result.json"
+    },
+    "grade_basis": {
+      "conservation_ok": true
+    },
+    "strength_grade": "moderate",
+    "grade_factors": {
+      "conservation_ok": true
+    },
+    "what_would_change": "原始记录复核可改变描述性结论的细节。",
+    "interpretation": {
+      "magnitude_band": null,
+      "direct_answer": "清洗按声明规则执行：共 49 行入、48 行保留，排除 1 行（精确重复）；IQR 异常与字典范围违规只标记不删除，缺失值保留并在各分析步用完整案例。",
+      "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
+    },
+    "supporting_charts": [],
+    "context_charts": []
+  },
+  {
+    "id": "C02",
+    "kind": "descriptive",
+    "claim": "fertilizer_kg：n=48，均值 98.90625，中位数 96.95，SD 17.043242，IQR 异常 0 个（缺失 0）。",
+    "numbers": {
+      "column": "fertilizer_kg",
+      "n": 48,
+      "mean": 98.90625,
+      "median": 96.95,
+      "sd": 17.043242,
+      "n_iqr_outliers": 0,
+      "n_missing": 0
+    },
+    "method": "descriptive statistics",
+    "method_rationale": "分布形状（偏度/Jarque-Bera）决定后续检验族选择，见 assumptions。",
+    "traceability": {
+      "event_seqs": [
+        13
+      ],
+      "recompute": "re-run notebook_runner.py --auto on the same /input; numbers derive from artifacts listed in result.json"
+    },
+    "grade_basis": {
+      "n": 48
+    },
+    "strength_grade": "moderate",
+    "grade_factors": {
+      "n": 48
+    },
+    "what_would_change": "原始记录复核可改变描述性结论的细节。",
+    "interpretation": {
+      "magnitude_band": null,
+      "direct_answer": "fertilizer_kg：n=48，均值 98.90625，中位数 96.95，SD 17.043242，IQR 异常 0 个（缺失 0）。",
+      "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
+    },
+    "supporting_charts": [
+      "heatmap_corr",
+      "class_scatter"
+    ],
+    "context_charts": [
+      "hist_fertilizer_kg"
+    ]
+  },
+  {
+    "id": "C03",
+    "kind": "descriptive",
+    "claim": "temp_c：n=48，均值 24.428125，中位数 24.37，SD 1.86567，IQR 异常 0 个（缺失 0）。",
+    "numbers": {
+      "column": "temp_c",
+      "n": 48,
+      "mean": 24.428125,
+      "median": 24.37,
+      "sd": 1.86567,
+      "n_iqr_outliers": 0,
+      "n_missing": 0
+    },
+    "method": "descriptive statistics",
+    "method_rationale": "分布形状（偏度/Jarque-Bera）决定后续检验族选择，见 assumptions。",
+    "traceability": {
+      "event_seqs": [
+        13
+      ],
+      "recompute": "re-run notebook_runner.py --auto on the same /input; numbers derive from artifacts listed in result.json"
+    },
+    "grade_basis": {
+      "n": 48
+    },
+    "strength_grade": "moderate",
+    "grade_factors": {
+      "n": 48
+    },
+    "what_would_change": "原始记录复核可改变描述性结论的细节。",
+    "interpretation": {
+      "magnitude_band": null,
+      "direct_answer": "temp_c：n=48，均值 24.428125，中位数 24.37，SD 1.86567，IQR 异常 0 个（缺失 0）。",
+      "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
+    },
+    "supporting_charts": [
+      "scatter_top_pair",
+      "heatmap_corr"
+    ],
+    "context_charts": [
+      "hist_temp_c"
+    ]
+  },
+  {
+    "id": "C04",
+    "kind": "descriptive",
+    "claim": "humidity_pct：n=48，均值 55.950208，中位数 55.825，SD 3.172983，IQR 异常 0 个（缺失 0）。",
+    "numbers": {
+      "column": "humidity_pct",
+      "n": 48,
+      "mean": 55.950208,
+      "median": 55.825,
+      "sd": 3.172983,
+      "n_iqr_outliers": 0,
+      "n_missing": 0
+    },
+    "method": "descriptive statistics",
+    "method_rationale": "分布形状（偏度/Jarque-Bera）决定后续检验族选择，见 assumptions。",
+    "traceability": {
+      "event_seqs": [
+        13
+      ],
+      "recompute": "re-run notebook_runner.py --auto on the same /input; numbers derive from artifacts listed in result.json"
+    },
+    "grade_basis": {
+      "n": 48
+    },
+    "strength_grade": "moderate",
+    "grade_factors": {
+      "n": 48
+    },
+    "what_would_change": "原始记录复核可改变描述性结论的细节。",
+    "interpretation": {
+      "magnitude_band": null,
+      "direct_answer": "humidity_pct：n=48，均值 55.950208，中位数 55.825，SD 3.172983，IQR 异常 0 个（缺失 0）。",
+      "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
+    },
+    "supporting_charts": [
+      "scatter_top_pair",
+      "heatmap_corr"
+    ],
+    "context_charts": [
+      "hist_humidity_pct"
+    ]
+  },
+  {
+    "id": "C05",
+    "kind": "group_comparison",
+    "claim": "未检测到 fertilizer_kg 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.02032）。这是“未检测到”，不是“无效应”的证明。",
+    "numbers": {
+      "variable": "fertilizer_kg",
+      "grouping": "irrigation",
+      "test": "One-way ANOVA",
+      "p_value": 0.63008093,
+      "p_holm": 1.0,
+      "effect_size_name": "eta-squared",
+      "effect_size": 0.02032,
+      "estimate": null,
+      "ci95": null,
+      "groups": {
+        "drip": {
+          "n": 16,
+          "mean": 101.4375,
+          "median": 97.65
+        },
+        "sprinkler": {
+          "n": 16,
+          "mean": 99.60625,
+          "median": 96.95
+        },
+        "flood": {
+          "n": 16,
+          "mean": 95.675,
+          "median": 84.2
+        }
+      },
+      "significant_holm": false
+    },
+    "method": "One-way ANOVA",
+    "method_rationale": "分布启发式通过，用单因素 ANOVA；方差齐性 Brown-Forsythe p=0.42192521。",
+    "traceability": {
+      "event_seqs": [
+        17
+      ],
+      "recompute": "re-run notebook_runner.py --auto on the same /input; numbers derive from artifacts listed in result.json"
+    },
+    "grade_basis": {
+      "adjusted_significant": false,
+      "raw_significant": false
+    },
+    "strength_grade": "weak",
+    "grade_factors": {
+      "adjusted_significant": false,
+      "raw_significant": false
+    },
+    "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。",
+    "interpretation": {
+      "magnitude_band": "small",
+      "direct_answer": "未检测到 fertilizer_kg 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.02032）。这是“未检测到”，不是“无效应”的证明。",
+      "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
+    },
+    "supporting_charts": [
+      "heatmap_corr",
+      "class_scatter"
+    ],
+    "context_charts": [
+      "hist_fertilizer_kg"
+    ]
+  },
+  {
+    "id": "C06",
+    "kind": "group_comparison",
+    "claim": "未检测到 temp_c 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.000704）。这是“未检测到”，不是“无效应”的证明。",
+    "numbers": {
+      "variable": "temp_c",
+      "grouping": "irrigation",
+      "test": "One-way ANOVA",
+      "p_value": 0.98427527,
+      "p_holm": 1.0,
+      "effect_size_name": "eta-squared",
+      "effect_size": 0.000704,
+      "estimate": null,
+      "ci95": null,
+      "groups": {
+        "drip": {
+          "n": 16,
+          "mean": 24.368125,
+          "median": 24.405
+        },
+        "sprinkler": {
+          "n": 16,
+          "mean": 24.488125,
+          "median": 24.525
+        },
+        "flood": {
+          "n": 16,
+          "mean": 24.428125,
+          "median": 24.37
+        }
+      },
+      "significant_holm": false
+    },
+    "method": "One-way ANOVA",
+    "method_rationale": "分布启发式通过，用单因素 ANOVA；方差齐性 Brown-Forsythe p=0.98110149。",
+    "traceability": {
+      "event_seqs": [
+        17
+      ],
+      "recompute": "re-run notebook_runner.py --auto on the same /input; numbers derive from artifacts listed in result.json"
+    },
+    "grade_basis": {
+      "adjusted_significant": false,
+      "raw_significant": false
+    },
+    "strength_grade": "weak",
+    "grade_factors": {
+      "adjusted_significant": false,
+      "raw_significant": false
+    },
+    "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。",
+    "interpretation": {
+      "magnitude_band": "negligible",
+      "direct_answer": "未检测到 temp_c 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.000704）。这是“未检测到”，不是“无效应”的证明。",
+      "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
+    },
+    "supporting_charts": [
+      "scatter_top_pair",
+      "heatmap_corr"
+    ],
+    "context_charts": [
+      "hist_temp_c"
+    ]
+  },
+  {
+    "id": "C07",
+    "kind": "group_comparison",
+    "claim": "未检测到 humidity_pct 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.003513）。这是“未检测到”，不是“无效应”的证明。",
+    "numbers": {
+      "variable": "humidity_pct",
+      "grouping": "irrigation",
+      "test": "One-way ANOVA",
+      "p_value": 0.92386785,
+      "p_holm": 1.0,
+      "effect_size_name": "eta-squared",
+      "effect_size": 0.003513,
+      "estimate": null,
+      "ci95": null,
+      "groups": {
+        "drip": {
+          "n": 16,
+          "mean": 55.893125,
+          "median": 55.815
+        },
+        "sprinkler": {
+          "n": 16,
+          "mean": 56.20125,
+          "median": 55.875
+        },
+        "flood": {
+          "n": 16,
+          "mean": 55.75625,
+          "median": 56.03
+        }
+      },
+      "significant_holm": false
+    },
+    "method": "One-way ANOVA",
+    "method_rationale": "分布启发式通过，用单因素 ANOVA；方差齐性 Brown-Forsythe p=0.86098241。",
+    "traceability": {
+      "event_seqs": [
+        17
+      ],
+      "recompute": "re-run notebook_runner.py --auto on the same /input; numbers derive from artifacts listed in result.json"
+    },
+    "grade_basis": {
+      "adjusted_significant": false,
+      "raw_significant": false
+    },
+    "strength_grade": "weak",
+    "grade_factors": {
+      "adjusted_significant": false,
+      "raw_significant": false
+    },
+    "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。",
+    "interpretation": {
+      "magnitude_band": "negligible",
+      "direct_answer": "未检测到 humidity_pct 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.003513）。这是“未检测到”，不是“无效应”的证明。",
+      "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
+    },
+    "supporting_charts": [
+      "scatter_top_pair",
+      "heatmap_corr"
+    ],
+    "context_charts": [
+      "hist_humidity_pct"
+    ]
+  },
+  {
+    "id": "C08",
+    "kind": "group_comparison",
+    "claim": "yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。差异大小以效应量与 CI 为准，不等同于因果效应。",
+    "numbers": {
+      "variable": "yield_kg",
+      "grouping": "irrigation",
+      "test": "Kruskal-Wallis",
+      "p_value": 2e-08,
+      "p_holm": 8e-08,
+      "effect_size_name": "epsilon-squared",
+      "effect_size": 0.792056,
+      "estimate": null,
+      "ci95": null,
+      "groups": {
+        "drip": {
+          "n": 16,
+          "mean": 9.515,
+          "median": 8.43
+        },
+        "sprinkler": {
+          "n": 15,
+          "mean": 6.992,
+          "median": 6.89
+        },
+        "flood": {
+          "n": 15,
+          "mean": 5.701333,
+          "median": 5.71
+        }
+      },
+      "significant_holm": true
+    },
+    "method": "Kruskal-Wallis",
+    "method_rationale": "分布启发式未通过，用 Kruskal-Wallis 秩检验；方差齐性 Brown-Forsythe p=0.43084719。",
+    "traceability": {
+      "event_seqs": [
+        17
+      ],
+      "recompute": "re-run notebook_runner.py --auto on the same /input; numbers derive from artifacts listed in result.json"
+    },
+    "grade_basis": {
+      "adjusted_significant": true,
+      "raw_significant": true
+    },
+    "strength_grade": "strong",
+    "grade_factors": {
+      "adjusted_significant": true,
+      "raw_significant": true
+    },
+    "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。",
+    "interpretation": {
+      "magnitude_band": "large",
+      "direct_answer": "yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。差异大小以效应量与 CI 为准，不等同于因果效应。",
+      "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
+    },
+    "supporting_charts": [
+      "box_group",
+      "errorbar_group",
+      "heatmap_corr",
+      "residuals",
+      "trend_line"
+    ],
+    "context_charts": [
+      "hist_yield_kg"
+    ]
+  },
+  {
+    "id": "C09",
+    "kind": "group_comparison",
+    "claim": "brix 在 irrigation 各组间存在统计学差异（One-way ANOVA，Holm 校正 p=5e-08，eta-squared=0.551717）。差异大小以效应量与 CI 为准，不等同于因果效应。",
+    "numbers": {
+      "variable": "brix",
+      "grouping": "irrigation",
+      "test": "One-way ANOVA",
+      "p_value": 1e-08,
+      "p_holm": 5e-08,
+      "effect_size_name": "eta-squared",
+      "effect_size": 0.551717,
+      "estimate": null,
+      "ci95": null,
+      "groups": {
+        "drip": {
+          "n": 16,
+          "mean": 4.739375,
+          "median": 4.77
+        },
+        "sprinkler": {
+          "n": 16,
+          "mean": 4.588125,
+          "median": 4.62
+        },
+        "flood": {
+          "n": 16,
+          "mean": 4.130625,
+          "median": 4.075
+        }
+      },
+      "significant_holm": true
+    },
+    "method": "One-way ANOVA",
+    "method_rationale": "分布启发式通过，用单因素 ANOVA；方差齐性 Brown-Forsythe p=0.77304803。",
+    "traceability": {
+      "event_seqs": [
+        17
+      ],
+      "recompute": "re-run notebook_runner.py --auto on the same /input; numbers derive from artifacts listed in result.json"
+    },
+    "grade_basis": {
+      "adjusted_significant": true,
+      "raw_significant": true
+    },
+    "strength_grade": "strong",
+    "grade_factors": {
+      "adjusted_significant": true,
+      "raw_significant": true
+    },
+    "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。",
+    "interpretation": {
+      "magnitude_band": "large",
+      "direct_answer": "brix 在 irrigation 各组间存在统计学差异（One-way ANOVA，Holm 校正 p=5e-08，eta-squared=0.551717）。差异大小以效应量与 CI 为准，不等同于因果效应。",
+      "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
+    },
+    "supporting_charts": [
+      "heatmap_corr",
+      "class_scatter"
+    ],
+    "context_charts": []
+  },
+  {
+    "id": "C10",
+    "kind": "correlation",
+    "claim": "temp_c 与 humidity_pct：Spearman ρ=-0.938662（95% CI [-0.965336, -0.892584]，n=48），BH 校正后仍显著（q=0.0）。相关不等于因果。",
+    "numbers": {
+      "x": "temp_c",
+      "y": "humidity_pct",
+      "spearman_rho": -0.938662,
+      "ci95": [
+        -0.965336,
+        -0.892584
+      ],
+      "n": 48,
+      "p_value": 0.0,
+      "q_bh": 0.0,
+      "pearson_r": -0.930276,
+      "significant_bh": true
+    },
+    "method": "Spearman (BH-adjusted family)",
+    "method_rationale": "秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。",
+    "traceability": {
+      "event_seqs": [
+        19
+      ],
+      "recompute": "re-run notebook_runner.py --auto on the same /input; numbers derive from artifacts listed in result.json"
+    },
+    "grade_basis": {
+      "adjusted_significant": true,
+      "raw_significant": true
+    },
+    "strength_grade": "strong",
+    "grade_factors": {
+      "adjusted_significant": true,
+      "raw_significant": true
+    },
+    "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。",
+    "interpretation": {
+      "magnitude_band": "strong",
+      "direct_answer": "temp_c 与 humidity_pct：Spearman ρ=-0.938662（95% CI [-0.965336, -0.892584]，n=48），BH 校正后仍显著（q=0.0）。相关不等于因果。",
+      "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
+    },
+    "supporting_charts": [
+      "scatter_top_pair",
+      "heatmap_corr"
+    ],
+    "context_charts": [
+      "hist_temp_c",
+      "hist_humidity_pct"
+    ]
+  },
+  {
+    "id": "C11",
+    "kind": "correlation",
+    "claim": "yield_kg 与 brix：Spearman ρ=0.815742（95% CI [0.68848, 0.894271]，n=46），BH 校正后仍显著（q=0.0）。相关不等于因果。",
+    "numbers": {
+      "x": "yield_kg",
+      "y": "brix",
+      "spearman_rho": 0.815742,
+      "ci95": [
+        0.68848,
+        0.894271
+      ],
+      "n": 46,
+      "p_value": 0.0,
+      "q_bh": 0.0,
+      "pearson_r": 0.418209,
+      "significant_bh": true
+    },
+    "method": "Spearman (BH-adjusted family)",
+    "method_rationale": "秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。",
+    "traceability": {
+      "event_seqs": [
+        19
+      ],
+      "recompute": "re-run notebook_runner.py --auto on the same /input; numbers derive from artifacts listed in result.json"
+    },
+    "grade_basis": {
+      "adjusted_significant": true,
+      "raw_significant": true
+    },
+    "strength_grade": "strong",
+    "grade_factors": {
+      "adjusted_significant": true,
+      "raw_significant": true
+    },
+    "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。",
+    "interpretation": {
+      "magnitude_band": "strong",
+      "direct_answer": "yield_kg 与 brix：Spearman ρ=0.815742（95% CI [0.68848, 0.894271]，n=46），BH 校正后仍显著（q=0.0）。相关不等于因果。",
+      "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
+    },
+    "supporting_charts": [
+      "box_group",
+      "errorbar_group",
+      "heatmap_corr",
+      "residuals",
+      "class_scatter",
+      "trend_line"
+    ],
+    "context_charts": [
+      "hist_yield_kg"
+    ]
+  },
+  {
+    "id": "C12",
+    "kind": "correlation",
+    "claim": "fertilizer_kg 与 yield_kg：Spearman ρ=0.328604（95% CI [0.04234, 0.565009]，n=46），仅原始 p 显著、BH 校正后不显著（q=0.0858934）。相关不等于因果。",
+    "numbers": {
+      "x": "fertilizer_kg",
+      "y": "yield_kg",
+      "spearman_rho": 0.328604,
+      "ci95": [
+        0.04234,
+        0.565009
+      ],
+      "n": 46,
+      "p_value": 0.02576802,
+      "q_bh": 0.0858934,
+      "pearson_r": 0.272373,
+      "significant_bh": false
+    },
+    "method": "Spearman (BH-adjusted family)",
+    "method_rationale": "秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。",
+    "traceability": {
+      "event_seqs": [
+        19
+      ],
+      "recompute": "re-run notebook_runner.py --auto on the same /input; numbers derive from artifacts listed in result.json"
+    },
+    "grade_basis": {
+      "adjusted_significant": false,
+      "raw_significant": true
+    },
+    "strength_grade": "weak",
+    "grade_factors": {
+      "adjusted_significant": false,
+      "raw_significant": true
+    },
+    "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。",
+    "interpretation": {
+      "magnitude_band": "weak",
+      "direct_answer": "fertilizer_kg 与 yield_kg：Spearman ρ=0.328604（95% CI [0.04234, 0.565009]，n=46），仅原始 p 显著、BH 校正后不显著（q=0.0858934）。相关不等于因果。",
+      "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
+    },
+    "supporting_charts": [
+      "box_group",
+      "errorbar_group",
+      "heatmap_corr",
+      "residuals",
+      "class_scatter",
+      "trend_line"
+    ],
+    "context_charts": [
+      "hist_fertilizer_kg",
+      "hist_yield_kg"
+    ]
+  },
+  {
+    "id": "C13",
+    "kind": "correlation",
+    "claim": "fertilizer_kg 与 temp_c：Spearman ρ=-0.264962（95% CI [-0.510656, 0.020739]，n=48），未检测到显著相关（q=0.17189598）。相关不等于因果。",
+    "numbers": {
+      "x": "fertilizer_kg",
+      "y": "temp_c",
+      "spearman_rho": -0.264962,
+      "ci95": [
+        -0.510656,
+        0.020739
+      ],
+      "n": 48,
+      "p_value": 0.06875839,
+      "q_bh": 0.17189598,
+      "pearson_r": -0.211385,
+      "significant_bh": false
+    },
+    "method": "Spearman (BH-adjusted family)",
+    "method_rationale": "秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。",
+    "traceability": {
+      "event_seqs": [
+        19
+      ],
+      "recompute": "re-run notebook_runner.py --auto on the same /input; numbers derive from artifacts listed in result.json"
+    },
+    "grade_basis": {
+      "adjusted_significant": false,
+      "raw_significant": false
+    },
+    "strength_grade": "weak",
+    "grade_factors": {
+      "adjusted_significant": false,
+      "raw_significant": false
+    },
+    "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。",
+    "interpretation": {
+      "magnitude_band": "weak",
+      "direct_answer": "fertilizer_kg 与 temp_c：Spearman ρ=-0.264962（95% CI [-0.510656, 0.020739]，n=48），未检测到显著相关（q=0.17189598）。相关不等于因果。",
+      "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
+    },
+    "supporting_charts": [
+      "scatter_top_pair",
+      "heatmap_corr",
+      "class_scatter"
+    ],
+    "context_charts": [
+      "hist_fertilizer_kg",
+      "hist_temp_c"
+    ]
+  },
+  {
+    "id": "C14",
+    "kind": "correlation",
+    "claim": "fertilizer_kg 与 humidity_pct：Spearman ρ=0.214646（95% CI [-0.074007, 0.470114]，n=48），未检测到显著相关（q=0.26660573）。相关不等于因果。",
+    "numbers": {
+      "x": "fertilizer_kg",
+      "y": "humidity_pct",
+      "spearman_rho": 0.214646,
+      "ci95": [
+        -0.074007,
+        0.470114
+      ],
+      "n": 48,
+      "p_value": 0.14290701,
+      "q_bh": 0.26660573,
+      "pearson_r": 0.184652,
+      "significant_bh": false
+    },
+    "method": "Spearman (BH-adjusted family)",
+    "method_rationale": "秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。",
+    "traceability": {
+      "event_seqs": [
+        19
+      ],
+      "recompute": "re-run notebook_runner.py --auto on the same /input; numbers derive from artifacts listed in result.json"
+    },
+    "grade_basis": {
+      "adjusted_significant": false,
+      "raw_significant": false
+    },
+    "strength_grade": "weak",
+    "grade_factors": {
+      "adjusted_significant": false,
+      "raw_significant": false
+    },
+    "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。",
+    "interpretation": {
+      "magnitude_band": "weak",
+      "direct_answer": "fertilizer_kg 与 humidity_pct：Spearman ρ=0.214646（95% CI [-0.074007, 0.470114]，n=48），未检测到显著相关（q=0.26660573）。相关不等于因果。",
+      "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
+    },
+    "supporting_charts": [
+      "scatter_top_pair",
+      "heatmap_corr",
+      "class_scatter"
+    ],
+    "context_charts": [
+      "hist_fertilizer_kg",
+      "hist_humidity_pct"
+    ]
+  },
+  {
+    "id": "C15",
+    "kind": "correlation",
+    "claim": "fertilizer_kg 与 brix：Spearman ρ=0.20607（95% CI [-0.082925, 0.463094]，n=48），未检测到显著相关（q=0.26660573）。相关不等于因果。",
+    "numbers": {
+      "x": "fertilizer_kg",
+      "y": "brix",
+      "spearman_rho": 0.20607,
+      "ci95": [
+        -0.082925,
+        0.463094
+      ],
+      "n": 48,
+      "p_value": 0.15996344,
+      "q_bh": 0.26660573,
+      "pearson_r": 0.177169,
+      "significant_bh": false
+    },
+    "method": "Spearman (BH-adjusted family)",
+    "method_rationale": "秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。",
+    "traceability": {
+      "event_seqs": [
+        19
+      ],
+      "recompute": "re-run notebook_runner.py --auto on the same /input; numbers derive from artifacts listed in result.json"
+    },
+    "grade_basis": {
+      "adjusted_significant": false,
+      "raw_significant": false
+    },
+    "strength_grade": "weak",
+    "grade_factors": {
+      "adjusted_significant": false,
+      "raw_significant": false
+    },
+    "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。",
+    "interpretation": {
+      "magnitude_band": "weak",
+      "direct_answer": "fertilizer_kg 与 brix：Spearman ρ=0.20607（95% CI [-0.082925, 0.463094]，n=48），未检测到显著相关（q=0.26660573）。相关不等于因果。",
+      "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
+    },
+    "supporting_charts": [
+      "heatmap_corr",
+      "class_scatter"
+    ],
+    "context_charts": [
+      "hist_fertilizer_kg"
+    ]
+  },
+  {
+    "id": "C16",
+    "kind": "regression",
+    "claim": "以 yield_kg 为因变量的 ridge_1 回归：R²=0.265167（调整 R²=0.193476，CV RMSE=3.203248，n=46）；VIF 标记共线性：无；Cook 影响点 1 个；Breusch-Pagan p=0.25406037。",
+    "numbers": {
+      "target": "yield_kg",
+      "model": "ridge_1",
+      "r2": 0.265167,
+      "adj_r2": 0.193476,
+      "rmse": 2.865358,
+      "n": 46,
+      "coefficients": [
+        {
+          "predictor": "fertilizer_kg",
+          "coef": 0.037886,
+          "se": 0.027573,
+          "t": 1.37403,
+          "p_value": 0.17689804
+        },
+        {
+          "predictor": "brix",
+          "coef": 3.466653,
+          "se": 1.251564,
+          "t": 2.769857,
+          "p_value": 0.00838715
+        },
+        {
+          "predictor": "temp_c",
+          "coef": -0.896554,
+          "se": 0.653071,
+          "t": -1.372826,
+          "p_value": 0.17726908
+        },
+        {
+          "predictor": "humidity_pct",
+          "coef": -0.64292,
+          "se": 0.386228,
+          "t": -1.664614,
+          "p_value": 0.10361506
+        }
+      ],
+      "vif_flagged": {},
+      "n_influential": 1,
+      "breusch_pagan": {
+        "lm": 5.341031,
+        "p_value": 0.25406037
+      },
+      "log_transform_screen": []
+    },
+    "method": "ridge_1 selected by 5-fold CV among OLS/ridge",
+    "method_rationale": "CV 在 OLS 与岭回归间选模，共线性时自动降级到岭回归；VIF/Cook/BP 诊断随结论交付。",
+    "traceability": {
+      "event_seqs": [
+        21
+      ],
+      "recompute": "re-run notebook_runner.py --auto on the same /input; numbers derive from artifacts listed in result.json"
+    },
+    "grade_basis": {
+      "r2": 0.265167
+    },
+    "strength_grade": "weak",
+    "grade_factors": {
+      "r2": 0.265167,
+      "recovered": false
+    },
+    "what_would_change": "外部验证集或更贴合的函数形式（如对数变换）可改变 R² 档位。",
+    "interpretation": {
+      "magnitude_band": "weak fit",
+      "direct_answer": "以 yield_kg 为因变量的 ridge_1 回归：R²=0.265167（调整 R²=0.193476，CV RMSE=3.203248，n=46）；VIF 标记共线性：无；Cook 影响点 1 个；Breusch-Pagan p=0.25406037。",
+      "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
+    },
+    "supporting_charts": [
+      "box_group",
+      "errorbar_group",
+      "heatmap_corr",
+      "residuals",
+      "trend_line"
+    ],
+    "context_charts": [
+      "hist_yield_kg"
+    ]
+  },
+  {
+    "id": "C17",
+    "kind": "classification",
+    "claim": "irrigation 分类（centroid，分层 5 折 CV）：平衡准确率 0.541667，准确率 0.541667（n=48，类别 ['drip', 'flood', 'sprinkler']）；最判别特征 brix。",
+    "numbers": {
+      "target": "irrigation",
+      "model": "centroid",
+      "balanced_accuracy": 0.541667,
+      "accuracy": 0.541667,
+      "n": 48,
+      "classes": [
+        "drip",
+        "flood",
+        "sprinkler"
+      ],
+      "feature_ranking": [
+        {
+          "feature": "brix",
+          "f_statistic": 27.691524
+        },
+        {
+          "feature": "fertilizer_kg",
+          "f_statistic": 0.466681
+        },
+        {
+          "feature": "humidity_pct",
+          "f_statistic": 0.079326
+        },
+        {
+          "feature": "temp_c",
+          "f_statistic": 0.015855
+        }
+      ]
+    },
+    "method": "stratified 5-fold CV among centroid/kNN/GNB",
+    "method_rationale": "分层 CV 保证每折类别比例；平衡准确率避免多数类掩盖少数类失败。",
+    "traceability": {
+      "event_seqs": [
+        23
+      ],
+      "recompute": "re-run notebook_runner.py --auto on the same /input; numbers derive from artifacts listed in result.json"
+    },
+    "grade_basis": {
+      "balanced_accuracy": 0.541667
+    },
+    "strength_grade": "weak",
+    "grade_factors": {
+      "balanced_accuracy": 0.541667
+    },
+    "what_would_change": "独立测试集或更多少数类样本可改变可信档位。",
+    "interpretation": {
+      "magnitude_band": "poor",
+      "direct_answer": "irrigation 分类（centroid，分层 5 折 CV）：平衡准确率 0.541667，准确率 0.541667（n=48，类别 ['drip', 'flood', 'sprinkler']）；最判别特征 brix。",
+      "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
+    },
+    "supporting_charts": [
+      "box_group",
+      "errorbar_group",
+      "class_scatter"
+    ],
+    "context_charts": []
+  },
+  {
+    "id": "C18",
+    "kind": "time_trend",
+    "claim": "yield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051。",
+    "numbers": {
+      "value_column": "yield_kg",
+      "date_column": "harvest_date",
+      "slope_per_period": 0.090087,
+      "trend_r2": 0.022051,
+      "periods": [
+        "2026-03",
+        "2026-04",
+        "2026-05",
+        "2026-06",
+        "2026-07",
+        "2026-08"
+      ]
+    },
+    "method": "OLS trend on period means",
+    "method_rationale": "先按期聚合再拟合，避免逐行日期噪声主导趋势。",
+    "traceability": {
+      "event_seqs": [
+        25
+      ],
+      "recompute": "re-run notebook_runner.py --auto on the same /input; numbers derive from artifacts listed in result.json"
+    },
+    "grade_basis": {
+      "trend_r2": 0.022051
+    },
+    "strength_grade": "weak",
+    "grade_factors": {
+      "trend_r2": 0.022051
+    },
+    "what_would_change": "更长的时间跨度或季节调整可改变趋势结论。",
+    "interpretation": {
+      "magnitude_band": null,
+      "direct_answer": "yield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051。",
+      "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
+    },
+    "supporting_charts": [
+      "box_group",
+      "errorbar_group",
+      "heatmap_corr",
+      "residuals",
+      "trend_line"
+    ],
+    "context_charts": [
+      "hist_yield_kg"
+    ]
+  }
+]

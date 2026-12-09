@@ -1,0 +1,23 @@
+# fill.tsv — the ONLY file the agent edits.
+# Format (one flat line per field): topic_id<TAB>field<TAB>value
+# Lines starting with # are comments. Empty value = keep mechanical draft.
+#
+# Sharpened question (fill every MISSING from the materials):
+#   object  variables  baseline  falsifiable
+# Novelty:
+#   delta_statement       one sentence stating the increment over prior work
+#   delta_type            new_question | new_method | scenario_transfer | new_combination | conclusion_revision | none_found
+#   covers_delta          true | false   (your verdict after reading the covering sentence)
+#   nonobvious_argument   required to lift a transfer/combination above novelty 3
+# Premises (evidenced | assumed | missing):
+#   premise_data_access  premise_compute  premise_equipment  premise_time_window
+#   premise_skills  premise_ethics_compliance  premise_budget
+# Risk mitigations:
+#   mitigation_scoop  mitigation_dead_end  mitigation_method
+# Numeric overrides (recomputed through the same decision rules):
+#   novelty (0-5)  significance (0-5)  feasibility (0-5)  p_success (0-1)  resource_cost (>0)
+#
+# Example:
+# T1	object	The object is encapsulated cells aged at 85% humidity.
+# T1	covers_delta	false
+# T1	premise_compute	evidenced

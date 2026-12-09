@@ -1,0 +1,11 @@
+{
+  "greenhouse": {
+    "rows_in": 49,
+    "rows_cleaned": 48,
+    "excluded": {
+      "DUP_EXACT": 1
+    },
+    "n_flags": 3,
+    "conservation": "49 = 48 + 1"
+  }
+}

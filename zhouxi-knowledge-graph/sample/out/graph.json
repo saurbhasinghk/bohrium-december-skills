@@ -1,0 +1,1049 @@
+{
+  "change_log": [
+    {
+      "from_predicate": "improves_metric",
+      "kind": "negation_flip",
+      "to_predicate": "no_effect_on",
+      "triple": "t004"
+    }
+  ],
+  "conflicts": [
+    {
+      "between": [
+        "t001",
+        "t008"
+      ],
+      "conclusion": "same metric, same recorded conditions, different values; both kept, neither adjudicated nor averaged",
+      "conditions": "2C、1000次循环",
+      "kind": "contradiction_confirmed",
+      "metric": "容量保持率",
+      "values": [
+        "91.2",
+        "85.4"
+      ]
+    }
+  ],
+  "coverage": {
+    "paper-B1": {
+      "covered": [
+        "引言",
+        "方法",
+        "结果",
+        "讨论"
+      ],
+      "headings": [
+        "引言",
+        "方法",
+        "结果",
+        "讨论"
+      ],
+      "rate": 1.0,
+      "uncovered": []
+    },
+    "paper-B2": {
+      "covered": [
+        "引言",
+        "方法",
+        "结果",
+        "讨论"
+      ],
+      "headings": [
+        "引言",
+        "方法",
+        "结果",
+        "讨论"
+      ],
+      "rate": 1.0,
+      "uncovered": []
+    }
+  },
+  "decisions": [
+    {
+      "decision": "merged",
+      "evidence": {
+        "paragraph_id": "b1-p01",
+        "quote": "磷酸铁锂（LiFePO4，下称LFP）",
+        "section": "引言",
+        "source_id": "paper-B1",
+        "span": [
+          0,
+          19
+        ],
+        "status": "bound"
+      },
+      "pair": [
+        "磷酸铁锂",
+        "LiFePO4"
+      ],
+      "reason": "原文括号给出化学式并定义简称：磷酸铁锂（LiFePO4，下称LFP）"
+    },
+    {
+      "decision": "merged",
+      "evidence": {
+        "paragraph_id": "b1-p01",
+        "quote": "磷酸铁锂（LiFePO4，下称LFP）",
+        "section": "引言",
+        "source_id": "paper-B1",
+        "span": [
+          0,
+          19
+        ],
+        "status": "bound"
+      },
+      "pair": [
+        "磷酸铁锂",
+        "LFP"
+      ],
+      "reason": "原文以“下称LFP”显式定义简称"
+    },
+    {
+      "decision": "merged",
+      "evidence": {
+        "paragraph_id": "b1-p02",
+        "quote": "石墨烯包覆磷酸铁锂（G-LFP）",
+        "section": "方法",
+        "source_id": "paper-B1",
+        "span": [
+          10,
+          26
+        ],
+        "status": "bound"
+      },
+      "pair": [
+        "石墨烯包覆磷酸铁锂",
+        "G-LFP"
+      ],
+      "reason": "原文括号定义：石墨烯包覆磷酸铁锂（G-LFP）"
+    },
+    {
+      "decision": "merged",
+      "evidence": {
+        "paragraph_id": "b2-p01",
+        "quote": "镍钴锰酸锂（NMC811）",
+        "section": "引言",
+        "source_id": "paper-B2",
+        "span": [
+          0,
+          13
+        ],
+        "status": "bound"
+      },
+      "pair": [
+        "镍钴锰酸锂",
+        "NMC811"
+      ],
+      "reason": "原文括号给出英文缩写：镍钴锰酸锂（NMC811）"
+    },
+    {
+      "decision": "keep_separate",
+      "pair": [
+        "磷酸铁锂",
+        "石墨烯包覆磷酸铁锂"
+      ],
+      "reason": "substring trap: normalized '磷酸铁锂' is contained in '石墨烯包覆磷酸铁锂'; containment is not identity, longest-match keeps them apart"
+    },
+    {
+      "decision": "keep_separate",
+      "pair": [
+        "LFP",
+        "G-LFP"
+      ],
+      "reason": "substring trap: normalized 'lfp' is contained in 'glfp'; containment is not identity, longest-match keeps them apart"
+    },
+    {
+      "decision": "keep_separate",
+      "pair": [
+        "石墨烯包覆磷酸铁锂",
+        "石墨烯包覆"
+      ],
+      "reason": "substring trap: normalized '石墨烯包覆' is contained in '石墨烯包覆磷酸铁锂'; containment is not identity, longest-match keeps them apart"
+    },
+    {
+      "decision": "keep_separate",
+      "pair": [
+        "锂离子扩散系数",
+        "锂离子"
+      ],
+      "reason": "substring trap: normalized '锂离子' is contained in '锂离子扩散系数'; containment is not identity, longest-match keeps them apart"
+    },
+    {
+      "decision": "keep_separate",
+      "pair": [
+        "NMC811",
+        "NMC"
+      ],
+      "reason": "substring trap: normalized 'nmc' is contained in 'nmc811'; containment is not identity, longest-match keeps them apart"
+    },
+    {
+      "decision": "keep_separate",
+      "pair": [
+        "锂离子",
+        "磷酸铁锂"
+      ],
+      "reason": "锂离子是传输物种，磷酸铁锂是正极材料；名称子串重叠但对象不同"
+    }
+  ],
+  "entities": [
+    {
+      "aliases": [
+        "LiFePO4",
+        "LFP"
+      ],
+      "conclusion": "accepted",
+      "id": "n001",
+      "mentions": [
+        {
+          "paragraph_id": "b1-p01",
+          "quote": "磷酸铁锂（LiFePO4，下称LFP）因安全性高",
+          "section": "引言",
+          "source_id": "paper-B1",
+          "span": [
+            0,
+            24
+          ],
+          "status": "bound"
+        },
+        {
+          "paragraph_id": "b1-p01",
+          "quote": "磷酸铁锂（LiFePO4，下称LFP）",
+          "section": "引言",
+          "source_id": "paper-B1",
+          "span": [
+            0,
+            19
+          ],
+          "status": "bound"
+        },
+        {
+          "paragraph_id": "b1-p01",
+          "quote": "下称LFP",
+          "section": "引言",
+          "source_id": "paper-B1",
+          "span": [
+            13,
+            18
+          ],
+          "status": "bound"
+        }
+      ],
+      "name": "磷酸铁锂",
+      "normalized_key": "磷酸铁锂",
+      "sources": [
+        "paper-B1"
+      ],
+      "type": "material"
+    },
+    {
+      "aliases": [
+        "G-LFP"
+      ],
+      "conclusion": "accepted",
+      "id": "n002",
+      "mentions": [
+        {
+          "paragraph_id": "b1-p02",
+          "quote": "制备石墨烯包覆磷酸铁锂（G-LFP）",
+          "section": "方法",
+          "source_id": "paper-B1",
+          "span": [
+            8,
+            26
+          ],
+          "status": "bound"
+        },
+        {
+          "paragraph_id": "b1-p02",
+          "quote": "石墨烯包覆磷酸铁锂（G-LFP）",
+          "section": "方法",
+          "source_id": "paper-B1",
+          "span": [
+            10,
+            26
+          ],
+          "status": "bound"
+        }
+      ],
+      "name": "石墨烯包覆磷酸铁锂",
+      "normalized_key": "石墨烯包覆磷酸铁锂",
+      "sources": [
+        "paper-B1",
+        "paper-B2"
+      ],
+      "type": "material"
+    },
+    {
+      "aliases": [],
+      "conclusion": "accepted",
+      "id": "n003",
+      "mentions": [
+        {
+          "paragraph_id": "b1-p02",
+          "quote": "采用水热法制备",
+          "section": "方法",
+          "source_id": "paper-B1",
+          "span": [
+            3,
+            10
+          ],
+          "status": "bound"
+        }
+      ],
+      "name": "水热法",
+      "normalized_key": "水热法",
+      "sources": [
+        "paper-B1"
+      ],
+      "type": "method"
+    },
+    {
+      "aliases": [],
+      "conclusion": "accepted",
+      "id": "n004",
+      "mentions": [
+        {
+          "paragraph_id": "b1-p01",
+          "quote": "碳包覆可将LFP的容量保持率提高至95%",
+          "section": "引言",
+          "source_id": "paper-B1",
+          "span": [
+            44,
+            64
+          ],
+          "status": "bound"
+        }
+      ],
+      "name": "碳包覆",
+      "normalized_key": "碳包覆",
+      "sources": [
+        "paper-B1"
+      ],
+      "type": "method"
+    },
+    {
+      "aliases": [],
+      "conclusion": "accepted",
+      "id": "n005",
+      "mentions": [
+        {
+          "paragraph_id": "b1-p03",
+          "quote": "以容量保持率表征循环稳定性",
+          "section": "结果",
+          "source_id": "paper-B1",
+          "span": [
+            0,
+            13
+          ],
+          "status": "bound"
+        }
+      ],
+      "name": "容量保持率",
+      "normalized_key": "容量保持率",
+      "sources": [
+        "paper-B1",
+        "paper-B2"
+      ],
+      "type": "metric"
+    },
+    {
+      "aliases": [],
+      "conclusion": "accepted",
+      "id": "n006",
+      "mentions": [
+        {
+          "paragraph_id": "b1-p03",
+          "quote": "以容量保持率表征循环稳定性",
+          "section": "结果",
+          "source_id": "paper-B1",
+          "span": [
+            0,
+            13
+          ],
+          "status": "bound"
+        }
+      ],
+      "name": "循环稳定性",
+      "normalized_key": "循环稳定性",
+      "sources": [
+        "paper-B1"
+      ],
+      "type": "concept"
+    },
+    {
+      "aliases": [],
+      "conclusion": "accepted",
+      "id": "n007",
+      "mentions": [
+        {
+          "paragraph_id": "b1-p04",
+          "quote": "并未提高材料的倍率性能",
+          "section": "结果",
+          "source_id": "paper-B1",
+          "span": [
+            5,
+            16
+          ],
+          "status": "bound"
+        }
+      ],
+      "name": "倍率性能",
+      "normalized_key": "倍率性能",
+      "sources": [
+        "paper-B1"
+      ],
+      "type": "metric"
+    },
+    {
+      "aliases": [],
+      "conclusion": "accepted",
+      "id": "n008",
+      "mentions": [
+        {
+          "paragraph_id": "b1-p04",
+          "quote": "石墨烯包覆并未提高材料的倍率性能",
+          "section": "结果",
+          "source_id": "paper-B1",
+          "span": [
+            0,
+            16
+          ],
+          "status": "bound"
+        }
+      ],
+      "name": "石墨烯包覆",
+      "normalized_key": "石墨烯包覆",
+      "sources": [
+        "paper-B1"
+      ],
+      "type": "method"
+    },
+    {
+      "aliases": [],
+      "conclusion": "accepted",
+      "id": "n009",
+      "mentions": [
+        {
+          "paragraph_id": "b1-p05",
+          "quote": "锂离子扩散系数经GITT测得",
+          "section": "讨论",
+          "source_id": "paper-B1",
+          "span": [
+            0,
+            14
+          ],
+          "status": "bound"
+        }
+      ],
+      "name": "锂离子扩散系数",
+      "normalized_key": "锂离子扩散系数",
+      "sources": [
+        "paper-B1"
+      ],
+      "type": "metric"
+    },
+    {
+      "aliases": [],
+      "conclusion": "accepted",
+      "id": "n010",
+      "mentions": [
+        {
+          "paragraph_id": "b1-p05",
+          "quote": "锂离子在磷酸铁锂晶格中的传输通道",
+          "section": "讨论",
+          "source_id": "paper-B1",
+          "span": [
+            31,
+            47
+          ],
+          "status": "bound"
+        }
+      ],
+      "name": "锂离子",
+      "normalized_key": "锂离子",
+      "sources": [
+        "paper-B1"
+      ],
+      "type": "concept"
+    },
+    {
+      "aliases": [
+        "NMC811"
+      ],
+      "conclusion": "accepted",
+      "id": "n011",
+      "mentions": [
+        {
+          "paragraph_id": "b2-p01",
+          "quote": "镍钴锰酸锂（NMC811）能量密度高",
+          "section": "引言",
+          "source_id": "paper-B2",
+          "span": [
+            0,
+            18
+          ],
+          "status": "bound"
+        },
+        {
+          "paragraph_id": "b2-p01",
+          "quote": "镍钴锰酸锂（NMC811）",
+          "section": "引言",
+          "source_id": "paper-B2",
+          "span": [
+            0,
+            13
+          ],
+          "status": "bound"
+        }
+      ],
+      "name": "镍钴锰酸锂",
+      "normalized_key": "镍钴锰酸锂",
+      "sources": [
+        "paper-B2"
+      ],
+      "type": "material"
+    },
+    {
+      "aliases": [],
+      "conclusion": "accepted",
+      "id": "n012",
+      "mentions": [
+        {
+          "paragraph_id": "b2-p01",
+          "quote": "NMC为镍钴锰三元材料的统称",
+          "section": "引言",
+          "source_id": "paper-B2",
+          "span": [
+            19,
+            33
+          ],
+          "status": "bound"
+        }
+      ],
+      "name": "NMC",
+      "normalized_key": "nmc",
+      "sources": [
+        "paper-B2"
+      ],
+      "type": "concept"
+    },
+    {
+      "aliases": [],
+      "conclusion": "accepted",
+      "id": "n013",
+      "mentions": [
+        {
+          "paragraph_id": "b2-p02",
+          "quote": "采用共沉淀法制备NMC811",
+          "section": "方法",
+          "source_id": "paper-B2",
+          "span": [
+            0,
+            14
+          ],
+          "status": "bound"
+        }
+      ],
+      "name": "共沉淀法",
+      "normalized_key": "共沉淀法",
+      "sources": [
+        "paper-B2"
+      ],
+      "type": "method"
+    },
+    {
+      "aliases": [],
+      "conclusion": "accepted",
+      "id": "n014",
+      "mentions": [
+        {
+          "paragraph_id": "b2-p02",
+          "quote": "进行铝掺杂改性",
+          "section": "方法",
+          "source_id": "paper-B2",
+          "span": [
+            16,
+            23
+          ],
+          "status": "bound"
+        }
+      ],
+      "name": "铝掺杂",
+      "normalized_key": "铝掺杂",
+      "sources": [
+        "paper-B2"
+      ],
+      "type": "method"
+    },
+    {
+      "aliases": [],
+      "conclusion": "accepted",
+      "id": "n015",
+      "mentions": [
+        {
+          "paragraph_id": "b2-p05",
+          "quote": "热失控起始温度由180℃提高至205℃",
+          "section": "讨论",
+          "source_id": "paper-B2",
+          "span": [
+            4,
+            23
+          ],
+          "status": "bound"
+        }
+      ],
+      "name": "热失控起始温度",
+      "normalized_key": "热失控起始温度",
+      "sources": [
+        "paper-B2"
+      ],
+      "type": "metric"
+    }
+  ],
+  "method": "evidence-anchored triples + ontology-lite normalization + path-explanation queries",
+  "rejected_triples": [
+    {
+      "attributed_year": "",
+      "attribution": "",
+      "conclusion": "rejected_negated",
+      "conditions": "5C放电",
+      "evidence": {
+        "paragraph_id": "b1-p04",
+        "quote": "石墨烯包覆并未提高材料的倍率性能，5C放电容量与对照无显著差异",
+        "section": "结果",
+        "source_id": "paper-B1",
+        "span": [
+          0,
+          31
+        ],
+        "status": "bound"
+      },
+      "id": "t004",
+      "metric": "倍率性能",
+      "object": "n007",
+      "object_surface": "倍率性能",
+      "predicate": "improves_metric",
+      "reason": "evidence quote is negated; positive predicate improves_metric does not hold",
+      "subject": "n008",
+      "subject_surface": "石墨烯包覆",
+      "unit": "",
+      "value": ""
+    }
+  ],
+  "sources": [
+    {
+      "authors": [
+        "陈伟",
+        "刘芳"
+      ],
+      "doi": "10.0000/sample-b1",
+      "headings": [
+        "引言",
+        "方法",
+        "结果",
+        "讨论"
+      ],
+      "license": "CC-BY-4.0 (fictional sample)",
+      "paragraph_count": 6,
+      "source_id": "paper-B1",
+      "title": "石墨烯包覆磷酸铁锂的循环性能（虚构）",
+      "year": "2024"
+    },
+    {
+      "authors": [
+        "赵强"
+      ],
+      "doi": "10.0000/sample-b2",
+      "headings": [
+        "引言",
+        "方法",
+        "结果",
+        "讨论"
+      ],
+      "license": "CC-BY-4.0 (fictional sample)",
+      "paragraph_count": 5,
+      "source_id": "paper-B2",
+      "title": "三元正极NMC811的热稳定性与循环（虚构）",
+      "year": "2023"
+    }
+  ],
+  "theme": "正极材料改性对循环稳定性与热稳定性的证据图谱",
+  "title": "示例图谱：锂电正极材料（自测虚构材料）",
+  "triples": [
+    {
+      "attributed_year": "",
+      "attribution": "",
+      "basis": "stated",
+      "conclusion": "accepted",
+      "conditions": "2C、1000次循环",
+      "evidence": {
+        "paragraph_id": "b1-p03",
+        "quote": "G-LFP在1000次循环后容量保持率为91.2%",
+        "section": "结果",
+        "source_id": "paper-B1",
+        "span": [
+          14,
+          39
+        ],
+        "status": "bound"
+      },
+      "id": "t001",
+      "metric": "容量保持率",
+      "object": "n005",
+      "object_surface": "容量保持率",
+      "predicate": "has_result",
+      "provenance": "own_result",
+      "reason": "evidence bound; predicate and types conform",
+      "subject": "n002",
+      "subject_surface": "G-LFP",
+      "unit": "%",
+      "value": "91.2"
+    },
+    {
+      "attributed_year": "",
+      "attribution": "",
+      "basis": "stated",
+      "conclusion": "accepted",
+      "conditions": "2C、1000次循环",
+      "evidence": {
+        "paragraph_id": "b1-p03",
+        "quote": "未包覆LFP为78.5%",
+        "section": "结果",
+        "source_id": "paper-B1",
+        "span": [
+          40,
+          52
+        ],
+        "status": "bound"
+      },
+      "id": "t002",
+      "metric": "容量保持率",
+      "object": "n005",
+      "object_surface": "容量保持率",
+      "predicate": "has_result",
+      "provenance": "own_result",
+      "reason": "evidence bound; predicate and types conform",
+      "subject": "n001",
+      "subject_surface": "磷酸铁锂",
+      "unit": "%",
+      "value": "78.5"
+    },
+    {
+      "attributed_year": "2021",
+      "attribution": "Wang等人",
+      "basis": "stated",
+      "conclusion": "accepted",
+      "conditions": "500次循环",
+      "evidence": {
+        "paragraph_id": "b1-p01",
+        "quote": "2021年，Wang等人报道碳包覆可将LFP的容量保持率提高至95%（500次循环）",
+        "section": "引言",
+        "source_id": "paper-B1",
+        "span": [
+          30,
+          72
+        ],
+        "status": "bound"
+      },
+      "id": "t003",
+      "metric": "容量保持率",
+      "object": "n005",
+      "object_surface": "容量保持率",
+      "predicate": "improves_metric",
+      "provenance": "cited_prior_work",
+      "reason": "attributed claim (year 2021, Wang等人); recorded as cited prior work, not this paper's own result",
+      "subject": "n004",
+      "subject_surface": "碳包覆",
+      "unit": "%",
+      "value": "95"
+    },
+    {
+      "attributed_year": "",
+      "attribution": "",
+      "basis": "stated",
+      "conclusion": "accepted_negated_finding",
+      "conditions": "5C放电",
+      "evidence": {
+        "paragraph_id": "b1-p04",
+        "quote": "石墨烯包覆并未提高材料的倍率性能，5C放电容量与对照无显著差异",
+        "section": "结果",
+        "source_id": "paper-B1",
+        "span": [
+          0,
+          31
+        ],
+        "status": "bound"
+      },
+      "id": "t004n",
+      "metric": "倍率性能",
+      "object": "n007",
+      "object_surface": "倍率性能",
+      "predicate": "no_effect_on",
+      "provenance": "own_result",
+      "reason": "negated evidence concluded as no-effect finding",
+      "subject": "n008",
+      "subject_surface": "石墨烯包覆",
+      "unit": "",
+      "value": ""
+    },
+    {
+      "attributed_year": "",
+      "attribution": "",
+      "basis": "stated",
+      "conclusion": "accepted",
+      "conditions": "",
+      "evidence": {
+        "paragraph_id": "b1-p02",
+        "quote": "采用水热法制备石墨烯包覆磷酸铁锂（G-LFP）",
+        "section": "方法",
+        "source_id": "paper-B1",
+        "span": [
+          3,
+          26
+        ],
+        "status": "bound"
+      },
+      "id": "t005",
+      "metric": "",
+      "object": "n002",
+      "object_surface": "石墨烯包覆磷酸铁锂",
+      "predicate": "prepares",
+      "provenance": "own_result",
+      "reason": "evidence bound; predicate and types conform",
+      "subject": "n003",
+      "subject_surface": "水热法",
+      "unit": "",
+      "value": ""
+    },
+    {
+      "attributed_year": "",
+      "attribution": "",
+      "basis": "stated",
+      "conclusion": "accepted",
+      "conditions": "",
+      "evidence": {
+        "paragraph_id": "b1-p03",
+        "quote": "以容量保持率表征循环稳定性",
+        "section": "结果",
+        "source_id": "paper-B1",
+        "span": [
+          0,
+          13
+        ],
+        "status": "bound"
+      },
+      "id": "t006",
+      "metric": "",
+      "object": "n006",
+      "object_surface": "循环稳定性",
+      "predicate": "measures",
+      "provenance": "own_result",
+      "reason": "evidence bound; predicate and types conform",
+      "subject": "n005",
+      "subject_surface": "容量保持率",
+      "unit": "",
+      "value": ""
+    },
+    {
+      "attributed_year": "",
+      "attribution": "",
+      "basis": "stated",
+      "conclusion": "accepted",
+      "conditions": "",
+      "evidence": {
+        "paragraph_id": "b1-p05",
+        "quote": "锂离子扩散系数经GITT测得为2.1×10⁻¹⁰ cm²/s",
+        "section": "讨论",
+        "source_id": "paper-B1",
+        "span": [
+          0,
+          30
+        ],
+        "status": "bound"
+      },
+      "id": "t007",
+      "metric": "",
+      "object": "n010",
+      "object_surface": "锂离子",
+      "predicate": "measures",
+      "provenance": "own_result",
+      "reason": "evidence bound; predicate and types conform",
+      "subject": "n009",
+      "subject_surface": "锂离子扩散系数",
+      "unit": "",
+      "value": ""
+    },
+    {
+      "attributed_year": "",
+      "attribution": "",
+      "basis": "stated",
+      "conclusion": "accepted",
+      "conditions": "2C、1000次循环",
+      "evidence": {
+        "paragraph_id": "b2-p04",
+        "quote": "在2C、1000次循环后测得容量保持率85.4%",
+        "section": "结果",
+        "source_id": "paper-B2",
+        "span": [
+          14,
+          38
+        ],
+        "status": "bound"
+      },
+      "id": "t008",
+      "metric": "容量保持率",
+      "object": "n005",
+      "object_surface": "容量保持率",
+      "predicate": "has_result",
+      "provenance": "own_result",
+      "reason": "evidence bound; predicate and types conform",
+      "subject": "n002",
+      "subject_surface": "G-LFP",
+      "unit": "%",
+      "value": "85.4"
+    },
+    {
+      "attributed_year": "",
+      "attribution": "",
+      "basis": "stated",
+      "conclusion": "accepted",
+      "conditions": "2C、1000次循环",
+      "evidence": {
+        "paragraph_id": "b2-p03",
+        "quote": "铝掺杂NMC811在2C、1000次循环后容量保持率为88.0%",
+        "section": "结果",
+        "source_id": "paper-B2",
+        "span": [
+          0,
+          32
+        ],
+        "status": "bound"
+      },
+      "id": "t009",
+      "metric": "容量保持率",
+      "object": "n005",
+      "object_surface": "容量保持率",
+      "predicate": "has_result",
+      "provenance": "own_result",
+      "reason": "evidence bound; predicate and types conform",
+      "subject": "n014",
+      "subject_surface": "铝掺杂",
+      "unit": "%",
+      "value": "88.0"
+    },
+    {
+      "attributed_year": "",
+      "attribution": "",
+      "basis": "stated",
+      "conclusion": "accepted",
+      "conditions": "",
+      "evidence": {
+        "paragraph_id": "b2-p02",
+        "quote": "采用共沉淀法制备NMC811",
+        "section": "方法",
+        "source_id": "paper-B2",
+        "span": [
+          0,
+          14
+        ],
+        "status": "bound"
+      },
+      "id": "t010",
+      "metric": "",
+      "object": "n011",
+      "object_surface": "镍钴锰酸锂",
+      "predicate": "prepares",
+      "provenance": "own_result",
+      "reason": "evidence bound; predicate and types conform",
+      "subject": "n013",
+      "subject_surface": "共沉淀法",
+      "unit": "",
+      "value": ""
+    },
+    {
+      "attributed_year": "",
+      "attribution": "",
+      "basis": "stated",
+      "conclusion": "accepted",
+      "conditions": "镍含量80%",
+      "evidence": {
+        "paragraph_id": "b2-p01",
+        "quote": "NMC811是其中镍含量80%的配比",
+        "section": "引言",
+        "source_id": "paper-B2",
+        "span": [
+          41,
+          59
+        ],
+        "status": "bound"
+      },
+      "id": "t011",
+      "metric": "",
+      "object": "n012",
+      "object_surface": "NMC",
+      "predicate": "part_of",
+      "provenance": "own_result",
+      "reason": "evidence bound; predicate and types conform",
+      "subject": "n011",
+      "subject_surface": "NMC811",
+      "unit": "",
+      "value": ""
+    },
+    {
+      "attributed_year": "",
+      "attribution": "",
+      "basis": "stated",
+      "conclusion": "accepted",
+      "conditions": "",
+      "evidence": {
+        "paragraph_id": "b2-p05",
+        "quote": "铝掺杂使热失控起始温度由180℃提高至205℃",
+        "section": "讨论",
+        "source_id": "paper-B2",
+        "span": [
+          0,
+          23
+        ],
+        "status": "bound"
+      },
+      "id": "t012",
+      "metric": "热失控起始温度",
+      "object": "n015",
+      "object_surface": "热失控起始温度",
+      "predicate": "improves_metric",
+      "provenance": "own_result",
+      "reason": "evidence bound; predicate and types conform",
+      "subject": "n014",
+      "subject_surface": "铝掺杂",
+      "unit": "℃",
+      "value": "205"
+    },
+    {
+      "attributed_year": "",
+      "attribution": "",
+      "basis": "inferred",
+      "conclusion": "accepted_derived_contradiction",
+      "conditions": "2C、1000次循环",
+      "evidence": {
+        "paragraph_id": "b1-p03",
+        "quote": "G-LFP在1000次循环后容量保持率为91.2%",
+        "section": "结果",
+        "source_id": "paper-B1",
+        "span": [
+          14,
+          39
+        ],
+        "status": "bound"
+      },
+      "id": "c001",
+      "metric": "容量保持率",
+      "object": "n005",
+      "object_surface": "容量保持率",
+      "predicate": "contradicts",
+      "provenance": "derived",
+      "reason": "derived from t001 vs t008: same metric and conditions, values 91.2 vs 85.4",
+      "subject": "n002",
+      "subject_surface": "G-LFP",
+      "unit": "%",
+      "value": ""
+    }
+  ]
+}

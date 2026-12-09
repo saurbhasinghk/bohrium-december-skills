@@ -1,0 +1,73 @@
+{
+  "docs": [
+    {
+      "cites": [],
+      "conclusion": "lineage_recorded",
+      "date": "2023-03-10",
+      "doc_id": "doc-P1",
+      "lineage_root": "doc-P1",
+      "supersedes": "",
+      "version_label": "preprint v1"
+    },
+    {
+      "cites": [],
+      "conclusion": "lineage_recorded",
+      "date": "2024-01-20",
+      "doc_id": "doc-P2",
+      "lineage_root": "doc-P1",
+      "supersedes": "doc-P1",
+      "version_label": "published v2"
+    },
+    {
+      "cites": [],
+      "conclusion": "lineage_recorded",
+      "date": "2024-06-05",
+      "doc_id": "doc-Q1",
+      "lineage_root": "doc-Q1",
+      "supersedes": "",
+      "version_label": "published"
+    },
+    {
+      "cites": [
+        "doc-P2",
+        "doc-Q1"
+      ],
+      "conclusion": "lineage_recorded",
+      "date": "2025-02-11",
+      "doc_id": "doc-R1",
+      "lineage_root": "doc-R1",
+      "supersedes": "",
+      "version_label": "review"
+    }
+  ],
+  "independent_roots_per_slot": {
+    "capacity::discharge capacity per electrode area": [
+      "doc-Q1"
+    ],
+    "capacity::discharge capacity per gram of sulfur": [
+      "doc-P1",
+      "doc-Q1"
+    ],
+    "cycle_retention": [
+      "doc-P1",
+      "doc-Q1"
+    ],
+    "impedance_growth": [
+      "doc-P1"
+    ],
+    "interface_stability": [
+      "doc-P1",
+      "doc-Q1"
+    ],
+    "shuttle_effect": [
+      "doc-P1",
+      "doc-Q1"
+    ]
+  },
+  "roots": {
+    "doc-P1": "doc-P1",
+    "doc-P2": "doc-P1",
+    "doc-Q1": "doc-Q1",
+    "doc-R1": "doc-R1"
+  }
+}

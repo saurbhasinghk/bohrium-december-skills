@@ -1,0 +1,207 @@
+{
+  "grouping": "irrigation",
+  "tests": [
+    {
+      "test": "One-way ANOVA",
+      "statistic": 0.466681,
+      "df": [
+        2,
+        45
+      ],
+      "p_value": 0.63008093,
+      "effect_size_name": "eta-squared",
+      "effect_size": 0.02032,
+      "estimate": null,
+      "ci95": null,
+      "groups": {
+        "drip": {
+          "n": 16,
+          "mean": 101.4375,
+          "median": 97.65
+        },
+        "sprinkler": {
+          "n": 16,
+          "mean": 99.60625,
+          "median": 96.95
+        },
+        "flood": {
+          "n": 16,
+          "mean": 95.675,
+          "median": 84.2
+        }
+      },
+      "variable": "fertilizer_kg",
+      "variance_homogeneity": {
+        "test": "Brown-Forsythe",
+        "statistic": 0.879688,
+        "p_value": 0.42192521,
+        "homogeneous": true
+      },
+      "selection_rationale": "分布启发式通过，用单因素 ANOVA",
+      "p_holm": 1.0,
+      "significant_raw": false,
+      "significant_holm": false
+    },
+    {
+      "test": "One-way ANOVA",
+      "statistic": 0.015855,
+      "df": [
+        2,
+        45
+      ],
+      "p_value": 0.98427527,
+      "effect_size_name": "eta-squared",
+      "effect_size": 0.000704,
+      "estimate": null,
+      "ci95": null,
+      "groups": {
+        "drip": {
+          "n": 16,
+          "mean": 24.368125,
+          "median": 24.405
+        },
+        "sprinkler": {
+          "n": 16,
+          "mean": 24.488125,
+          "median": 24.525
+        },
+        "flood": {
+          "n": 16,
+          "mean": 24.428125,
+          "median": 24.37
+        }
+      },
+      "variable": "temp_c",
+      "variance_homogeneity": {
+        "test": "Brown-Forsythe",
+        "statistic": 0.019087,
+        "p_value": 0.98110149,
+        "homogeneous": true
+      },
+      "selection_rationale": "分布启发式通过，用单因素 ANOVA",
+      "p_holm": 1.0,
+      "significant_raw": false,
+      "significant_holm": false
+    },
+    {
+      "test": "One-way ANOVA",
+      "statistic": 0.079326,
+      "df": [
+        2,
+        45
+      ],
+      "p_value": 0.92386785,
+      "effect_size_name": "eta-squared",
+      "effect_size": 0.003513,
+      "estimate": null,
+      "ci95": null,
+      "groups": {
+        "drip": {
+          "n": 16,
+          "mean": 55.893125,
+          "median": 55.815
+        },
+        "sprinkler": {
+          "n": 16,
+          "mean": 56.20125,
+          "median": 55.875
+        },
+        "flood": {
+          "n": 16,
+          "mean": 55.75625,
+          "median": 56.03
+        }
+      },
+      "variable": "humidity_pct",
+      "variance_homogeneity": {
+        "test": "Brown-Forsythe",
+        "statistic": 0.15018,
+        "p_value": 0.86098241,
+        "homogeneous": true
+      },
+      "selection_rationale": "分布启发式通过，用单因素 ANOVA",
+      "p_holm": 1.0,
+      "significant_raw": false,
+      "significant_holm": false
+    },
+    {
+      "test": "Kruskal-Wallis",
+      "statistic": 35.642508,
+      "df": 2,
+      "p_value": 2e-08,
+      "effect_size_name": "epsilon-squared",
+      "effect_size": 0.792056,
+      "estimate": null,
+      "ci95": null,
+      "groups": {
+        "drip": {
+          "n": 16,
+          "mean": 9.515,
+          "median": 8.43
+        },
+        "sprinkler": {
+          "n": 15,
+          "mean": 6.992,
+          "median": 6.89
+        },
+        "flood": {
+          "n": 15,
+          "mean": 5.701333,
+          "median": 5.71
+        }
+      },
+      "variable": "yield_kg",
+      "variance_homogeneity": {
+        "test": "Brown-Forsythe",
+        "statistic": 0.858707,
+        "p_value": 0.43084719,
+        "homogeneous": true
+      },
+      "selection_rationale": "分布启发式未通过，用 Kruskal-Wallis 秩检验",
+      "p_holm": 8e-08,
+      "significant_raw": true,
+      "significant_holm": true
+    },
+    {
+      "test": "One-way ANOVA",
+      "statistic": 27.691524,
+      "df": [
+        2,
+        45
+      ],
+      "p_value": 1e-08,
+      "effect_size_name": "eta-squared",
+      "effect_size": 0.551717,
+      "estimate": null,
+      "ci95": null,
+      "groups": {
+        "drip": {
+          "n": 16,
+          "mean": 4.739375,
+          "median": 4.77
+        },
+        "sprinkler": {
+          "n": 16,
+          "mean": 4.588125,
+          "median": 4.62
+        },
+        "flood": {
+          "n": 16,
+          "mean": 4.130625,
+          "median": 4.075
+        }
+      },
+      "variable": "brix",
+      "variance_homogeneity": {
+        "test": "Brown-Forsythe",
+        "statistic": 0.258892,
+        "p_value": 0.77304803,
+        "homogeneous": true
+      },
+      "selection_rationale": "分布启发式通过，用单因素 ANOVA",
+      "p_holm": 5e-08,
+      "significant_raw": true,
+      "significant_holm": true
+    }
+  ]
+}

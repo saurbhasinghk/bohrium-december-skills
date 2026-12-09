@@ -1,0 +1,7 @@
+Title: Nickel-Rich Cathode Materials for Lithium-Ion Batteries
+Authors: Zhang Min; Liu Tao
+Year: 2024
+Venue: Journal of Power Sources
+Keywords: cathode; lithium-ion battery; nickel
+Abstract: Nickel-rich layered oxide cathode materials raise lithium-ion battery energy density. Cycling stability and thermal safety of the cathode were evaluated in coin cells.
+Body: The cathode retained capacity after 500 cycles. Battery electrolyte additives reduced impedance.

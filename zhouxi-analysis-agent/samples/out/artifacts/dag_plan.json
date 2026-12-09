@@ -1,0 +1,306 @@
+{
+  "execution_order": [
+    "ingest",
+    "dictionary",
+    "align_join",
+    "clean",
+    "profile",
+    "describe",
+    "assumptions",
+    "group_tests",
+    "correlations",
+    "regression",
+    "classification",
+    "timeseries",
+    "charts",
+    "sensitivity",
+    "conclusions",
+    "coverage",
+    "report"
+  ],
+  "nodes": {
+    "ingest": {
+      "title": "导入与清单",
+      "depends_on": [],
+      "completion_criterion": "全部输入文件入清单且至少一张表可解析",
+      "status": "passed",
+      "has_recovery_branch": true,
+      "detail": {
+        "files_inventoried": 4,
+        "tables": {
+          "greenhouse": 49
+        },
+        "lineage_hashes": {
+          "case.json": "f89d1bebb8bec90a",
+          "dictionary.md": "dc07aaeb1846e1e6",
+          "greenhouse.csv": "114379aa691a0b95",
+          "task.md": "ceabb8d456a6390f"
+        }
+      }
+    },
+    "dictionary": {
+      "title": "数据字典与字段角色",
+      "depends_on": [
+        "ingest"
+      ],
+      "completion_criterion": "字典条目与列角色已产出",
+      "status": "passed",
+      "has_recovery_branch": false,
+      "detail": {
+        "dictionary_entries": 9,
+        "columns_total": 9,
+        "tables_profiled": [
+          "greenhouse"
+        ]
+      }
+    },
+    "align_join": {
+      "title": "字段对齐与跨表连接",
+      "depends_on": [
+        "dictionary"
+      ],
+      "completion_criterion": "连接账目（匹配/未匹配/重复键）已记录",
+      "status": "passed",
+      "has_recovery_branch": false,
+      "detail": {
+        "fact_table": "greenhouse",
+        "joins_performed": 0,
+        "joins": []
+      }
+    },
+    "clean": {
+      "title": "清洗与异常标记",
+      "depends_on": [
+        "align_join"
+      ],
+      "completion_criterion": "逐表守恒 rows_in=rows_cleaned+excluded",
+      "status": "passed",
+      "has_recovery_branch": false,
+      "detail": {
+        "tables": {
+          "greenhouse": {
+            "rows_in": 49,
+            "rows_cleaned": 48,
+            "excluded": {
+              "DUP_EXACT": 1
+            },
+            "n_flags": 3,
+            "conservation": "49 = 48 + 1"
+          }
+        }
+      }
+    },
+    "profile": {
+      "title": "数据剖析与独立性核查",
+      "depends_on": [
+        "clean"
+      ],
+      "completion_criterion": "每表画像与重复键警告已产出",
+      "status": "passed",
+      "has_recovery_branch": false,
+      "detail": {
+        "tables": {
+          "greenhouse": 48
+        },
+        "independence_warnings": []
+      }
+    },
+    "describe": {
+      "title": "描述统计",
+      "depends_on": [
+        "profile"
+      ],
+      "completion_criterion": "每个测量列有描述统计",
+      "status": "passed",
+      "has_recovery_branch": false,
+      "detail": {
+        "columns_described": [
+          "fertilizer_kg",
+          "temp_c",
+          "humidity_pct",
+          "yield_kg",
+          "brix"
+        ]
+      }
+    },
+    "assumptions": {
+      "title": "统计前提核查",
+      "depends_on": [
+        "describe"
+      ],
+      "completion_criterion": "正态/方差/独立性/MDE 已测量",
+      "status": "passed",
+      "has_recovery_branch": false,
+      "detail": {
+        "columns_checked": 5,
+        "nonnormal_columns": [
+          "yield_kg"
+        ]
+      }
+    },
+    "group_tests": {
+      "title": "组间比较",
+      "depends_on": [
+        "assumptions"
+      ],
+      "completion_criterion": "每对（分组×变量）有结论或 not_computable",
+      "status": "passed",
+      "has_recovery_branch": true,
+      "detail": {
+        "grouping": "irrigation",
+        "tests_run": 5,
+        "significant_holm": 2
+      }
+    },
+    "correlations": {
+      "title": "相关分析",
+      "depends_on": [
+        "assumptions"
+      ],
+      "completion_criterion": "每对变量有 Pearson/Spearman + BH q",
+      "status": "passed",
+      "has_recovery_branch": false,
+      "detail": {
+        "pairs_computed": 10,
+        "significant_bh": 2,
+        "significant_raw": 3
+      }
+    },
+    "regression": {
+      "title": "回归建模与诊断",
+      "depends_on": [
+        "assumptions"
+      ],
+      "completion_criterion": "CV 选模 + VIF/Cook/BP 诊断齐全",
+      "status": "passed",
+      "has_recovery_branch": true,
+      "detail": {
+        "target": "yield_kg",
+        "model": "ridge_1",
+        "r2": 0.265167,
+        "n": 46
+      }
+    },
+    "classification": {
+      "title": "分类建模",
+      "depends_on": [
+        "assumptions"
+      ],
+      "completion_criterion": "有类别目标时分层 CV 结果齐全，否则 not_computable",
+      "status": "passed",
+      "has_recovery_branch": false,
+      "detail": {
+        "target": "irrigation",
+        "model": "centroid",
+        "balanced_accuracy": 0.541667
+      }
+    },
+    "timeseries": {
+      "title": "时间趋势",
+      "depends_on": [
+        "describe"
+      ],
+      "completion_criterion": "有日期列时趋势结论齐全，否则 not_computable",
+      "status": "passed",
+      "has_recovery_branch": false,
+      "detail": {
+        "periods": 6,
+        "direction": "上升",
+        "slope": 0.090087
+      }
+    },
+    "charts": {
+      "title": "可视化与图表选型",
+      "depends_on": [
+        "group_tests",
+        "correlations",
+        "regression"
+      ],
+      "completion_criterion": "每图有选型理由且 SVG 有效",
+      "status": "passed",
+      "has_recovery_branch": true,
+      "detail": {
+        "charts": 11,
+        "chart_ids": [
+          "hist_fertilizer_kg",
+          "hist_temp_c",
+          "hist_humidity_pct",
+          "hist_yield_kg",
+          "box_group",
+          "errorbar_group",
+          "scatter_top_pair",
+          "heatmap_corr",
+          "residuals",
+          "class_scatter",
+          "trend_line"
+        ]
+      }
+    },
+    "sensitivity": {
+      "title": "敏感性分析",
+      "depends_on": [
+        "group_tests",
+        "regression"
+      ],
+      "completion_criterion": "头条结论在替代口径下有稳健/脆弱判定",
+      "status": "passed",
+      "has_recovery_branch": false,
+      "detail": {
+        "checks": 4,
+        "robust": 3
+      }
+    },
+    "conclusions": {
+      "title": "结论合成与强度分级",
+      "depends_on": [
+        "charts",
+        "sensitivity"
+      ],
+      "completion_criterion": "每条结论有解读、强度档、支撑图与溯源",
+      "status": "passed",
+      "has_recovery_branch": false,
+      "detail": {
+        "conclusions": 18,
+        "grades": {
+          "moderate": 4,
+          "weak": 10,
+          "strong": 4
+        }
+      }
+    },
+    "coverage": {
+      "title": "任务覆盖与逐条回答",
+      "depends_on": [
+        "conclusions"
+      ],
+      "completion_criterion": "每个任务问句有 answered/partial/not_computable 判定",
+      "status": "passed",
+      "has_recovery_branch": false,
+      "detail": {
+        "asks": 8,
+        "answered": 7,
+        "partial": 0,
+        "not_computable": 1
+      }
+    },
+    "report": {
+      "title": "报告生成",
+      "depends_on": [
+        "coverage"
+      ],
+      "completion_criterion": "报告数字与 artifacts 同源",
+      "status": "passed",
+      "has_recovery_branch": false,
+      "detail": {
+        "report_chars": 11443,
+        "sections": 9
+      }
+    }
+  },
+  "counts": {
+    "passed": 17,
+    "recovered": 0,
+    "not_computable": 0,
+    "failed": 0
+  }
+}

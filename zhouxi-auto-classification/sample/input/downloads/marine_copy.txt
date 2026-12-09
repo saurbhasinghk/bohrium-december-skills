@@ -1,0 +1,7 @@
+Title: Autonomous Underwater Vehicle Sonar Mapping of Seabed Terrain
+Authors: Li Wei; Chen Na
+Year: 2023
+Venue: Ocean Engineering
+Keywords: autonomous underwater vehicle; sonar; seabed mapping
+Abstract: We present an autonomous underwater vehicle that uses side-scan sonar to map seabed terrain. The vehicle localizes with acoustic beacons and builds bathymetry maps for marine survey.
+Body: Sonar returns were fused with inertial navigation. Seabed terrain classification improved survey coverage.

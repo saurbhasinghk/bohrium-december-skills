@@ -1,0 +1,5 @@
+{"type": "thought", "title": "读题与二号线对照", "body": "#35 科研数据清洗与处理（challenge-a0e888fa）：读题面与二号线 data-cleaning 的 SKILL.md/self-test.md 对照，output_contract 以运行时 case.json 为准，脚本须动态读取全部字段，不写死字段名。", "duration_s": 180}
+{"type": "thought", "title": "设计清洗门禁流程", "body": "模式契约（字段/类型/单位/取值域先声明）→数据质量门禁 G0 结构门/G1 行级门/G2 汇总门分层拦截→每步变换记可逆谱系（原值/新值/规则/理由），隔离区保留被拒行不静默丢弃。", "duration_s": 300}
+{"type": "tool_call", "title": "写 gate_clean.py 并自测", "body": "scripts/gate_clean.py 以 samples/lab_experiment.csv 催化实验数据自测：status=complete rows_in=23 kept=19 quarantined=4 lineage=55 VERIFY PASS 10/10；build 同样 PASS，重跑逐字节一致。", "duration_s": 300}
+{"type": "tool_call", "title": "空输入 partial 兜底验证", "body": "仅 case.json、无数据文件时 run-case 不崩溃：写 partial 结果并点名失败原因，退出码 1，不伪造 complete。", "duration_s": 120}
+{"type": "artifact", "title": "提交包就绪", "body": "源包 zhouxi-data-cleaning 与提交包 zhouxi-data-cleaning-out 已备齐（含 GitHub 链接），尚未提交。", "duration_s": 60}

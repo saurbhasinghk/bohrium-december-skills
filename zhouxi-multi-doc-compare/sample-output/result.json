@@ -1,0 +1,2138 @@
+{
+  "agreement_conflict_matrix": [
+    {
+      "conclusion": "same_lineage_versions:not_independent_evidence",
+      "docs": [
+        "doc-P1",
+        "doc-P2"
+      ],
+      "pair": "P1-01|P2-01",
+      "severity_band": "version_drift_scored_in_timeline",
+      "severity_score": null,
+      "slot": "cycle_retention",
+      "verdict": "superseded_version_pair"
+    },
+    {
+      "abs_diff": 30.0,
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "numeric_conflict:rel_diff=0.366;superseded_side:excluded_from_current_verdict",
+      "docs": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "independent_pair": false,
+      "pair": "P1-01|Q1-01",
+      "ratio": 1.576923,
+      "rel_diff": 0.365854,
+      "severity_band": "major",
+      "severity_score": 0.365854,
+      "slot": "cycle_retention",
+      "verdict": "conflict"
+    },
+    {
+      "abs_diff": 37.0,
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "numeric_conflict:rel_diff=0.451;superseded_side:excluded_from_current_verdict",
+      "docs": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "independent_pair": false,
+      "pair": "P1-01|Q1-02",
+      "ratio": 1.822222,
+      "rel_diff": 0.45122,
+      "severity_band": "major",
+      "severity_score": 0.45122,
+      "slot": "cycle_retention",
+      "verdict": "conflict"
+    },
+    {
+      "conclusion": "cited_claim:not_independent_evidence",
+      "docs": [
+        "doc-P1",
+        "doc-R1"
+      ],
+      "independent_pair": false,
+      "pair": "P1-01|R1-01",
+      "severity_band": "cited_not_scored",
+      "severity_score": null,
+      "slot": "cycle_retention",
+      "verdict": "cited_repeat"
+    },
+    {
+      "conclusion": "same_lineage_versions:not_independent_evidence",
+      "docs": [
+        "doc-P1",
+        "doc-P2"
+      ],
+      "pair": "P1-02|P2-02",
+      "severity_band": "version_drift_scored_in_timeline",
+      "severity_score": null,
+      "slot": "capacity::discharge capacity per gram of sulfur",
+      "verdict": "superseded_version_pair"
+    },
+    {
+      "abs_diff": 460.0,
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "numeric_conflict:rel_diff=0.390;superseded_side:excluded_from_current_verdict",
+      "docs": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "independent_pair": false,
+      "pair": "P1-02|Q1-03",
+      "ratio": 1.638889,
+      "rel_diff": 0.389831,
+      "severity_band": "major",
+      "severity_score": 0.389831,
+      "slot": "capacity::discharge capacity per gram of sulfur",
+      "verdict": "conflict"
+    },
+    {
+      "conclusion": "same_lineage_versions:not_independent_evidence",
+      "docs": [
+        "doc-P1",
+        "doc-P2"
+      ],
+      "pair": "P1-03|P2-03",
+      "severity_band": "version_drift_scored_in_timeline",
+      "severity_score": null,
+      "slot": "shuttle_effect",
+      "verdict": "superseded_version_pair"
+    },
+    {
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "polarity_flip:absent_vs_present;superseded_side:excluded_from_current_verdict",
+      "docs": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "independent_pair": false,
+      "pair": "P1-03|Q1-05",
+      "severity_band": "major",
+      "severity_score": 0.8,
+      "slot": "shuttle_effect",
+      "verdict": "conflict"
+    },
+    {
+      "abs_diff": 22.0,
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "numeric_conflict:rel_diff=0.297",
+      "docs": [
+        "doc-P2",
+        "doc-Q1"
+      ],
+      "independent_pair": true,
+      "pair": "P2-01|Q1-01",
+      "ratio": 1.423077,
+      "rel_diff": 0.297297,
+      "severity_band": "moderate",
+      "severity_score": 0.297297,
+      "slot": "cycle_retention",
+      "verdict": "conflict"
+    },
+    {
+      "abs_diff": 29.0,
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "numeric_conflict:rel_diff=0.392",
+      "docs": [
+        "doc-P2",
+        "doc-Q1"
+      ],
+      "independent_pair": true,
+      "pair": "P2-01|Q1-02",
+      "ratio": 1.644444,
+      "rel_diff": 0.391892,
+      "severity_band": "major",
+      "severity_score": 0.391892,
+      "slot": "cycle_retention",
+      "verdict": "conflict"
+    },
+    {
+      "conclusion": "cited_claim:not_independent_evidence",
+      "docs": [
+        "doc-P2",
+        "doc-R1"
+      ],
+      "independent_pair": false,
+      "pair": "P2-01|R1-01",
+      "severity_band": "cited_not_scored",
+      "severity_score": null,
+      "slot": "cycle_retention",
+      "verdict": "cited_repeat"
+    },
+    {
+      "abs_diff": 330.0,
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "numeric_conflict:rel_diff=0.314",
+      "docs": [
+        "doc-P2",
+        "doc-Q1"
+      ],
+      "independent_pair": true,
+      "pair": "P2-02|Q1-03",
+      "ratio": 1.458333,
+      "rel_diff": 0.314286,
+      "severity_band": "moderate",
+      "severity_score": 0.314286,
+      "slot": "capacity::discharge capacity per gram of sulfur",
+      "verdict": "conflict"
+    },
+    {
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "polarity_softened_or_mixed:reduced_vs_present",
+      "docs": [
+        "doc-P2",
+        "doc-Q1"
+      ],
+      "independent_pair": true,
+      "pair": "P2-03|Q1-05",
+      "severity_band": "moderate",
+      "severity_score": 0.4,
+      "slot": "shuttle_effect",
+      "verdict": "partial_conflict"
+    },
+    {
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "polarity_flip:stable_vs_unstable",
+      "docs": [
+        "doc-P2",
+        "doc-Q1"
+      ],
+      "independent_pair": true,
+      "pair": "P2-04|Q1-06",
+      "severity_band": "major",
+      "severity_score": 0.8,
+      "slot": "interface_stability",
+      "verdict": "conflict"
+    },
+    {
+      "conclusion": "cited_claim:not_independent_evidence",
+      "docs": [
+        "doc-P2",
+        "doc-R1"
+      ],
+      "independent_pair": false,
+      "pair": "P2-04|R1-02",
+      "severity_band": "cited_not_scored",
+      "severity_score": null,
+      "slot": "interface_stability",
+      "verdict": "cited_repeat"
+    },
+    {
+      "conclusion": "cited_claim:not_independent_evidence",
+      "docs": [
+        "doc-Q1",
+        "doc-R1"
+      ],
+      "independent_pair": false,
+      "pair": "Q1-01|R1-01",
+      "severity_band": "cited_not_scored",
+      "severity_score": null,
+      "slot": "cycle_retention",
+      "verdict": "cited_repeat"
+    },
+    {
+      "conclusion": "cited_claim:not_independent_evidence",
+      "docs": [
+        "doc-Q1",
+        "doc-R1"
+      ],
+      "independent_pair": false,
+      "pair": "Q1-02|R1-01",
+      "severity_band": "cited_not_scored",
+      "severity_score": null,
+      "slot": "cycle_retention",
+      "verdict": "cited_repeat"
+    },
+    {
+      "conclusion": "cited_claim:not_independent_evidence",
+      "docs": [
+        "doc-Q1",
+        "doc-R1"
+      ],
+      "independent_pair": false,
+      "pair": "Q1-06|R1-02",
+      "severity_band": "cited_not_scored",
+      "severity_score": null,
+      "slot": "interface_stability",
+      "verdict": "cited_repeat"
+    }
+  ],
+  "case_id": "sample-case-zhouxi-mdc-01",
+  "claim_graph": {
+    "edges": [
+      {
+        "conclusion": "same_lineage_versions:not_independent_evidence",
+        "docs": [
+          "doc-P1",
+          "doc-P2"
+        ],
+        "pair": "P1-01|P2-01",
+        "severity_band": "version_drift_scored_in_timeline",
+        "severity_score": null,
+        "slot": "cycle_retention",
+        "verdict": "superseded_version_pair"
+      },
+      {
+        "abs_diff": 30.0,
+        "blocking_reasons": [],
+        "comparability": "comparable",
+        "conclusion": "numeric_conflict:rel_diff=0.366;superseded_side:excluded_from_current_verdict",
+        "docs": [
+          "doc-P1",
+          "doc-Q1"
+        ],
+        "independent_pair": false,
+        "pair": "P1-01|Q1-01",
+        "ratio": 1.576923,
+        "rel_diff": 0.365854,
+        "severity_band": "major",
+        "severity_score": 0.365854,
+        "slot": "cycle_retention",
+        "verdict": "conflict"
+      },
+      {
+        "abs_diff": 37.0,
+        "blocking_reasons": [],
+        "comparability": "comparable",
+        "conclusion": "numeric_conflict:rel_diff=0.451;superseded_side:excluded_from_current_verdict",
+        "docs": [
+          "doc-P1",
+          "doc-Q1"
+        ],
+        "independent_pair": false,
+        "pair": "P1-01|Q1-02",
+        "ratio": 1.822222,
+        "rel_diff": 0.45122,
+        "severity_band": "major",
+        "severity_score": 0.45122,
+        "slot": "cycle_retention",
+        "verdict": "conflict"
+      },
+      {
+        "conclusion": "cited_claim:not_independent_evidence",
+        "docs": [
+          "doc-P1",
+          "doc-R1"
+        ],
+        "independent_pair": false,
+        "pair": "P1-01|R1-01",
+        "severity_band": "cited_not_scored",
+        "severity_score": null,
+        "slot": "cycle_retention",
+        "verdict": "cited_repeat"
+      },
+      {
+        "conclusion": "same_lineage_versions:not_independent_evidence",
+        "docs": [
+          "doc-P1",
+          "doc-P2"
+        ],
+        "pair": "P1-02|P2-02",
+        "severity_band": "version_drift_scored_in_timeline",
+        "severity_score": null,
+        "slot": "capacity::discharge capacity per gram of sulfur",
+        "verdict": "superseded_version_pair"
+      },
+      {
+        "abs_diff": 460.0,
+        "blocking_reasons": [],
+        "comparability": "comparable",
+        "conclusion": "numeric_conflict:rel_diff=0.390;superseded_side:excluded_from_current_verdict",
+        "docs": [
+          "doc-P1",
+          "doc-Q1"
+        ],
+        "independent_pair": false,
+        "pair": "P1-02|Q1-03",
+        "ratio": 1.638889,
+        "rel_diff": 0.389831,
+        "severity_band": "major",
+        "severity_score": 0.389831,
+        "slot": "capacity::discharge capacity per gram of sulfur",
+        "verdict": "conflict"
+      },
+      {
+        "conclusion": "same_lineage_versions:not_independent_evidence",
+        "docs": [
+          "doc-P1",
+          "doc-P2"
+        ],
+        "pair": "P1-03|P2-03",
+        "severity_band": "version_drift_scored_in_timeline",
+        "severity_score": null,
+        "slot": "shuttle_effect",
+        "verdict": "superseded_version_pair"
+      },
+      {
+        "blocking_reasons": [],
+        "comparability": "comparable",
+        "conclusion": "polarity_flip:absent_vs_present;superseded_side:excluded_from_current_verdict",
+        "docs": [
+          "doc-P1",
+          "doc-Q1"
+        ],
+        "independent_pair": false,
+        "pair": "P1-03|Q1-05",
+        "severity_band": "major",
+        "severity_score": 0.8,
+        "slot": "shuttle_effect",
+        "verdict": "conflict"
+      },
+      {
+        "abs_diff": 22.0,
+        "blocking_reasons": [],
+        "comparability": "comparable",
+        "conclusion": "numeric_conflict:rel_diff=0.297",
+        "docs": [
+          "doc-P2",
+          "doc-Q1"
+        ],
+        "independent_pair": true,
+        "pair": "P2-01|Q1-01",
+        "ratio": 1.423077,
+        "rel_diff": 0.297297,
+        "severity_band": "moderate",
+        "severity_score": 0.297297,
+        "slot": "cycle_retention",
+        "verdict": "conflict"
+      },
+      {
+        "abs_diff": 29.0,
+        "blocking_reasons": [],
+        "comparability": "comparable",
+        "conclusion": "numeric_conflict:rel_diff=0.392",
+        "docs": [
+          "doc-P2",
+          "doc-Q1"
+        ],
+        "independent_pair": true,
+        "pair": "P2-01|Q1-02",
+        "ratio": 1.644444,
+        "rel_diff": 0.391892,
+        "severity_band": "major",
+        "severity_score": 0.391892,
+        "slot": "cycle_retention",
+        "verdict": "conflict"
+      },
+      {
+        "conclusion": "cited_claim:not_independent_evidence",
+        "docs": [
+          "doc-P2",
+          "doc-R1"
+        ],
+        "independent_pair": false,
+        "pair": "P2-01|R1-01",
+        "severity_band": "cited_not_scored",
+        "severity_score": null,
+        "slot": "cycle_retention",
+        "verdict": "cited_repeat"
+      },
+      {
+        "abs_diff": 330.0,
+        "blocking_reasons": [],
+        "comparability": "comparable",
+        "conclusion": "numeric_conflict:rel_diff=0.314",
+        "docs": [
+          "doc-P2",
+          "doc-Q1"
+        ],
+        "independent_pair": true,
+        "pair": "P2-02|Q1-03",
+        "ratio": 1.458333,
+        "rel_diff": 0.314286,
+        "severity_band": "moderate",
+        "severity_score": 0.314286,
+        "slot": "capacity::discharge capacity per gram of sulfur",
+        "verdict": "conflict"
+      },
+      {
+        "blocking_reasons": [],
+        "comparability": "comparable",
+        "conclusion": "polarity_softened_or_mixed:reduced_vs_present",
+        "docs": [
+          "doc-P2",
+          "doc-Q1"
+        ],
+        "independent_pair": true,
+        "pair": "P2-03|Q1-05",
+        "severity_band": "moderate",
+        "severity_score": 0.4,
+        "slot": "shuttle_effect",
+        "verdict": "partial_conflict"
+      },
+      {
+        "blocking_reasons": [],
+        "comparability": "comparable",
+        "conclusion": "polarity_flip:stable_vs_unstable",
+        "docs": [
+          "doc-P2",
+          "doc-Q1"
+        ],
+        "independent_pair": true,
+        "pair": "P2-04|Q1-06",
+        "severity_band": "major",
+        "severity_score": 0.8,
+        "slot": "interface_stability",
+        "verdict": "conflict"
+      },
+      {
+        "conclusion": "cited_claim:not_independent_evidence",
+        "docs": [
+          "doc-P2",
+          "doc-R1"
+        ],
+        "independent_pair": false,
+        "pair": "P2-04|R1-02",
+        "severity_band": "cited_not_scored",
+        "severity_score": null,
+        "slot": "interface_stability",
+        "verdict": "cited_repeat"
+      },
+      {
+        "conclusion": "cited_claim:not_independent_evidence",
+        "docs": [
+          "doc-Q1",
+          "doc-R1"
+        ],
+        "independent_pair": false,
+        "pair": "Q1-01|R1-01",
+        "severity_band": "cited_not_scored",
+        "severity_score": null,
+        "slot": "cycle_retention",
+        "verdict": "cited_repeat"
+      },
+      {
+        "conclusion": "cited_claim:not_independent_evidence",
+        "docs": [
+          "doc-Q1",
+          "doc-R1"
+        ],
+        "independent_pair": false,
+        "pair": "Q1-02|R1-01",
+        "severity_band": "cited_not_scored",
+        "severity_score": null,
+        "slot": "cycle_retention",
+        "verdict": "cited_repeat"
+      },
+      {
+        "conclusion": "cited_claim:not_independent_evidence",
+        "docs": [
+          "doc-Q1",
+          "doc-R1"
+        ],
+        "independent_pair": false,
+        "pair": "Q1-06|R1-02",
+        "severity_band": "cited_not_scored",
+        "severity_score": null,
+        "slot": "interface_stability",
+        "verdict": "cited_repeat"
+      }
+    ],
+    "intra_document": [
+      {
+        "conclusion": "same_document_values:rel_diff=0.135",
+        "doc_id": "doc-Q1",
+        "pair": "Q1-01|Q1-02",
+        "rel_diff": 0.134615,
+        "slot": "cycle_retention",
+        "verdict": "intra_document_conflict"
+      }
+    ],
+    "nodes": [
+      {
+        "claim_id": "P1-01",
+        "conclusion": "superseded_by:P2-01",
+        "doc_id": "doc-P1",
+        "evidence_root": "doc-P1",
+        "kind": "numeric",
+        "polarity": "",
+        "slot": "cycle_retention",
+        "unit": "%",
+        "value": 82.0
+      },
+      {
+        "claim_id": "P1-02",
+        "conclusion": "superseded_by:P2-02",
+        "doc_id": "doc-P1",
+        "evidence_root": "doc-P1",
+        "kind": "numeric",
+        "polarity": "",
+        "slot": "capacity::discharge capacity per gram of sulfur",
+        "unit": "mAh/g",
+        "value": 1180.0
+      },
+      {
+        "claim_id": "P1-03",
+        "conclusion": "superseded_by:P2-03",
+        "doc_id": "doc-P1",
+        "evidence_root": "doc-P1",
+        "kind": "claim",
+        "polarity": "absent",
+        "slot": "shuttle_effect",
+        "unit": "",
+        "value": null
+      },
+      {
+        "claim_id": "P2-01",
+        "conclusion": "included_as_independent_evidence",
+        "doc_id": "doc-P2",
+        "evidence_root": "doc-P1",
+        "kind": "numeric",
+        "polarity": "",
+        "slot": "cycle_retention",
+        "unit": "%",
+        "value": 74.0
+      },
+      {
+        "claim_id": "P2-02",
+        "conclusion": "included_as_independent_evidence",
+        "doc_id": "doc-P2",
+        "evidence_root": "doc-P1",
+        "kind": "numeric",
+        "polarity": "",
+        "slot": "capacity::discharge capacity per gram of sulfur",
+        "unit": "mAh/g",
+        "value": 1050.0
+      },
+      {
+        "claim_id": "P2-03",
+        "conclusion": "included_as_independent_evidence",
+        "doc_id": "doc-P2",
+        "evidence_root": "doc-P1",
+        "kind": "claim",
+        "polarity": "reduced",
+        "slot": "shuttle_effect",
+        "unit": "",
+        "value": null
+      },
+      {
+        "claim_id": "P2-04",
+        "conclusion": "included_as_independent_evidence",
+        "doc_id": "doc-P2",
+        "evidence_root": "doc-P1",
+        "kind": "claim",
+        "polarity": "stable",
+        "slot": "interface_stability",
+        "unit": "",
+        "value": null
+      },
+      {
+        "claim_id": "P2-05",
+        "conclusion": "included_as_independent_evidence",
+        "doc_id": "doc-P2",
+        "evidence_root": "doc-P1",
+        "kind": "numeric",
+        "polarity": "",
+        "slot": "impedance_growth",
+        "unit": "ohm",
+        "value": 12.0
+      },
+      {
+        "claim_id": "Q1-01",
+        "conclusion": "included_as_independent_evidence",
+        "doc_id": "doc-Q1",
+        "evidence_root": "doc-Q1",
+        "kind": "numeric",
+        "polarity": "",
+        "slot": "cycle_retention",
+        "unit": "%",
+        "value": 52.0
+      },
+      {
+        "claim_id": "Q1-02",
+        "conclusion": "included_as_independent_evidence",
+        "doc_id": "doc-Q1",
+        "evidence_root": "doc-Q1",
+        "kind": "numeric",
+        "polarity": "",
+        "slot": "cycle_retention",
+        "unit": "%",
+        "value": 45.0
+      },
+      {
+        "claim_id": "Q1-03",
+        "conclusion": "included_as_independent_evidence",
+        "doc_id": "doc-Q1",
+        "evidence_root": "doc-Q1",
+        "kind": "numeric",
+        "polarity": "",
+        "slot": "capacity::discharge capacity per gram of sulfur",
+        "unit": "mAh/g",
+        "value": 720.0
+      },
+      {
+        "claim_id": "Q1-04",
+        "conclusion": "included_as_independent_evidence",
+        "doc_id": "doc-Q1",
+        "evidence_root": "doc-Q1",
+        "kind": "numeric",
+        "polarity": "",
+        "slot": "capacity::discharge capacity per electrode area",
+        "unit": "mAh/cm2",
+        "value": 3.2
+      },
+      {
+        "claim_id": "Q1-05",
+        "conclusion": "included_as_independent_evidence",
+        "doc_id": "doc-Q1",
+        "evidence_root": "doc-Q1",
+        "kind": "claim",
+        "polarity": "present",
+        "slot": "shuttle_effect",
+        "unit": "",
+        "value": null
+      },
+      {
+        "claim_id": "Q1-06",
+        "conclusion": "included_as_independent_evidence",
+        "doc_id": "doc-Q1",
+        "evidence_root": "doc-Q1",
+        "kind": "claim",
+        "polarity": "unstable",
+        "slot": "interface_stability",
+        "unit": "",
+        "value": null
+      },
+      {
+        "claim_id": "R1-01",
+        "conclusion": "cited_evidence:root=doc-P1:not_independent",
+        "doc_id": "doc-R1",
+        "evidence_root": "doc-P1",
+        "kind": "numeric",
+        "polarity": "",
+        "slot": "cycle_retention",
+        "unit": "%",
+        "value": 74.0
+      },
+      {
+        "claim_id": "R1-02",
+        "conclusion": "cited_evidence:root=doc-P1:not_independent",
+        "doc_id": "doc-R1",
+        "evidence_root": "doc-P1",
+        "kind": "claim",
+        "polarity": "stable",
+        "slot": "interface_stability",
+        "unit": "",
+        "value": null
+      }
+    ]
+  },
+  "comparison_table": {
+    "cells": [
+      {
+        "conclusion": "silent_not_reported",
+        "doc_id": "doc-P1",
+        "slot": "capacity::discharge capacity per electrode area"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-P1",
+        "slot": "capacity::discharge capacity per gram of sulfur"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-P1",
+        "slot": "cycle_retention"
+      },
+      {
+        "conclusion": "silent_not_reported",
+        "doc_id": "doc-P1",
+        "slot": "impedance_growth"
+      },
+      {
+        "conclusion": "silent_not_reported",
+        "doc_id": "doc-P1",
+        "slot": "interface_stability"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-P1",
+        "slot": "shuttle_effect"
+      },
+      {
+        "conclusion": "silent_not_reported",
+        "doc_id": "doc-P2",
+        "slot": "capacity::discharge capacity per electrode area"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-P2",
+        "slot": "capacity::discharge capacity per gram of sulfur"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-P2",
+        "slot": "cycle_retention"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-P2",
+        "slot": "impedance_growth"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-P2",
+        "slot": "interface_stability"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-P2",
+        "slot": "shuttle_effect"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-Q1",
+        "slot": "capacity::discharge capacity per electrode area"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-Q1",
+        "slot": "capacity::discharge capacity per gram of sulfur"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-Q1",
+        "slot": "cycle_retention"
+      },
+      {
+        "conclusion": "silent_unreadable:appendix impedance figure scan illegible",
+        "doc_id": "doc-Q1",
+        "slot": "impedance_growth"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-Q1",
+        "slot": "interface_stability"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-Q1",
+        "slot": "shuttle_effect"
+      },
+      {
+        "conclusion": "silent_not_reported",
+        "doc_id": "doc-R1",
+        "slot": "capacity::discharge capacity per electrode area"
+      },
+      {
+        "conclusion": "silent_not_reported",
+        "doc_id": "doc-R1",
+        "slot": "capacity::discharge capacity per gram of sulfur"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-R1",
+        "slot": "cycle_retention"
+      },
+      {
+        "conclusion": "silent_not_reported",
+        "doc_id": "doc-R1",
+        "slot": "impedance_growth"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-R1",
+        "slot": "interface_stability"
+      },
+      {
+        "conclusion": "silent_not_reported",
+        "doc_id": "doc-R1",
+        "slot": "shuttle_effect"
+      }
+    ],
+    "docs": [
+      "doc-P1",
+      "doc-P2",
+      "doc-Q1",
+      "doc-R1"
+    ],
+    "slots": [
+      "capacity::discharge capacity per electrode area",
+      "capacity::discharge capacity per gram of sulfur",
+      "cycle_retention",
+      "impedance_growth",
+      "interface_stability",
+      "shuttle_effect"
+    ]
+  },
+  "conflict_analysis": [
+    {
+      "abs_diff": 30.0,
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "numeric_conflict:rel_diff=0.366;superseded_side:excluded_from_current_verdict",
+      "docs": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "independent_pair": false,
+      "pair": "P1-01|Q1-01",
+      "ratio": 1.576923,
+      "rel_diff": 0.365854,
+      "severity_band": "major",
+      "severity_score": 0.365854,
+      "slot": "cycle_retention",
+      "verdict": "conflict"
+    },
+    {
+      "abs_diff": 37.0,
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "numeric_conflict:rel_diff=0.451;superseded_side:excluded_from_current_verdict",
+      "docs": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "independent_pair": false,
+      "pair": "P1-01|Q1-02",
+      "ratio": 1.822222,
+      "rel_diff": 0.45122,
+      "severity_band": "major",
+      "severity_score": 0.45122,
+      "slot": "cycle_retention",
+      "verdict": "conflict"
+    },
+    {
+      "abs_diff": 460.0,
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "numeric_conflict:rel_diff=0.390;superseded_side:excluded_from_current_verdict",
+      "docs": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "independent_pair": false,
+      "pair": "P1-02|Q1-03",
+      "ratio": 1.638889,
+      "rel_diff": 0.389831,
+      "severity_band": "major",
+      "severity_score": 0.389831,
+      "slot": "capacity::discharge capacity per gram of sulfur",
+      "verdict": "conflict"
+    },
+    {
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "polarity_flip:absent_vs_present;superseded_side:excluded_from_current_verdict",
+      "docs": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "independent_pair": false,
+      "pair": "P1-03|Q1-05",
+      "severity_band": "major",
+      "severity_score": 0.8,
+      "slot": "shuttle_effect",
+      "verdict": "conflict"
+    },
+    {
+      "abs_diff": 22.0,
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "numeric_conflict:rel_diff=0.297",
+      "docs": [
+        "doc-P2",
+        "doc-Q1"
+      ],
+      "independent_pair": true,
+      "pair": "P2-01|Q1-01",
+      "ratio": 1.423077,
+      "rel_diff": 0.297297,
+      "severity_band": "moderate",
+      "severity_score": 0.297297,
+      "slot": "cycle_retention",
+      "verdict": "conflict"
+    },
+    {
+      "abs_diff": 29.0,
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "numeric_conflict:rel_diff=0.392",
+      "docs": [
+        "doc-P2",
+        "doc-Q1"
+      ],
+      "independent_pair": true,
+      "pair": "P2-01|Q1-02",
+      "ratio": 1.644444,
+      "rel_diff": 0.391892,
+      "severity_band": "major",
+      "severity_score": 0.391892,
+      "slot": "cycle_retention",
+      "verdict": "conflict"
+    },
+    {
+      "abs_diff": 330.0,
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "numeric_conflict:rel_diff=0.314",
+      "docs": [
+        "doc-P2",
+        "doc-Q1"
+      ],
+      "independent_pair": true,
+      "pair": "P2-02|Q1-03",
+      "ratio": 1.458333,
+      "rel_diff": 0.314286,
+      "severity_band": "moderate",
+      "severity_score": 0.314286,
+      "slot": "capacity::discharge capacity per gram of sulfur",
+      "verdict": "conflict"
+    },
+    {
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "polarity_softened_or_mixed:reduced_vs_present",
+      "docs": [
+        "doc-P2",
+        "doc-Q1"
+      ],
+      "independent_pair": true,
+      "pair": "P2-03|Q1-05",
+      "severity_band": "moderate",
+      "severity_score": 0.4,
+      "slot": "shuttle_effect",
+      "verdict": "partial_conflict"
+    },
+    {
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "polarity_flip:stable_vs_unstable",
+      "docs": [
+        "doc-P2",
+        "doc-Q1"
+      ],
+      "independent_pair": true,
+      "pair": "P2-04|Q1-06",
+      "severity_band": "major",
+      "severity_score": 0.8,
+      "slot": "interface_stability",
+      "verdict": "conflict"
+    }
+  ],
+  "conflict_severity": [
+    {
+      "abs_diff": 30.0,
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "numeric_conflict:rel_diff=0.366;superseded_side:excluded_from_current_verdict",
+      "docs": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "independent_pair": false,
+      "pair": "P1-01|Q1-01",
+      "ratio": 1.576923,
+      "rel_diff": 0.365854,
+      "severity_band": "major",
+      "severity_score": 0.365854,
+      "slot": "cycle_retention",
+      "verdict": "conflict"
+    },
+    {
+      "abs_diff": 37.0,
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "numeric_conflict:rel_diff=0.451;superseded_side:excluded_from_current_verdict",
+      "docs": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "independent_pair": false,
+      "pair": "P1-01|Q1-02",
+      "ratio": 1.822222,
+      "rel_diff": 0.45122,
+      "severity_band": "major",
+      "severity_score": 0.45122,
+      "slot": "cycle_retention",
+      "verdict": "conflict"
+    },
+    {
+      "abs_diff": 460.0,
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "numeric_conflict:rel_diff=0.390;superseded_side:excluded_from_current_verdict",
+      "docs": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "independent_pair": false,
+      "pair": "P1-02|Q1-03",
+      "ratio": 1.638889,
+      "rel_diff": 0.389831,
+      "severity_band": "major",
+      "severity_score": 0.389831,
+      "slot": "capacity::discharge capacity per gram of sulfur",
+      "verdict": "conflict"
+    },
+    {
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "polarity_flip:absent_vs_present;superseded_side:excluded_from_current_verdict",
+      "docs": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "independent_pair": false,
+      "pair": "P1-03|Q1-05",
+      "severity_band": "major",
+      "severity_score": 0.8,
+      "slot": "shuttle_effect",
+      "verdict": "conflict"
+    },
+    {
+      "abs_diff": 22.0,
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "numeric_conflict:rel_diff=0.297",
+      "docs": [
+        "doc-P2",
+        "doc-Q1"
+      ],
+      "independent_pair": true,
+      "pair": "P2-01|Q1-01",
+      "ratio": 1.423077,
+      "rel_diff": 0.297297,
+      "severity_band": "moderate",
+      "severity_score": 0.297297,
+      "slot": "cycle_retention",
+      "verdict": "conflict"
+    },
+    {
+      "abs_diff": 29.0,
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "numeric_conflict:rel_diff=0.392",
+      "docs": [
+        "doc-P2",
+        "doc-Q1"
+      ],
+      "independent_pair": true,
+      "pair": "P2-01|Q1-02",
+      "ratio": 1.644444,
+      "rel_diff": 0.391892,
+      "severity_band": "major",
+      "severity_score": 0.391892,
+      "slot": "cycle_retention",
+      "verdict": "conflict"
+    },
+    {
+      "abs_diff": 330.0,
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "numeric_conflict:rel_diff=0.314",
+      "docs": [
+        "doc-P2",
+        "doc-Q1"
+      ],
+      "independent_pair": true,
+      "pair": "P2-02|Q1-03",
+      "ratio": 1.458333,
+      "rel_diff": 0.314286,
+      "severity_band": "moderate",
+      "severity_score": 0.314286,
+      "slot": "capacity::discharge capacity per gram of sulfur",
+      "verdict": "conflict"
+    },
+    {
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "polarity_softened_or_mixed:reduced_vs_present",
+      "docs": [
+        "doc-P2",
+        "doc-Q1"
+      ],
+      "independent_pair": true,
+      "pair": "P2-03|Q1-05",
+      "severity_band": "moderate",
+      "severity_score": 0.4,
+      "slot": "shuttle_effect",
+      "verdict": "partial_conflict"
+    },
+    {
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "polarity_flip:stable_vs_unstable",
+      "docs": [
+        "doc-P2",
+        "doc-Q1"
+      ],
+      "independent_pair": true,
+      "pair": "P2-04|Q1-06",
+      "severity_band": "major",
+      "severity_score": 0.8,
+      "slot": "interface_stability",
+      "verdict": "conflict"
+    }
+  ],
+  "consensus": [],
+  "counts": {
+    "claims": 16,
+    "documents": 4,
+    "edges": 18,
+    "intra_document_pairs": 1,
+    "quarantined": 2,
+    "silence_cells": {
+      "reported": 15,
+      "silent_not_reported": 8,
+      "silent_unreadable": 1
+    },
+    "slots": 6,
+    "timeline_chains": 3,
+    "verdicts": {
+      "cited_repeat": 6,
+      "conflict": 8,
+      "partial_conflict": 1,
+      "superseded_version_pair": 3
+    }
+  },
+  "coverage": {
+    "cells": [
+      {
+        "conclusion": "silent_not_reported",
+        "doc_id": "doc-P1",
+        "slot": "capacity::discharge capacity per electrode area"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-P1",
+        "slot": "capacity::discharge capacity per gram of sulfur"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-P1",
+        "slot": "cycle_retention"
+      },
+      {
+        "conclusion": "silent_not_reported",
+        "doc_id": "doc-P1",
+        "slot": "impedance_growth"
+      },
+      {
+        "conclusion": "silent_not_reported",
+        "doc_id": "doc-P1",
+        "slot": "interface_stability"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-P1",
+        "slot": "shuttle_effect"
+      },
+      {
+        "conclusion": "silent_not_reported",
+        "doc_id": "doc-P2",
+        "slot": "capacity::discharge capacity per electrode area"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-P2",
+        "slot": "capacity::discharge capacity per gram of sulfur"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-P2",
+        "slot": "cycle_retention"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-P2",
+        "slot": "impedance_growth"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-P2",
+        "slot": "interface_stability"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-P2",
+        "slot": "shuttle_effect"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-Q1",
+        "slot": "capacity::discharge capacity per electrode area"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-Q1",
+        "slot": "capacity::discharge capacity per gram of sulfur"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-Q1",
+        "slot": "cycle_retention"
+      },
+      {
+        "conclusion": "silent_unreadable:appendix impedance figure scan illegible",
+        "doc_id": "doc-Q1",
+        "slot": "impedance_growth"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-Q1",
+        "slot": "interface_stability"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-Q1",
+        "slot": "shuttle_effect"
+      },
+      {
+        "conclusion": "silent_not_reported",
+        "doc_id": "doc-R1",
+        "slot": "capacity::discharge capacity per electrode area"
+      },
+      {
+        "conclusion": "silent_not_reported",
+        "doc_id": "doc-R1",
+        "slot": "capacity::discharge capacity per gram of sulfur"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-R1",
+        "slot": "cycle_retention"
+      },
+      {
+        "conclusion": "silent_not_reported",
+        "doc_id": "doc-R1",
+        "slot": "impedance_growth"
+      },
+      {
+        "conclusion": "reported",
+        "doc_id": "doc-R1",
+        "slot": "interface_stability"
+      },
+      {
+        "conclusion": "silent_not_reported",
+        "doc_id": "doc-R1",
+        "slot": "shuttle_effect"
+      }
+    ],
+    "conclusion": "every_doc_slot_cell_has_conclusion",
+    "reported": 15,
+    "total_cells": 24
+  },
+  "documents": [
+    {
+      "cites": [],
+      "conclusion": "lineage_recorded",
+      "date": "2023-03-10",
+      "doc_id": "doc-P1",
+      "lineage_root": "doc-P1",
+      "supersedes": "",
+      "version_label": "preprint v1"
+    },
+    {
+      "cites": [],
+      "conclusion": "lineage_recorded",
+      "date": "2024-01-20",
+      "doc_id": "doc-P2",
+      "lineage_root": "doc-P1",
+      "supersedes": "doc-P1",
+      "version_label": "published v2"
+    },
+    {
+      "cites": [],
+      "conclusion": "lineage_recorded",
+      "date": "2024-06-05",
+      "doc_id": "doc-Q1",
+      "lineage_root": "doc-Q1",
+      "supersedes": "",
+      "version_label": "published"
+    },
+    {
+      "cites": [
+        "doc-P2",
+        "doc-Q1"
+      ],
+      "conclusion": "lineage_recorded",
+      "date": "2025-02-11",
+      "doc_id": "doc-R1",
+      "lineage_root": "doc-R1",
+      "supersedes": "",
+      "version_label": "review"
+    }
+  ],
+  "evidence": {
+    "blocking_keys": [
+      "task",
+      "material",
+      "dataset",
+      "metric_definition",
+      "budget"
+    ],
+    "claims_used": [
+      "P1-01",
+      "P1-02",
+      "P1-03",
+      "P2-01",
+      "P2-02",
+      "P2-03",
+      "P2-04",
+      "P2-05",
+      "Q1-01",
+      "Q1-02",
+      "Q1-03",
+      "Q1-04",
+      "Q1-05",
+      "Q1-06",
+      "R1-01",
+      "R1-02"
+    ],
+    "conversions": [],
+    "counts": {
+      "claims": 16,
+      "documents": 4,
+      "edges": 18,
+      "intra_document_pairs": 1,
+      "quarantined": 2,
+      "silence_cells": {
+        "reported": 15,
+        "silent_not_reported": 8,
+        "silent_unreadable": 1
+      },
+      "slots": 6,
+      "timeline_chains": 3,
+      "verdicts": {
+        "cited_repeat": 6,
+        "conflict": 8,
+        "partial_conflict": 1,
+        "superseded_version_pair": 3
+      }
+    },
+    "method": "claim_graph+timeline+lineage",
+    "tolerance": 0.05
+  },
+  "field_relations": [
+    {
+      "basis": "evidence root doc-Q1 only",
+      "cited_claim_ids": [],
+      "conclusion": "single_lineage:one_independent_source",
+      "current_claim_ids": [
+        "Q1-04"
+      ],
+      "edge_counts": {},
+      "independent_roots": [
+        "doc-Q1"
+      ],
+      "slot": "capacity::discharge capacity per electrode area",
+      "superseded_claim_ids": []
+    },
+    {
+      "basis": "1 moderate conflict edge(s); 2 superseded/cited edge(s) excluded from current verdict; 1 claim(s) superseded by newer version in same lineage",
+      "cited_claim_ids": [],
+      "conclusion": "partially_contested:moderate_conflict",
+      "current_claim_ids": [
+        "P2-02",
+        "Q1-03"
+      ],
+      "edge_counts": {
+        "conflict": 2,
+        "superseded_version_pair": 1
+      },
+      "independent_roots": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "slot": "capacity::discharge capacity per gram of sulfur",
+      "superseded_claim_ids": [
+        "P1-02"
+      ]
+    },
+    {
+      "basis": "1 major/critical conflict edge(s); both sides retained; 7 superseded/cited edge(s) excluded from current verdict; 1 claim(s) superseded by newer version in same lineage; 1 cited claim(s) not counted as independent",
+      "cited_claim_ids": [
+        "R1-01"
+      ],
+      "conclusion": "contested:major_conflict_among_independent_sources",
+      "current_claim_ids": [
+        "P2-01",
+        "Q1-01",
+        "Q1-02"
+      ],
+      "edge_counts": {
+        "cited_repeat": 4,
+        "conflict": 4,
+        "superseded_version_pair": 1
+      },
+      "independent_roots": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "slot": "cycle_retention",
+      "superseded_claim_ids": [
+        "P1-01"
+      ]
+    },
+    {
+      "basis": "evidence root doc-P1 only",
+      "cited_claim_ids": [],
+      "conclusion": "single_lineage:one_independent_source",
+      "current_claim_ids": [
+        "P2-05"
+      ],
+      "edge_counts": {},
+      "independent_roots": [
+        "doc-P1"
+      ],
+      "slot": "impedance_growth",
+      "superseded_claim_ids": []
+    },
+    {
+      "basis": "1 major/critical conflict edge(s); both sides retained; 2 superseded/cited edge(s) excluded from current verdict; 1 cited claim(s) not counted as independent",
+      "cited_claim_ids": [
+        "R1-02"
+      ],
+      "conclusion": "contested:major_conflict_among_independent_sources",
+      "current_claim_ids": [
+        "P2-04",
+        "Q1-06"
+      ],
+      "edge_counts": {
+        "cited_repeat": 2,
+        "conflict": 1
+      },
+      "independent_roots": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "slot": "interface_stability",
+      "superseded_claim_ids": []
+    },
+    {
+      "basis": "1 moderate conflict edge(s); 2 superseded/cited edge(s) excluded from current verdict; 1 claim(s) superseded by newer version in same lineage",
+      "cited_claim_ids": [],
+      "conclusion": "partially_contested:moderate_conflict",
+      "current_claim_ids": [
+        "P2-03",
+        "Q1-05"
+      ],
+      "edge_counts": {
+        "conflict": 1,
+        "partial_conflict": 1,
+        "superseded_version_pair": 1
+      },
+      "independent_roots": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "slot": "shuttle_effect",
+      "superseded_claim_ids": [
+        "P1-03"
+      ]
+    }
+  ],
+  "lineage": {
+    "docs": [
+      {
+        "cites": [],
+        "conclusion": "lineage_recorded",
+        "date": "2023-03-10",
+        "doc_id": "doc-P1",
+        "lineage_root": "doc-P1",
+        "supersedes": "",
+        "version_label": "preprint v1"
+      },
+      {
+        "cites": [],
+        "conclusion": "lineage_recorded",
+        "date": "2024-01-20",
+        "doc_id": "doc-P2",
+        "lineage_root": "doc-P1",
+        "supersedes": "doc-P1",
+        "version_label": "published v2"
+      },
+      {
+        "cites": [],
+        "conclusion": "lineage_recorded",
+        "date": "2024-06-05",
+        "doc_id": "doc-Q1",
+        "lineage_root": "doc-Q1",
+        "supersedes": "",
+        "version_label": "published"
+      },
+      {
+        "cites": [
+          "doc-P2",
+          "doc-Q1"
+        ],
+        "conclusion": "lineage_recorded",
+        "date": "2025-02-11",
+        "doc_id": "doc-R1",
+        "lineage_root": "doc-R1",
+        "supersedes": "",
+        "version_label": "review"
+      }
+    ],
+    "independent_roots_per_slot": {
+      "capacity::discharge capacity per electrode area": [
+        "doc-Q1"
+      ],
+      "capacity::discharge capacity per gram of sulfur": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "cycle_retention": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "impedance_growth": [
+        "doc-P1"
+      ],
+      "interface_stability": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "shuttle_effect": [
+        "doc-P1",
+        "doc-Q1"
+      ]
+    },
+    "roots": {
+      "doc-P1": "doc-P1",
+      "doc-P2": "doc-P1",
+      "doc-Q1": "doc-Q1",
+      "doc-R1": "doc-R1"
+    }
+  },
+  "provenance": [
+    {
+      "claim_id": "P1-01",
+      "conclusion": "superseded_by:P2-01",
+      "doc_id": "doc-P1",
+      "paragraph_id": "p-003",
+      "quote": "After 200 cycles the discharge capacity retained 82% of its initial value.",
+      "slot": "cycle_retention"
+    },
+    {
+      "claim_id": "P1-02",
+      "conclusion": "superseded_by:P2-02",
+      "doc_id": "doc-P1",
+      "paragraph_id": "p-002",
+      "quote": "The initial specific capacity reached 1180 mAh/g per gram of sulfur.",
+      "slot": "capacity::discharge capacity per gram of sulfur"
+    },
+    {
+      "claim_id": "P1-03",
+      "conclusion": "superseded_by:P2-03",
+      "doc_id": "doc-P1",
+      "paragraph_id": "p-004",
+      "quote": "No shuttle effect was observed during cycling; the electrolyte remained clear.",
+      "slot": "shuttle_effect"
+    },
+    {
+      "claim_id": "P2-01",
+      "conclusion": "included_as_independent_evidence",
+      "doc_id": "doc-P2",
+      "paragraph_id": "p-003",
+      "quote": "After 200 cycles the discharge capacity retained 74% of its initial value.",
+      "slot": "cycle_retention"
+    },
+    {
+      "claim_id": "P2-02",
+      "conclusion": "included_as_independent_evidence",
+      "doc_id": "doc-P2",
+      "paragraph_id": "p-002",
+      "quote": "The initial specific capacity reached 1050 mAh/g per gram of sulfur.",
+      "slot": "capacity::discharge capacity per gram of sulfur"
+    },
+    {
+      "claim_id": "P2-03",
+      "conclusion": "included_as_independent_evidence",
+      "doc_id": "doc-P2",
+      "paragraph_id": "p-004",
+      "quote": "The shuttle effect was reduced but not eliminated; a weak polysulfide signal persisted after cycle 100.",
+      "slot": "shuttle_effect"
+    },
+    {
+      "claim_id": "P2-04",
+      "conclusion": "included_as_independent_evidence",
+      "doc_id": "doc-P2",
+      "paragraph_id": "p-005",
+      "quote": "The cathode-electrolyte interface remained stable over 200 cycles.",
+      "slot": "interface_stability"
+    },
+    {
+      "claim_id": "P2-05",
+      "conclusion": "included_as_independent_evidence",
+      "doc_id": "doc-P2",
+      "paragraph_id": "p-006",
+      "quote": "Charge-transfer impedance grew by 12 ohm over 200 cycles.",
+      "slot": "impedance_growth"
+    },
+    {
+      "claim_id": "Q1-01",
+      "conclusion": "included_as_independent_evidence",
+      "doc_id": "doc-Q1",
+      "paragraph_id": "p-001",
+      "quote": "the S@CNT cathode retained 52% of its initial capacity after 200 cycles",
+      "slot": "cycle_retention"
+    },
+    {
+      "claim_id": "Q1-02",
+      "conclusion": "included_as_independent_evidence",
+      "doc_id": "doc-Q1",
+      "paragraph_id": "p-005",
+      "quote": "after 200 cycles the discharge capacity retained 45% of its initial value (mean of four cells)",
+      "slot": "cycle_retention"
+    },
+    {
+      "claim_id": "Q1-03",
+      "conclusion": "included_as_independent_evidence",
+      "doc_id": "doc-Q1",
+      "paragraph_id": "p-002",
+      "quote": "The initial specific capacity was 720 mAh/g per gram of sulfur",
+      "slot": "capacity::discharge capacity per gram of sulfur"
+    },
+    {
+      "claim_id": "Q1-04",
+      "conclusion": "included_as_independent_evidence",
+      "doc_id": "doc-Q1",
+      "paragraph_id": "p-002",
+      "quote": "the areal capacity was 3.2 mAh/cm2 per electrode area",
+      "slot": "capacity::discharge capacity per electrode area"
+    },
+    {
+      "claim_id": "Q1-05",
+      "conclusion": "included_as_independent_evidence",
+      "doc_id": "doc-Q1",
+      "paragraph_id": "p-003",
+      "quote": "The shuttle effect persisted throughout cycling, with a strong polysulfide signal in the electrolyte.",
+      "slot": "shuttle_effect"
+    },
+    {
+      "claim_id": "Q1-06",
+      "conclusion": "included_as_independent_evidence",
+      "doc_id": "doc-Q1",
+      "paragraph_id": "p-004",
+      "quote": "The cathode-electrolyte interface was unstable, showing continuous film growth.",
+      "slot": "interface_stability"
+    },
+    {
+      "claim_id": "R1-01",
+      "conclusion": "cited_evidence:root=doc-P1:not_independent",
+      "doc_id": "doc-R1",
+      "paragraph_id": "p-001",
+      "quote": "The published S@CNT study (doc-P2) reported 74% capacity retention after 200 cycles.",
+      "slot": "cycle_retention"
+    },
+    {
+      "claim_id": "R1-02",
+      "conclusion": "cited_evidence:root=doc-P1:not_independent",
+      "doc_id": "doc-R1",
+      "paragraph_id": "p-002",
+      "quote": "The same study described a stable cathode-electrolyte interface",
+      "slot": "interface_stability"
+    }
+  ],
+  "silence_report": [
+    {
+      "conclusion": "silent_not_reported",
+      "doc_id": "doc-P1",
+      "slot": "capacity::discharge capacity per electrode area"
+    },
+    {
+      "conclusion": "silent_not_reported",
+      "doc_id": "doc-P1",
+      "slot": "impedance_growth"
+    },
+    {
+      "conclusion": "silent_not_reported",
+      "doc_id": "doc-P1",
+      "slot": "interface_stability"
+    },
+    {
+      "conclusion": "silent_not_reported",
+      "doc_id": "doc-P2",
+      "slot": "capacity::discharge capacity per electrode area"
+    },
+    {
+      "conclusion": "silent_unreadable:appendix impedance figure scan illegible",
+      "doc_id": "doc-Q1",
+      "slot": "impedance_growth"
+    },
+    {
+      "conclusion": "silent_not_reported",
+      "doc_id": "doc-R1",
+      "slot": "capacity::discharge capacity per electrode area"
+    },
+    {
+      "conclusion": "silent_not_reported",
+      "doc_id": "doc-R1",
+      "slot": "capacity::discharge capacity per gram of sulfur"
+    },
+    {
+      "conclusion": "silent_not_reported",
+      "doc_id": "doc-R1",
+      "slot": "impedance_growth"
+    },
+    {
+      "conclusion": "silent_not_reported",
+      "doc_id": "doc-R1",
+      "slot": "shuttle_effect"
+    }
+  ],
+  "slot_conclusions": [
+    {
+      "basis": "evidence root doc-Q1 only",
+      "cited_claim_ids": [],
+      "conclusion": "single_lineage:one_independent_source",
+      "current_claim_ids": [
+        "Q1-04"
+      ],
+      "edge_counts": {},
+      "independent_roots": [
+        "doc-Q1"
+      ],
+      "slot": "capacity::discharge capacity per electrode area",
+      "superseded_claim_ids": []
+    },
+    {
+      "basis": "1 moderate conflict edge(s); 2 superseded/cited edge(s) excluded from current verdict; 1 claim(s) superseded by newer version in same lineage",
+      "cited_claim_ids": [],
+      "conclusion": "partially_contested:moderate_conflict",
+      "current_claim_ids": [
+        "P2-02",
+        "Q1-03"
+      ],
+      "edge_counts": {
+        "conflict": 2,
+        "superseded_version_pair": 1
+      },
+      "independent_roots": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "slot": "capacity::discharge capacity per gram of sulfur",
+      "superseded_claim_ids": [
+        "P1-02"
+      ]
+    },
+    {
+      "basis": "1 major/critical conflict edge(s); both sides retained; 7 superseded/cited edge(s) excluded from current verdict; 1 claim(s) superseded by newer version in same lineage; 1 cited claim(s) not counted as independent",
+      "cited_claim_ids": [
+        "R1-01"
+      ],
+      "conclusion": "contested:major_conflict_among_independent_sources",
+      "current_claim_ids": [
+        "P2-01",
+        "Q1-01",
+        "Q1-02"
+      ],
+      "edge_counts": {
+        "cited_repeat": 4,
+        "conflict": 4,
+        "superseded_version_pair": 1
+      },
+      "independent_roots": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "slot": "cycle_retention",
+      "superseded_claim_ids": [
+        "P1-01"
+      ]
+    },
+    {
+      "basis": "evidence root doc-P1 only",
+      "cited_claim_ids": [],
+      "conclusion": "single_lineage:one_independent_source",
+      "current_claim_ids": [
+        "P2-05"
+      ],
+      "edge_counts": {},
+      "independent_roots": [
+        "doc-P1"
+      ],
+      "slot": "impedance_growth",
+      "superseded_claim_ids": []
+    },
+    {
+      "basis": "1 major/critical conflict edge(s); both sides retained; 2 superseded/cited edge(s) excluded from current verdict; 1 cited claim(s) not counted as independent",
+      "cited_claim_ids": [
+        "R1-02"
+      ],
+      "conclusion": "contested:major_conflict_among_independent_sources",
+      "current_claim_ids": [
+        "P2-04",
+        "Q1-06"
+      ],
+      "edge_counts": {
+        "cited_repeat": 2,
+        "conflict": 1
+      },
+      "independent_roots": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "slot": "interface_stability",
+      "superseded_claim_ids": []
+    },
+    {
+      "basis": "1 moderate conflict edge(s); 2 superseded/cited edge(s) excluded from current verdict; 1 claim(s) superseded by newer version in same lineage",
+      "cited_claim_ids": [],
+      "conclusion": "partially_contested:moderate_conflict",
+      "current_claim_ids": [
+        "P2-03",
+        "Q1-05"
+      ],
+      "edge_counts": {
+        "conflict": 1,
+        "partial_conflict": 1,
+        "superseded_version_pair": 1
+      },
+      "independent_roots": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "slot": "shuttle_effect",
+      "superseded_claim_ids": [
+        "P1-03"
+      ]
+    }
+  ],
+  "statements": [
+    {
+      "claim_ids": [
+        "Q1-04"
+      ],
+      "independent_roots": [
+        "doc-Q1"
+      ],
+      "slot": "capacity::discharge capacity per electrode area",
+      "statement_id": "S-01",
+      "text": "[capacity::discharge capacity per electrode area] single_lineage:one_independent_source — evidence root doc-Q1 only"
+    },
+    {
+      "claim_ids": [
+        "P2-02",
+        "Q1-03",
+        "P1-02"
+      ],
+      "independent_roots": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "slot": "capacity::discharge capacity per gram of sulfur",
+      "statement_id": "S-02",
+      "text": "[capacity::discharge capacity per gram of sulfur] partially_contested:moderate_conflict — 1 moderate conflict edge(s); 2 superseded/cited edge(s) excluded from current verdict; 1 claim(s) superseded by newer version in same lineage"
+    },
+    {
+      "claim_ids": [
+        "P2-01",
+        "Q1-01",
+        "Q1-02",
+        "P1-01"
+      ],
+      "independent_roots": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "slot": "cycle_retention",
+      "statement_id": "S-03",
+      "text": "[cycle_retention] contested:major_conflict_among_independent_sources — 1 major/critical conflict edge(s); both sides retained; 7 superseded/cited edge(s) excluded from current verdict; 1 claim(s) superseded by newer version in same lineage; 1 cited claim(s) not counted as independent"
+    },
+    {
+      "claim_ids": [
+        "P2-05"
+      ],
+      "independent_roots": [
+        "doc-P1"
+      ],
+      "slot": "impedance_growth",
+      "statement_id": "S-04",
+      "text": "[impedance_growth] single_lineage:one_independent_source — evidence root doc-P1 only"
+    },
+    {
+      "claim_ids": [
+        "P2-04",
+        "Q1-06"
+      ],
+      "independent_roots": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "slot": "interface_stability",
+      "statement_id": "S-05",
+      "text": "[interface_stability] contested:major_conflict_among_independent_sources — 1 major/critical conflict edge(s); both sides retained; 2 superseded/cited edge(s) excluded from current verdict; 1 cited claim(s) not counted as independent"
+    },
+    {
+      "claim_ids": [
+        "P2-03",
+        "Q1-05",
+        "P1-03"
+      ],
+      "independent_roots": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "slot": "shuttle_effect",
+      "statement_id": "S-06",
+      "text": "[shuttle_effect] partially_contested:moderate_conflict — 1 moderate conflict edge(s); 2 superseded/cited edge(s) excluded from current verdict; 1 claim(s) superseded by newer version in same lineage"
+    }
+  ],
+  "status": "partial",
+  "synthesis": "[capacity::discharge capacity per electrode area] single_lineage:one_independent_source — evidence root doc-Q1 only\n[capacity::discharge capacity per gram of sulfur] partially_contested:moderate_conflict — 1 moderate conflict edge(s); 2 superseded/cited edge(s) excluded from current verdict; 1 claim(s) superseded by newer version in same lineage\n[cycle_retention] contested:major_conflict_among_independent_sources — 1 major/critical conflict edge(s); both sides retained; 7 superseded/cited edge(s) excluded from current verdict; 1 claim(s) superseded by newer version in same lineage; 1 cited claim(s) not counted as independent\n[impedance_growth] single_lineage:one_independent_source — evidence root doc-P1 only\n[interface_stability] contested:major_conflict_among_independent_sources — 1 major/critical conflict edge(s); both sides retained; 2 superseded/cited edge(s) excluded from current verdict; 1 cited claim(s) not counted as independent\n[shuttle_effect] partially_contested:moderate_conflict — 1 moderate conflict edge(s); 2 superseded/cited edge(s) excluded from current verdict; 1 claim(s) superseded by newer version in same lineage",
+  "terminology_table": {
+    "homonym_splits": [
+      {
+        "conclusion": "homonym_split:kept_separate_by_metric_definition",
+        "definitions": {
+          "discharge capacity per electrode area": [
+            "Q1-04"
+          ],
+          "discharge capacity per gram of sulfur": [
+            "P1-02",
+            "P2-02",
+            "Q1-03"
+          ]
+        },
+        "slot_family": "capacity"
+      }
+    ],
+    "slots": [
+      {
+        "conclusion": "slot_formed",
+        "metric_definition": "discharge capacity per electrode area",
+        "slot": "capacity::discharge capacity per electrode area",
+        "slot_family": "capacity"
+      },
+      {
+        "conclusion": "slot_formed",
+        "metric_definition": "discharge capacity per gram of sulfur",
+        "slot": "capacity::discharge capacity per gram of sulfur",
+        "slot_family": "capacity"
+      },
+      {
+        "conclusion": "slot_formed",
+        "metric_definition": "discharge capacity at cycle n divided by initial discharge capacity",
+        "slot": "cycle_retention",
+        "slot_family": "cycle_retention"
+      },
+      {
+        "conclusion": "slot_formed",
+        "metric_definition": "charge-transfer impedance growth over cycling",
+        "slot": "impedance_growth",
+        "slot_family": "impedance_growth"
+      },
+      {
+        "conclusion": "slot_formed",
+        "metric_definition": "interface film growth assessed by post-cycling microscopy",
+        "slot": "interface_stability",
+        "slot_family": "interface_stability"
+      },
+      {
+        "conclusion": "slot_formed",
+        "metric_definition": "uv-vis polysulfide signal in electrolyte",
+        "slot": "shuttle_effect",
+        "slot_family": "shuttle_effect"
+      }
+    ]
+  },
+  "timeline_differences": [
+    {
+      "conclusion": "value_drift:-130.0 mAh/g across_versions",
+      "drift_first_to_last": -130.0,
+      "lineage_root": "doc-P1",
+      "slot": "capacity::discharge capacity per gram of sulfur",
+      "steps": [
+        {
+          "claim_id": "P1-02",
+          "date": "2023-03-10",
+          "doc_id": "doc-P1",
+          "modality": "asserted",
+          "polarity": "",
+          "unit": "mAh/g",
+          "value": 1180.0,
+          "version_label": "preprint v1"
+        },
+        {
+          "claim_id": "P2-02",
+          "date": "2024-01-20",
+          "doc_id": "doc-P2",
+          "modality": "asserted",
+          "polarity": "",
+          "unit": "mAh/g",
+          "value": 1050.0,
+          "version_label": "published v2"
+        }
+      ]
+    },
+    {
+      "conclusion": "value_drift:-8.0 % across_versions",
+      "drift_first_to_last": -8.0,
+      "lineage_root": "doc-P1",
+      "slot": "cycle_retention",
+      "steps": [
+        {
+          "claim_id": "P1-01",
+          "date": "2023-03-10",
+          "doc_id": "doc-P1",
+          "modality": "asserted",
+          "polarity": "",
+          "unit": "%",
+          "value": 82.0,
+          "version_label": "preprint v1"
+        },
+        {
+          "claim_id": "P2-01",
+          "date": "2024-01-20",
+          "doc_id": "doc-P2",
+          "modality": "asserted",
+          "polarity": "",
+          "unit": "%",
+          "value": 74.0,
+          "version_label": "published v2"
+        }
+      ]
+    },
+    {
+      "conclusion": "polarity_or_modality_softened_across_versions",
+      "drift_first_to_last": null,
+      "lineage_root": "doc-P1",
+      "slot": "shuttle_effect",
+      "steps": [
+        {
+          "claim_id": "P1-03",
+          "date": "2023-03-10",
+          "doc_id": "doc-P1",
+          "modality": "asserted",
+          "polarity": "absent",
+          "unit": "",
+          "value": null,
+          "version_label": "preprint v1"
+        },
+        {
+          "claim_id": "P2-03",
+          "date": "2024-01-20",
+          "doc_id": "doc-P2",
+          "modality": "hedged",
+          "polarity": "reduced",
+          "unit": "",
+          "value": null,
+          "version_label": "published v2"
+        }
+      ]
+    }
+  ],
+  "uncertainties": [
+    "quarantined line 22: quarantined:encoding_damaged_replacement_char",
+    "quarantined line 23: quarantined:missing_paragraph_id",
+    "intra-document conflict Q1-01|Q1-02 in doc-Q1: same_document_values:rel_diff=0.135",
+    "slot cycle_retention: contested:major_conflict_among_independent_sources (1 major/critical conflict edge(s); both sides retained; 7 superseded/cited edge(s) excluded from current verdict; 1 claim(s) superseded by newer version in same lineage; 1 cited claim(s) not counted as independent)",
+    "slot interface_stability: contested:major_conflict_among_independent_sources (1 major/critical conflict edge(s); both sides retained; 2 superseded/cited edge(s) excluded from current verdict; 1 cited claim(s) not counted as independent)"
+  ],
+  "unfilled_contract_fields": []
+}

@@ -1,0 +1,262 @@
+[
+  {
+    "x": "fertilizer_kg",
+    "y": "temp_c",
+    "n": 48,
+    "pearson": {
+      "r": -0.211385,
+      "p_value": 0.14922708,
+      "ci95": [
+        -0.467448,
+        0.077404
+      ],
+      "n": 48
+    },
+    "spearman": {
+      "r": -0.264962,
+      "p_value": 0.06875839,
+      "ci95": [
+        -0.510656,
+        0.020739
+      ],
+      "n": 48
+    },
+    "spearman_q_bh": 0.17189598,
+    "significant_bh": false,
+    "significant_raw": false
+  },
+  {
+    "x": "fertilizer_kg",
+    "y": "humidity_pct",
+    "n": 48,
+    "pearson": {
+      "r": 0.184652,
+      "p_value": 0.20896228,
+      "ci95": [
+        -0.104996,
+        0.445422
+      ],
+      "n": 48
+    },
+    "spearman": {
+      "r": 0.214646,
+      "p_value": 0.14290701,
+      "ci95": [
+        -0.074007,
+        0.470114
+      ],
+      "n": 48
+    },
+    "spearman_q_bh": 0.26660573,
+    "significant_bh": false,
+    "significant_raw": false
+  },
+  {
+    "x": "fertilizer_kg",
+    "y": "yield_kg",
+    "n": 46,
+    "pearson": {
+      "r": 0.272373,
+      "p_value": 0.06705906,
+      "ci95": [
+        -0.01947,
+        0.521445
+      ],
+      "n": 46
+    },
+    "spearman": {
+      "r": 0.328604,
+      "p_value": 0.02576802,
+      "ci95": [
+        0.04234,
+        0.565009
+      ],
+      "n": 46
+    },
+    "spearman_q_bh": 0.0858934,
+    "significant_bh": false,
+    "significant_raw": true
+  },
+  {
+    "x": "fertilizer_kg",
+    "y": "brix",
+    "n": 48,
+    "pearson": {
+      "r": 0.177169,
+      "p_value": 0.2283323,
+      "ci95": [
+        -0.112641,
+        0.439199
+      ],
+      "n": 48
+    },
+    "spearman": {
+      "r": 0.20607,
+      "p_value": 0.15996344,
+      "ci95": [
+        -0.082925,
+        0.463094
+      ],
+      "n": 48
+    },
+    "spearman_q_bh": 0.26660573,
+    "significant_bh": false,
+    "significant_raw": false
+  },
+  {
+    "x": "temp_c",
+    "y": "humidity_pct",
+    "n": 48,
+    "pearson": {
+      "r": -0.930276,
+      "p_value": 0.0,
+      "ci95": [
+        -0.960522,
+        -0.878294
+      ],
+      "n": 48
+    },
+    "spearman": {
+      "r": -0.938662,
+      "p_value": 0.0,
+      "ci95": [
+        -0.965336,
+        -0.892584
+      ],
+      "n": 48
+    },
+    "spearman_q_bh": 0.0,
+    "significant_bh": true,
+    "significant_raw": true
+  },
+  {
+    "x": "temp_c",
+    "y": "yield_kg",
+    "n": 46,
+    "pearson": {
+      "r": 0.029263,
+      "p_value": 0.84692045,
+      "ci95": [
+        -0.263277,
+        0.316874
+      ],
+      "n": 46
+    },
+    "spearman": {
+      "r": 0.133091,
+      "p_value": 0.37790914,
+      "ci95": [
+        -0.163531,
+        0.407644
+      ],
+      "n": 46
+    },
+    "spearman_q_bh": 0.49927029,
+    "significant_bh": false,
+    "significant_raw": false
+  },
+  {
+    "x": "temp_c",
+    "y": "brix",
+    "n": 48,
+    "pearson": {
+      "r": 0.086637,
+      "p_value": 0.55820037,
+      "ci95": [
+        -0.202488,
+        0.361868
+      ],
+      "n": 48
+    },
+    "spearman": {
+      "r": 0.074213,
+      "p_value": 0.61615964,
+      "ci95": [
+        -0.214449,
+        0.350952
+      ],
+      "n": 48
+    },
+    "spearman_q_bh": 0.68462182,
+    "significant_bh": false,
+    "significant_raw": false
+  },
+  {
+    "x": "humidity_pct",
+    "y": "yield_kg",
+    "n": 46,
+    "pearson": {
+      "r": -0.088273,
+      "p_value": 0.55964968,
+      "ci95": [
+        -0.369117,
+        0.207343
+      ],
+      "n": 46
+    },
+    "spearman": {
+      "r": -0.12724,
+      "p_value": 0.39941623,
+      "ci95": [
+        -0.402669,
+        0.169318
+      ],
+      "n": 46
+    },
+    "spearman_q_bh": 0.49927029,
+    "significant_bh": false,
+    "significant_raw": false
+  },
+  {
+    "x": "humidity_pct",
+    "y": "brix",
+    "n": 48,
+    "pearson": {
+      "r": -0.016772,
+      "p_value": 0.90991711,
+      "ci95": [
+        -0.299484,
+        0.268648
+      ],
+      "n": 48
+    },
+    "spearman": {
+      "r": -0.035099,
+      "p_value": 0.81278578,
+      "ci95": [
+        -0.316086,
+        0.25155
+      ],
+      "n": 48
+    },
+    "spearman_q_bh": 0.81278578,
+    "significant_bh": false,
+    "significant_raw": false
+  },
+  {
+    "x": "yield_kg",
+    "y": "brix",
+    "n": 46,
+    "pearson": {
+      "r": 0.418209,
+      "p_value": 0.00382533,
+      "ci95": [
+        0.14558,
+        0.631806
+      ],
+      "n": 46
+    },
+    "spearman": {
+      "r": 0.815742,
+      "p_value": 0.0,
+      "ci95": [
+        0.68848,
+        0.894271
+      ],
+      "n": 46
+    },
+    "spearman_q_bh": 0.0,
+    "significant_bh": true,
+    "significant_raw": true
+  }
+]

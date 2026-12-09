@@ -1,0 +1,395 @@
+{
+ "alias_rows": [
+  {
+   "basis": "原文括号给出化学式并定义简称：磷酸铁锂（LiFePO4，下称LFP）",
+   "paragraph_id": "b1-p01",
+   "quote": "磷酸铁锂（LiFePO4，下称LFP）",
+   "source_id": "paper-B1",
+   "surface_a": "磷酸铁锂",
+   "surface_b": "LiFePO4"
+  },
+  {
+   "basis": "原文以“下称LFP”显式定义简称",
+   "paragraph_id": "b1-p01",
+   "quote": "磷酸铁锂（LiFePO4，下称LFP）",
+   "source_id": "paper-B1",
+   "surface_a": "磷酸铁锂",
+   "surface_b": "LFP"
+  },
+  {
+   "basis": "原文括号定义：石墨烯包覆磷酸铁锂（G-LFP）",
+   "paragraph_id": "b1-p02",
+   "quote": "石墨烯包覆磷酸铁锂（G-LFP）",
+   "source_id": "paper-B1",
+   "surface_a": "石墨烯包覆磷酸铁锂",
+   "surface_b": "G-LFP"
+  },
+  {
+   "basis": "原文括号给出英文缩写：镍钴锰酸锂（NMC811）",
+   "paragraph_id": "b2-p01",
+   "quote": "镍钴锰酸锂（NMC811）",
+   "source_id": "paper-B2",
+   "surface_a": "镍钴锰酸锂",
+   "surface_b": "NMC811"
+  }
+ ],
+ "decision_rows": [
+  {
+   "decision": "keep_separate",
+   "pair_a": "NMC",
+   "pair_b": "NMC811",
+   "reason": "NMC是三元材料统称，NMC811是其中一种配比；子串包含不是同一实体，以part_of连接"
+  },
+  {
+   "decision": "keep_separate",
+   "pair_a": "锂离子",
+   "pair_b": "磷酸铁锂",
+   "reason": "锂离子是传输物种，磷酸铁锂是正极材料；名称子串重叠但对象不同"
+  }
+ ],
+ "entity_rows": [
+  {
+   "paragraph_id": "b1-p01",
+   "quote": "磷酸铁锂（LiFePO4，下称LFP）因安全性高",
+   "source_id": "paper-B1",
+   "surface": "磷酸铁锂",
+   "type": "material"
+  },
+  {
+   "paragraph_id": "b1-p01",
+   "quote": "磷酸铁锂（LiFePO4，下称LFP）",
+   "source_id": "paper-B1",
+   "surface": "LiFePO4",
+   "type": "material"
+  },
+  {
+   "paragraph_id": "b1-p01",
+   "quote": "下称LFP",
+   "source_id": "paper-B1",
+   "surface": "LFP",
+   "type": "material"
+  },
+  {
+   "paragraph_id": "b1-p02",
+   "quote": "制备石墨烯包覆磷酸铁锂（G-LFP）",
+   "source_id": "paper-B1",
+   "surface": "石墨烯包覆磷酸铁锂",
+   "type": "material"
+  },
+  {
+   "paragraph_id": "b1-p02",
+   "quote": "石墨烯包覆磷酸铁锂（G-LFP）",
+   "source_id": "paper-B1",
+   "surface": "G-LFP",
+   "type": "material"
+  },
+  {
+   "paragraph_id": "b1-p02",
+   "quote": "采用水热法制备",
+   "source_id": "paper-B1",
+   "surface": "水热法",
+   "type": "method"
+  },
+  {
+   "paragraph_id": "b1-p01",
+   "quote": "碳包覆可将LFP的容量保持率提高至95%",
+   "source_id": "paper-B1",
+   "surface": "碳包覆",
+   "type": "method"
+  },
+  {
+   "paragraph_id": "b1-p03",
+   "quote": "以容量保持率表征循环稳定性",
+   "source_id": "paper-B1",
+   "surface": "容量保持率",
+   "type": "metric"
+  },
+  {
+   "paragraph_id": "b1-p03",
+   "quote": "以容量保持率表征循环稳定性",
+   "source_id": "paper-B1",
+   "surface": "循环稳定性",
+   "type": "concept"
+  },
+  {
+   "paragraph_id": "b1-p04",
+   "quote": "并未提高材料的倍率性能",
+   "source_id": "paper-B1",
+   "surface": "倍率性能",
+   "type": "metric"
+  },
+  {
+   "paragraph_id": "b1-p04",
+   "quote": "石墨烯包覆并未提高材料的倍率性能",
+   "source_id": "paper-B1",
+   "surface": "石墨烯包覆",
+   "type": "method"
+  },
+  {
+   "paragraph_id": "b1-p05",
+   "quote": "锂离子扩散系数经GITT测得",
+   "source_id": "paper-B1",
+   "surface": "锂离子扩散系数",
+   "type": "metric"
+  },
+  {
+   "paragraph_id": "b1-p05",
+   "quote": "锂离子在磷酸铁锂晶格中的传输通道",
+   "source_id": "paper-B1",
+   "surface": "锂离子",
+   "type": "concept"
+  },
+  {
+   "paragraph_id": "b2-p01",
+   "quote": "镍钴锰酸锂（NMC811）能量密度高",
+   "source_id": "paper-B2",
+   "surface": "镍钴锰酸锂",
+   "type": "material"
+  },
+  {
+   "paragraph_id": "b2-p01",
+   "quote": "镍钴锰酸锂（NMC811）",
+   "source_id": "paper-B2",
+   "surface": "NMC811",
+   "type": "material"
+  },
+  {
+   "paragraph_id": "b2-p01",
+   "quote": "NMC为镍钴锰三元材料的统称",
+   "source_id": "paper-B2",
+   "surface": "NMC",
+   "type": "concept"
+  },
+  {
+   "paragraph_id": "b2-p02",
+   "quote": "采用共沉淀法制备NMC811",
+   "source_id": "paper-B2",
+   "surface": "共沉淀法",
+   "type": "method"
+  },
+  {
+   "paragraph_id": "b2-p02",
+   "quote": "进行铝掺杂改性",
+   "source_id": "paper-B2",
+   "surface": "铝掺杂",
+   "type": "method"
+  },
+  {
+   "paragraph_id": "b2-p05",
+   "quote": "热失控起始温度由180℃提高至205℃",
+   "source_id": "paper-B2",
+   "surface": "热失控起始温度",
+   "type": "metric"
+  }
+ ],
+ "query_rows": [
+  {
+   "from": "石墨烯包覆磷酸铁锂",
+   "kind": "path",
+   "to": "循环稳定性"
+  },
+  {
+   "kind": "metric_audit",
+   "metric": "容量保持率"
+  },
+  {
+   "kind": "cross_source"
+  },
+  {
+   "kind": "contradiction"
+  }
+ ],
+ "sources": [
+  {
+   "authors": [
+    "陈伟",
+    "刘芳"
+   ],
+   "doi": "10.0000/sample-b1",
+   "source_id": "paper-B1",
+   "title": "石墨烯包覆磷酸铁锂的循环性能（虚构）",
+   "year": "2024"
+  },
+  {
+   "authors": [
+    "赵强"
+   ],
+   "doi": "10.0000/sample-b2",
+   "source_id": "paper-B2",
+   "title": "三元正极NMC811的热稳定性与循环（虚构）",
+   "year": "2023"
+  }
+ ],
+ "theme": "正极材料改性对循环稳定性与热稳定性的证据图谱",
+ "title": "示例图谱：锂电正极材料（自测虚构材料）",
+ "triple_rows": [
+  {
+   "attributed_year": "",
+   "attribution": "",
+   "conditions": "2C、1000次循环",
+   "metric": "容量保持率",
+   "object": "容量保持率",
+   "paragraph_id": "b1-p03",
+   "predicate": "has_result",
+   "quote": "G-LFP在1000次循环后容量保持率为91.2%",
+   "source_id": "paper-B1",
+   "subject": "G-LFP",
+   "unit": "%",
+   "value": "91.2"
+  },
+  {
+   "attributed_year": "",
+   "attribution": "",
+   "conditions": "2C、1000次循环",
+   "metric": "容量保持率",
+   "object": "容量保持率",
+   "paragraph_id": "b1-p03",
+   "predicate": "has_result",
+   "quote": "未包覆LFP为78.5%",
+   "source_id": "paper-B1",
+   "subject": "磷酸铁锂",
+   "unit": "%",
+   "value": "78.5"
+  },
+  {
+   "attributed_year": "2021",
+   "attribution": "Wang等人",
+   "conditions": "500次循环",
+   "metric": "容量保持率",
+   "object": "容量保持率",
+   "paragraph_id": "b1-p01",
+   "predicate": "improves_metric",
+   "quote": "2021年，Wang等人报道碳包覆可将LFP的容量保持率提高至95%（500次循环）",
+   "source_id": "paper-B1",
+   "subject": "碳包覆",
+   "unit": "%",
+   "value": "95"
+  },
+  {
+   "attributed_year": "",
+   "attribution": "",
+   "conditions": "5C放电",
+   "metric": "倍率性能",
+   "object": "倍率性能",
+   "paragraph_id": "b1-p04",
+   "predicate": "improves_metric",
+   "quote": "石墨烯包覆并未提高材料的倍率性能，5C放电容量与对照无显著差异",
+   "source_id": "paper-B1",
+   "subject": "石墨烯包覆",
+   "unit": "",
+   "value": ""
+  },
+  {
+   "attributed_year": "",
+   "attribution": "",
+   "conditions": "",
+   "metric": "",
+   "object": "石墨烯包覆磷酸铁锂",
+   "paragraph_id": "b1-p02",
+   "predicate": "prepares",
+   "quote": "采用水热法制备石墨烯包覆磷酸铁锂（G-LFP）",
+   "source_id": "paper-B1",
+   "subject": "水热法",
+   "unit": "",
+   "value": ""
+  },
+  {
+   "attributed_year": "",
+   "attribution": "",
+   "conditions": "",
+   "metric": "",
+   "object": "循环稳定性",
+   "paragraph_id": "b1-p03",
+   "predicate": "measures",
+   "quote": "以容量保持率表征循环稳定性",
+   "source_id": "paper-B1",
+   "subject": "容量保持率",
+   "unit": "",
+   "value": ""
+  },
+  {
+   "attributed_year": "",
+   "attribution": "",
+   "conditions": "",
+   "metric": "",
+   "object": "锂离子",
+   "paragraph_id": "b1-p05",
+   "predicate": "measures",
+   "quote": "锂离子扩散系数经GITT测得为2.1×10⁻¹⁰ cm²/s",
+   "source_id": "paper-B1",
+   "subject": "锂离子扩散系数",
+   "unit": "",
+   "value": ""
+  },
+  {
+   "attributed_year": "",
+   "attribution": "",
+   "conditions": "2C、1000次循环",
+   "metric": "容量保持率",
+   "object": "容量保持率",
+   "paragraph_id": "b2-p04",
+   "predicate": "has_result",
+   "quote": "在2C、1000次循环后测得容量保持率85.4%",
+   "source_id": "paper-B2",
+   "subject": "G-LFP",
+   "unit": "%",
+   "value": "85.4"
+  },
+  {
+   "attributed_year": "",
+   "attribution": "",
+   "conditions": "2C、1000次循环",
+   "metric": "容量保持率",
+   "object": "容量保持率",
+   "paragraph_id": "b2-p03",
+   "predicate": "has_result",
+   "quote": "铝掺杂NMC811在2C、1000次循环后容量保持率为88.0%",
+   "source_id": "paper-B2",
+   "subject": "铝掺杂",
+   "unit": "%",
+   "value": "88.0"
+  },
+  {
+   "attributed_year": "",
+   "attribution": "",
+   "conditions": "",
+   "metric": "",
+   "object": "镍钴锰酸锂",
+   "paragraph_id": "b2-p02",
+   "predicate": "prepares",
+   "quote": "采用共沉淀法制备NMC811",
+   "source_id": "paper-B2",
+   "subject": "共沉淀法",
+   "unit": "",
+   "value": ""
+  },
+  {
+   "attributed_year": "",
+   "attribution": "",
+   "conditions": "镍含量80%",
+   "metric": "",
+   "object": "NMC",
+   "paragraph_id": "b2-p01",
+   "predicate": "part_of",
+   "quote": "NMC811是其中镍含量80%的配比",
+   "source_id": "paper-B2",
+   "subject": "NMC811",
+   "unit": "",
+   "value": ""
+  },
+  {
+   "attributed_year": "",
+   "attribution": "",
+   "conditions": "",
+   "metric": "热失控起始温度",
+   "object": "热失控起始温度",
+   "paragraph_id": "b2-p05",
+   "predicate": "improves_metric",
+   "quote": "铝掺杂使热失控起始温度由180℃提高至205℃",
+   "source_id": "paper-B2",
+   "subject": "铝掺杂",
+   "unit": "℃",
+   "value": "205"
+  }
+ ]
+}

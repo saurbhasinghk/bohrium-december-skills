@@ -1,0 +1,279 @@
+[
+  {
+    "chart_id": "hist_fertilizer_kg",
+    "type": "histogram",
+    "svg": "artifacts/charts/hist_fertilizer_kg.svg",
+    "png_preview": "artifacts/charts/hist_fertilizer_kg.png",
+    "selection_rationale": "连续变量先看分布形状（偏态/双峰）再决定检验族",
+    "variables": [
+      "fertilizer_kg"
+    ],
+    "data": {
+      "bins": [
+        15,
+        4,
+        9,
+        3,
+        3,
+        14
+      ],
+      "bin_width": 8.183333333333335,
+      "min": 75.1,
+      "max": 124.2
+    }
+  },
+  {
+    "chart_id": "hist_temp_c",
+    "type": "histogram",
+    "svg": "artifacts/charts/hist_temp_c.svg",
+    "png_preview": "artifacts/charts/hist_temp_c.png",
+    "selection_rationale": "连续变量先看分布形状（偏态/双峰）再决定检验族",
+    "variables": [
+      "temp_c"
+    ],
+    "data": {
+      "bins": [
+        7,
+        8,
+        9,
+        8,
+        8,
+        8
+      ],
+      "bin_width": 1.111666666666667,
+      "min": 21.04,
+      "max": 27.71
+    }
+  },
+  {
+    "chart_id": "hist_humidity_pct",
+    "type": "histogram",
+    "svg": "artifacts/charts/hist_humidity_pct.svg",
+    "png_preview": "artifacts/charts/hist_humidity_pct.png",
+    "selection_rationale": "连续变量先看分布形状（偏态/双峰）再决定检验族",
+    "variables": [
+      "humidity_pct"
+    ],
+    "data": {
+      "bins": [
+        11,
+        10,
+        12,
+        6,
+        4,
+        5
+      ],
+      "bin_width": 2.0283333333333338,
+      "min": 51.07,
+      "max": 63.24
+    }
+  },
+  {
+    "chart_id": "hist_yield_kg",
+    "type": "histogram",
+    "svg": "artifacts/charts/hist_yield_kg.svg",
+    "png_preview": "artifacts/charts/hist_yield_kg.png",
+    "selection_rationale": "连续变量先看分布形状（偏态/双峰）再决定检验族",
+    "variables": [
+      "yield_kg"
+    ],
+    "data": {
+      "bins": [
+        45,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "bin_width": 3.9316666666666666,
+      "min": 4.91,
+      "max": 28.5
+    }
+  },
+  {
+    "chart_id": "box_group",
+    "type": "boxplot",
+    "svg": "artifacts/charts/box_group.svg",
+    "png_preview": null,
+    "selection_rationale": "分组分布比较用箱线图呈现中位数/IQR/异常，不被均值误导",
+    "variables": [
+      "yield_kg",
+      "irrigation"
+    ],
+    "data": {
+      "drip": {
+        "q1": 8.037500000000001,
+        "median": 8.43,
+        "q3": 8.715,
+        "whisker_low": 7.5,
+        "whisker_high": 9.731249999999998,
+        "n": 16
+      },
+      "sprinkler": {
+        "q1": 6.6,
+        "median": 6.89,
+        "q3": 7.4399999999999995,
+        "whisker_low": 5.99,
+        "whisker_high": 8.09,
+        "n": 15
+      },
+      "flood": {
+        "q1": 5.395,
+        "median": 5.71,
+        "q3": 5.83,
+        "whisker_low": 4.91,
+        "whisker_high": 6.482500000000001,
+        "n": 15
+      }
+    }
+  },
+  {
+    "chart_id": "errorbar_group",
+    "type": "mean_ci_errorbar",
+    "svg": "artifacts/charts/errorbar_group.svg",
+    "png_preview": null,
+    "selection_rationale": "效应精度用均值±95%CI 误差棒，与组间检验同源",
+    "variables": [
+      "yield_kg",
+      "irrigation"
+    ],
+    "data": {
+      "drip": {
+        "mean": 9.515,
+        "ci95": [
+          7.024185838325147,
+          12.005814161674854
+        ],
+        "n": 16
+      },
+      "sprinkler": {
+        "mean": 6.992,
+        "ci95": [
+          6.665683334167561,
+          7.318316665832439
+        ],
+        "n": 15
+      },
+      "flood": {
+        "mean": 5.701333333333333,
+        "ci95": [
+          5.455754479375768,
+          5.9469121872908985
+        ],
+        "n": 15
+      }
+    }
+  },
+  {
+    "chart_id": "scatter_top_pair",
+    "type": "scatter",
+    "svg": "artifacts/charts/scatter_top_pair.svg",
+    "png_preview": null,
+    "selection_rationale": "最强相关对用散点核查单调性与异常点影响",
+    "variables": [
+      "temp_c",
+      "humidity_pct"
+    ],
+    "data": {
+      "n": 48,
+      "label_colors": {}
+    }
+  },
+  {
+    "chart_id": "heatmap_corr",
+    "type": "correlation_heatmap",
+    "svg": "artifacts/charts/heatmap_corr.svg",
+    "png_preview": null,
+    "selection_rationale": "多变量共线性块用热图一眼定位，与 VIF 诊断互证",
+    "variables": [
+      "fertilizer_kg",
+      "temp_c",
+      "humidity_pct",
+      "yield_kg",
+      "brix"
+    ],
+    "data": {
+      "variables": [
+        "fertilizer_kg",
+        "temp_c",
+        "humidity_pct",
+        "yield_kg",
+        "brix"
+      ]
+    }
+  },
+  {
+    "chart_id": "residuals",
+    "type": "residual_diagnostics",
+    "svg": "artifacts/charts/residuals.svg",
+    "png_preview": null,
+    "selection_rationale": "残差图核查异方差与非线性，与 BP 检验互证",
+    "variables": [
+      "yield_kg"
+    ],
+    "data": {
+      "n": 46,
+      "label_colors": {}
+    }
+  },
+  {
+    "chart_id": "class_scatter",
+    "type": "class_scatter",
+    "svg": "artifacts/charts/class_scatter.svg",
+    "png_preview": null,
+    "selection_rationale": "前两判别特征的类别散点核查可分性",
+    "variables": [
+      "brix",
+      "fertilizer_kg",
+      "irrigation"
+    ],
+    "data": {
+      "n": 48,
+      "label_colors": {
+        "drip": "#4a7ebb",
+        "sprinkler": "#c00000",
+        "flood": "#548235"
+      }
+    }
+  },
+  {
+    "chart_id": "trend_line",
+    "type": "line",
+    "svg": "artifacts/charts/trend_line.svg",
+    "png_preview": null,
+    "selection_rationale": "时间趋势用折线呈现期均值，与趋势斜率同源",
+    "variables": [
+      "yield_kg",
+      "harvest_date"
+    ],
+    "data": {
+      "points": [
+        [
+          "2026-03",
+          7.0175
+        ],
+        [
+          "2026-04",
+          6.877143
+        ],
+        [
+          "2026-05",
+          6.964286
+        ],
+        [
+          "2026-06",
+          9.73625
+        ],
+        [
+          "2026-07",
+          6.8625
+        ],
+        [
+          "2026-08",
+          7.1025
+        ]
+      ]
+    }
+  }
+]

@@ -1,0 +1,16 @@
+entity_id,name,type,aliases,sources,mention_count,conclusion
+n001,磷酸铁锂,material,LiFePO4;LFP,paper-B1,3,accepted
+n002,石墨烯包覆磷酸铁锂,material,G-LFP,paper-B1;paper-B2,2,accepted
+n003,水热法,method,,paper-B1,1,accepted
+n004,碳包覆,method,,paper-B1,1,accepted
+n005,容量保持率,metric,,paper-B1;paper-B2,1,accepted
+n006,循环稳定性,concept,,paper-B1,1,accepted
+n007,倍率性能,metric,,paper-B1,1,accepted
+n008,石墨烯包覆,method,,paper-B1,1,accepted
+n009,锂离子扩散系数,metric,,paper-B1,1,accepted
+n010,锂离子,concept,,paper-B1,1,accepted
+n011,镍钴锰酸锂,material,NMC811,paper-B2,2,accepted
+n012,NMC,concept,,paper-B2,1,accepted
+n013,共沉淀法,method,,paper-B2,1,accepted
+n014,铝掺杂,method,,paper-B2,1,accepted
+n015,热失控起始温度,metric,,paper-B2,1,accepted

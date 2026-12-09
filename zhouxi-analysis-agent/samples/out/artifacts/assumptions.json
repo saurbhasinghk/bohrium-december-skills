@@ -1,0 +1,35 @@
+{
+  "per_column": {
+    "fertilizer_kg": {
+      "skewness": 0.148162,
+      "excess_kurtosis": -1.566617,
+      "jarque_bera_p": 0.078701,
+      "normality_heuristic_ok": true
+    },
+    "temp_c": {
+      "skewness": -0.102755,
+      "excess_kurtosis": -1.090363,
+      "jarque_bera_p": 0.291964,
+      "normality_heuristic_ok": true
+    },
+    "humidity_pct": {
+      "skewness": 0.497421,
+      "excess_kurtosis": -0.619257,
+      "jarque_bera_p": 0.253298,
+      "normality_heuristic_ok": true
+    },
+    "yield_kg": {
+      "skewness": 5.377563,
+      "excess_kurtosis": 31.238786,
+      "jarque_bera_p": 0.0,
+      "normality_heuristic_ok": false
+    },
+    "brix": {
+      "skewness": -0.371034,
+      "excess_kurtosis": -0.915408,
+      "jarque_bera_p": 0.249416,
+      "normality_heuristic_ok": true
+    }
+  },
+  "independence_warnings": []
+}

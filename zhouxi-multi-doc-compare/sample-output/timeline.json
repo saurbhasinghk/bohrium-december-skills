@@ -1,0 +1,86 @@
+[
+  {
+    "conclusion": "value_drift:-130.0 mAh/g across_versions",
+    "drift_first_to_last": -130.0,
+    "lineage_root": "doc-P1",
+    "slot": "capacity::discharge capacity per gram of sulfur",
+    "steps": [
+      {
+        "claim_id": "P1-02",
+        "date": "2023-03-10",
+        "doc_id": "doc-P1",
+        "modality": "asserted",
+        "polarity": "",
+        "unit": "mAh/g",
+        "value": 1180.0,
+        "version_label": "preprint v1"
+      },
+      {
+        "claim_id": "P2-02",
+        "date": "2024-01-20",
+        "doc_id": "doc-P2",
+        "modality": "asserted",
+        "polarity": "",
+        "unit": "mAh/g",
+        "value": 1050.0,
+        "version_label": "published v2"
+      }
+    ]
+  },
+  {
+    "conclusion": "value_drift:-8.0 % across_versions",
+    "drift_first_to_last": -8.0,
+    "lineage_root": "doc-P1",
+    "slot": "cycle_retention",
+    "steps": [
+      {
+        "claim_id": "P1-01",
+        "date": "2023-03-10",
+        "doc_id": "doc-P1",
+        "modality": "asserted",
+        "polarity": "",
+        "unit": "%",
+        "value": 82.0,
+        "version_label": "preprint v1"
+      },
+      {
+        "claim_id": "P2-01",
+        "date": "2024-01-20",
+        "doc_id": "doc-P2",
+        "modality": "asserted",
+        "polarity": "",
+        "unit": "%",
+        "value": 74.0,
+        "version_label": "published v2"
+      }
+    ]
+  },
+  {
+    "conclusion": "polarity_or_modality_softened_across_versions",
+    "drift_first_to_last": null,
+    "lineage_root": "doc-P1",
+    "slot": "shuttle_effect",
+    "steps": [
+      {
+        "claim_id": "P1-03",
+        "date": "2023-03-10",
+        "doc_id": "doc-P1",
+        "modality": "asserted",
+        "polarity": "absent",
+        "unit": "",
+        "value": null,
+        "version_label": "preprint v1"
+      },
+      {
+        "claim_id": "P2-03",
+        "date": "2024-01-20",
+        "doc_id": "doc-P2",
+        "modality": "hedged",
+        "polarity": "reduced",
+        "unit": "",
+        "value": null,
+        "version_label": "published v2"
+      }
+    ]
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "_instructions": "Edit VALUES only. Keys starting with fix. are applied by build. This is the only file the agent edits; never hand-edit /app/output.",
+  "fix.param.<parameter>.min": null,
+  "fix.param.<parameter>.max": null,
+  "fix.param.<parameter>.step": null,
+  "fix.param.<categorical>.levels": null,
+  "fix.param.<categorical>.excluded_levels": null,
+  "fix.confirm.param.<parameter>": false,
+  "fix.response.direction": "maximize",
+  "fix.response.method": null,
+  "fix.budget.total": null,
+  "fix.budget.per_run": null,
+  "fix.add_run.1": {"run_id": "AGENT-1", "settings": {"<parameter>": 0}, "response": null}
+}

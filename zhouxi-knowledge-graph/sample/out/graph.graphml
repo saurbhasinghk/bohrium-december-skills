@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<graphml xmlns="http://graphml.graphdrawing.org/xmlns">
+<key id="name" for="node" attr.name="name" attr.type="string"/>
+<key id="type" for="node" attr.name="type" attr.type="string"/>
+<key id="predicate" for="edge" attr.name="predicate" attr.type="string"/>
+<key id="quote" for="edge" attr.name="quote" attr.type="string"/>
+<graph id="kg" edgedefault="directed">
+<node id="n001"><data key="name">磷酸铁锂</data><data key="type">material</data></node>
+<node id="n002"><data key="name">石墨烯包覆磷酸铁锂</data><data key="type">material</data></node>
+<node id="n003"><data key="name">水热法</data><data key="type">method</data></node>
+<node id="n004"><data key="name">碳包覆</data><data key="type">method</data></node>
+<node id="n005"><data key="name">容量保持率</data><data key="type">metric</data></node>
+<node id="n006"><data key="name">循环稳定性</data><data key="type">concept</data></node>
+<node id="n007"><data key="name">倍率性能</data><data key="type">metric</data></node>
+<node id="n008"><data key="name">石墨烯包覆</data><data key="type">method</data></node>
+<node id="n009"><data key="name">锂离子扩散系数</data><data key="type">metric</data></node>
+<node id="n010"><data key="name">锂离子</data><data key="type">concept</data></node>
+<node id="n011"><data key="name">镍钴锰酸锂</data><data key="type">material</data></node>
+<node id="n012"><data key="name">NMC</data><data key="type">concept</data></node>
+<node id="n013"><data key="name">共沉淀法</data><data key="type">method</data></node>
+<node id="n014"><data key="name">铝掺杂</data><data key="type">method</data></node>
+<node id="n015"><data key="name">热失控起始温度</data><data key="type">metric</data></node>
+<edge id="t001" source="n002" target="n005"><data key="predicate">has_result</data><data key="quote">G-LFP在1000次循环后容量保持率为91.2%</data></edge>
+<edge id="t002" source="n001" target="n005"><data key="predicate">has_result</data><data key="quote">未包覆LFP为78.5%</data></edge>
+<edge id="t003" source="n004" target="n005"><data key="predicate">improves_metric</data><data key="quote">2021年，Wang等人报道碳包覆可将LFP的容量保持率提高至95%（500次循环）</data></edge>
+<edge id="t004n" source="n008" target="n007"><data key="predicate">no_effect_on</data><data key="quote">石墨烯包覆并未提高材料的倍率性能，5C放电容量与对照无显著差异</data></edge>
+<edge id="t005" source="n003" target="n002"><data key="predicate">prepares</data><data key="quote">采用水热法制备石墨烯包覆磷酸铁锂（G-LFP）</data></edge>
+<edge id="t006" source="n005" target="n006"><data key="predicate">measures</data><data key="quote">以容量保持率表征循环稳定性</data></edge>
+<edge id="t007" source="n009" target="n010"><data key="predicate">measures</data><data key="quote">锂离子扩散系数经GITT测得为2.1×10⁻¹⁰ cm²/s</data></edge>
+<edge id="t008" source="n002" target="n005"><data key="predicate">has_result</data><data key="quote">在2C、1000次循环后测得容量保持率85.4%</data></edge>
+<edge id="t009" source="n014" target="n005"><data key="predicate">has_result</data><data key="quote">铝掺杂NMC811在2C、1000次循环后容量保持率为88.0%</data></edge>
+<edge id="t010" source="n013" target="n011"><data key="predicate">prepares</data><data key="quote">采用共沉淀法制备NMC811</data></edge>
+<edge id="t011" source="n011" target="n012"><data key="predicate">part_of</data><data key="quote">NMC811是其中镍含量80%的配比</data></edge>
+<edge id="t012" source="n014" target="n015"><data key="predicate">improves_metric</data><data key="quote">铝掺杂使热失控起始温度由180℃提高至205℃</data></edge>
+<edge id="c001" source="n002" target="n005"><data key="predicate">contradicts</data><data key="quote">G-LFP在1000次循环后容量保持率为91.2%</data></edge>
+</graph>
+</graphml>

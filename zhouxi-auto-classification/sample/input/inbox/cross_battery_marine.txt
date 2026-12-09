@@ -1,0 +1,7 @@
+Title: Lithium-Ion Battery Packs for Autonomous Underwater Vehicles: Endurance and Safety
+Authors: Liu Tao; Li Wei
+Year: 2024
+Venue: Ocean Engineering
+Keywords: lithium-ion battery; autonomous underwater vehicle; endurance
+Abstract: Lithium-ion battery packs power autonomous underwater vehicles on long sonar mapping missions. Cathode chemistry, battery safety, and vehicle endurance are jointly optimized.
+Body: Battery packs were tested inside the underwater vehicle hull during seabed survey trials.

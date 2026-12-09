@@ -1,0 +1,7 @@
+Title: Underwater Glider Propulsion Without Batteries: Buoyancy-Driven Ocean Sampling
+Authors: Li Wei; Sun Qiang
+Year: 2023
+Venue: Ocean Engineering
+Keywords: underwater glider; buoyancy; ocean sampling
+Abstract: This underwater glider is not a battery propulsion system and does not use lithium-ion batteries. Buoyancy-driven propulsion enables long ocean sampling missions with sonar payloads.
+Body: The glider samples temperature profiles. It is explicitly not a battery study; energy comes from buoyancy changes.

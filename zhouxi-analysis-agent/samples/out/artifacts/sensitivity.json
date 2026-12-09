@@ -1,0 +1,42 @@
+{
+  "policies": [
+    "exclude_iqr",
+    "median_impute"
+  ],
+  "headline_checks": [
+    {
+      "check": "group test yield_kg by irrigation",
+      "policy": "exclude_iqr",
+      "base_p": 2e-08,
+      "variant_p": 0.0,
+      "base_effect": 0.792056,
+      "variant_effect": 0.798909,
+      "robust": true
+    },
+    {
+      "check": "group test yield_kg by irrigation",
+      "policy": "median_impute",
+      "base_p": 2e-08,
+      "variant_p": 1e-08,
+      "base_effect": 0.792056,
+      "variant_effect": 0.772188,
+      "robust": true
+    },
+    {
+      "check": "regression R2 yield_kg",
+      "policy": "exclude_iqr",
+      "base_r2": 0.265167,
+      "variant_r2": 0.686173,
+      "robust": false
+    },
+    {
+      "check": "regression R2 yield_kg",
+      "policy": "median_impute",
+      "base_r2": 0.265167,
+      "variant_r2": 0.181858,
+      "robust": true
+    }
+  ],
+  "robust_count": 3,
+  "total_checks": 4
+}

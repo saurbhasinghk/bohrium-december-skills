@@ -1,0 +1,1 @@
+{"case_id":"SAMPLE-KG-ZHOUXI-001","note":"自测虚构案例（非正式案例）：两篇虚构锂电正极材料论文，植入否定关系、子串陷阱、别名合并、年份出处、同条件矛盾、编码损坏与缺失证据。","output_contract":["knowledge_graph","nodes","edges","query_results","merge_records","conflicts","statistics","coverage","key_paths","rejected_triples","sources","status","evidence","uncertainties"]}

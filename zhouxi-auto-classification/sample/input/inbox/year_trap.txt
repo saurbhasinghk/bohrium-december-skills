@@ -1,0 +1,10 @@
+Title: Cathode Coating Strategies for High-Voltage Batteries
+Authors: Zhao Lei
+Received: 2021-03-02
+Accepted: 2022-11-18
+Published online: 2023-01-15
+Reprint issued: 2025
+Venue: Electrochimica Acta
+Keywords: cathode coating; high-voltage battery
+Abstract: Cathode coatings stabilize high-voltage lithium-ion batteries. The coating suppresses electrolyte oxidation at the cathode surface.
+Body: Battery cycling data support the coating strategy.

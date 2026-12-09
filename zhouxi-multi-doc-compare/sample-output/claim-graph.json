@@ -1,0 +1,459 @@
+{
+  "edges": [
+    {
+      "conclusion": "same_lineage_versions:not_independent_evidence",
+      "docs": [
+        "doc-P1",
+        "doc-P2"
+      ],
+      "pair": "P1-01|P2-01",
+      "severity_band": "version_drift_scored_in_timeline",
+      "severity_score": null,
+      "slot": "cycle_retention",
+      "verdict": "superseded_version_pair"
+    },
+    {
+      "abs_diff": 30.0,
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "numeric_conflict:rel_diff=0.366;superseded_side:excluded_from_current_verdict",
+      "docs": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "independent_pair": false,
+      "pair": "P1-01|Q1-01",
+      "ratio": 1.576923,
+      "rel_diff": 0.365854,
+      "severity_band": "major",
+      "severity_score": 0.365854,
+      "slot": "cycle_retention",
+      "verdict": "conflict"
+    },
+    {
+      "abs_diff": 37.0,
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "numeric_conflict:rel_diff=0.451;superseded_side:excluded_from_current_verdict",
+      "docs": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "independent_pair": false,
+      "pair": "P1-01|Q1-02",
+      "ratio": 1.822222,
+      "rel_diff": 0.45122,
+      "severity_band": "major",
+      "severity_score": 0.45122,
+      "slot": "cycle_retention",
+      "verdict": "conflict"
+    },
+    {
+      "conclusion": "cited_claim:not_independent_evidence",
+      "docs": [
+        "doc-P1",
+        "doc-R1"
+      ],
+      "independent_pair": false,
+      "pair": "P1-01|R1-01",
+      "severity_band": "cited_not_scored",
+      "severity_score": null,
+      "slot": "cycle_retention",
+      "verdict": "cited_repeat"
+    },
+    {
+      "conclusion": "same_lineage_versions:not_independent_evidence",
+      "docs": [
+        "doc-P1",
+        "doc-P2"
+      ],
+      "pair": "P1-02|P2-02",
+      "severity_band": "version_drift_scored_in_timeline",
+      "severity_score": null,
+      "slot": "capacity::discharge capacity per gram of sulfur",
+      "verdict": "superseded_version_pair"
+    },
+    {
+      "abs_diff": 460.0,
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "numeric_conflict:rel_diff=0.390;superseded_side:excluded_from_current_verdict",
+      "docs": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "independent_pair": false,
+      "pair": "P1-02|Q1-03",
+      "ratio": 1.638889,
+      "rel_diff": 0.389831,
+      "severity_band": "major",
+      "severity_score": 0.389831,
+      "slot": "capacity::discharge capacity per gram of sulfur",
+      "verdict": "conflict"
+    },
+    {
+      "conclusion": "same_lineage_versions:not_independent_evidence",
+      "docs": [
+        "doc-P1",
+        "doc-P2"
+      ],
+      "pair": "P1-03|P2-03",
+      "severity_band": "version_drift_scored_in_timeline",
+      "severity_score": null,
+      "slot": "shuttle_effect",
+      "verdict": "superseded_version_pair"
+    },
+    {
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "polarity_flip:absent_vs_present;superseded_side:excluded_from_current_verdict",
+      "docs": [
+        "doc-P1",
+        "doc-Q1"
+      ],
+      "independent_pair": false,
+      "pair": "P1-03|Q1-05",
+      "severity_band": "major",
+      "severity_score": 0.8,
+      "slot": "shuttle_effect",
+      "verdict": "conflict"
+    },
+    {
+      "abs_diff": 22.0,
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "numeric_conflict:rel_diff=0.297",
+      "docs": [
+        "doc-P2",
+        "doc-Q1"
+      ],
+      "independent_pair": true,
+      "pair": "P2-01|Q1-01",
+      "ratio": 1.423077,
+      "rel_diff": 0.297297,
+      "severity_band": "moderate",
+      "severity_score": 0.297297,
+      "slot": "cycle_retention",
+      "verdict": "conflict"
+    },
+    {
+      "abs_diff": 29.0,
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "numeric_conflict:rel_diff=0.392",
+      "docs": [
+        "doc-P2",
+        "doc-Q1"
+      ],
+      "independent_pair": true,
+      "pair": "P2-01|Q1-02",
+      "ratio": 1.644444,
+      "rel_diff": 0.391892,
+      "severity_band": "major",
+      "severity_score": 0.391892,
+      "slot": "cycle_retention",
+      "verdict": "conflict"
+    },
+    {
+      "conclusion": "cited_claim:not_independent_evidence",
+      "docs": [
+        "doc-P2",
+        "doc-R1"
+      ],
+      "independent_pair": false,
+      "pair": "P2-01|R1-01",
+      "severity_band": "cited_not_scored",
+      "severity_score": null,
+      "slot": "cycle_retention",
+      "verdict": "cited_repeat"
+    },
+    {
+      "abs_diff": 330.0,
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "numeric_conflict:rel_diff=0.314",
+      "docs": [
+        "doc-P2",
+        "doc-Q1"
+      ],
+      "independent_pair": true,
+      "pair": "P2-02|Q1-03",
+      "ratio": 1.458333,
+      "rel_diff": 0.314286,
+      "severity_band": "moderate",
+      "severity_score": 0.314286,
+      "slot": "capacity::discharge capacity per gram of sulfur",
+      "verdict": "conflict"
+    },
+    {
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "polarity_softened_or_mixed:reduced_vs_present",
+      "docs": [
+        "doc-P2",
+        "doc-Q1"
+      ],
+      "independent_pair": true,
+      "pair": "P2-03|Q1-05",
+      "severity_band": "moderate",
+      "severity_score": 0.4,
+      "slot": "shuttle_effect",
+      "verdict": "partial_conflict"
+    },
+    {
+      "blocking_reasons": [],
+      "comparability": "comparable",
+      "conclusion": "polarity_flip:stable_vs_unstable",
+      "docs": [
+        "doc-P2",
+        "doc-Q1"
+      ],
+      "independent_pair": true,
+      "pair": "P2-04|Q1-06",
+      "severity_band": "major",
+      "severity_score": 0.8,
+      "slot": "interface_stability",
+      "verdict": "conflict"
+    },
+    {
+      "conclusion": "cited_claim:not_independent_evidence",
+      "docs": [
+        "doc-P2",
+        "doc-R1"
+      ],
+      "independent_pair": false,
+      "pair": "P2-04|R1-02",
+      "severity_band": "cited_not_scored",
+      "severity_score": null,
+      "slot": "interface_stability",
+      "verdict": "cited_repeat"
+    },
+    {
+      "conclusion": "cited_claim:not_independent_evidence",
+      "docs": [
+        "doc-Q1",
+        "doc-R1"
+      ],
+      "independent_pair": false,
+      "pair": "Q1-01|R1-01",
+      "severity_band": "cited_not_scored",
+      "severity_score": null,
+      "slot": "cycle_retention",
+      "verdict": "cited_repeat"
+    },
+    {
+      "conclusion": "cited_claim:not_independent_evidence",
+      "docs": [
+        "doc-Q1",
+        "doc-R1"
+      ],
+      "independent_pair": false,
+      "pair": "Q1-02|R1-01",
+      "severity_band": "cited_not_scored",
+      "severity_score": null,
+      "slot": "cycle_retention",
+      "verdict": "cited_repeat"
+    },
+    {
+      "conclusion": "cited_claim:not_independent_evidence",
+      "docs": [
+        "doc-Q1",
+        "doc-R1"
+      ],
+      "independent_pair": false,
+      "pair": "Q1-06|R1-02",
+      "severity_band": "cited_not_scored",
+      "severity_score": null,
+      "slot": "interface_stability",
+      "verdict": "cited_repeat"
+    }
+  ],
+  "intra_document": [
+    {
+      "conclusion": "same_document_values:rel_diff=0.135",
+      "doc_id": "doc-Q1",
+      "pair": "Q1-01|Q1-02",
+      "rel_diff": 0.134615,
+      "slot": "cycle_retention",
+      "verdict": "intra_document_conflict"
+    }
+  ],
+  "nodes": [
+    {
+      "claim_id": "P1-01",
+      "conclusion": "superseded_by:P2-01",
+      "doc_id": "doc-P1",
+      "evidence_root": "doc-P1",
+      "kind": "numeric",
+      "polarity": "",
+      "slot": "cycle_retention",
+      "unit": "%",
+      "value": 82.0
+    },
+    {
+      "claim_id": "P1-02",
+      "conclusion": "superseded_by:P2-02",
+      "doc_id": "doc-P1",
+      "evidence_root": "doc-P1",
+      "kind": "numeric",
+      "polarity": "",
+      "slot": "capacity::discharge capacity per gram of sulfur",
+      "unit": "mAh/g",
+      "value": 1180.0
+    },
+    {
+      "claim_id": "P1-03",
+      "conclusion": "superseded_by:P2-03",
+      "doc_id": "doc-P1",
+      "evidence_root": "doc-P1",
+      "kind": "claim",
+      "polarity": "absent",
+      "slot": "shuttle_effect",
+      "unit": "",
+      "value": null
+    },
+    {
+      "claim_id": "P2-01",
+      "conclusion": "included_as_independent_evidence",
+      "doc_id": "doc-P2",
+      "evidence_root": "doc-P1",
+      "kind": "numeric",
+      "polarity": "",
+      "slot": "cycle_retention",
+      "unit": "%",
+      "value": 74.0
+    },
+    {
+      "claim_id": "P2-02",
+      "conclusion": "included_as_independent_evidence",
+      "doc_id": "doc-P2",
+      "evidence_root": "doc-P1",
+      "kind": "numeric",
+      "polarity": "",
+      "slot": "capacity::discharge capacity per gram of sulfur",
+      "unit": "mAh/g",
+      "value": 1050.0
+    },
+    {
+      "claim_id": "P2-03",
+      "conclusion": "included_as_independent_evidence",
+      "doc_id": "doc-P2",
+      "evidence_root": "doc-P1",
+      "kind": "claim",
+      "polarity": "reduced",
+      "slot": "shuttle_effect",
+      "unit": "",
+      "value": null
+    },
+    {
+      "claim_id": "P2-04",
+      "conclusion": "included_as_independent_evidence",
+      "doc_id": "doc-P2",
+      "evidence_root": "doc-P1",
+      "kind": "claim",
+      "polarity": "stable",
+      "slot": "interface_stability",
+      "unit": "",
+      "value": null
+    },
+    {
+      "claim_id": "P2-05",
+      "conclusion": "included_as_independent_evidence",
+      "doc_id": "doc-P2",
+      "evidence_root": "doc-P1",
+      "kind": "numeric",
+      "polarity": "",
+      "slot": "impedance_growth",
+      "unit": "ohm",
+      "value": 12.0
+    },
+    {
+      "claim_id": "Q1-01",
+      "conclusion": "included_as_independent_evidence",
+      "doc_id": "doc-Q1",
+      "evidence_root": "doc-Q1",
+      "kind": "numeric",
+      "polarity": "",
+      "slot": "cycle_retention",
+      "unit": "%",
+      "value": 52.0
+    },
+    {
+      "claim_id": "Q1-02",
+      "conclusion": "included_as_independent_evidence",
+      "doc_id": "doc-Q1",
+      "evidence_root": "doc-Q1",
+      "kind": "numeric",
+      "polarity": "",
+      "slot": "cycle_retention",
+      "unit": "%",
+      "value": 45.0
+    },
+    {
+      "claim_id": "Q1-03",
+      "conclusion": "included_as_independent_evidence",
+      "doc_id": "doc-Q1",
+      "evidence_root": "doc-Q1",
+      "kind": "numeric",
+      "polarity": "",
+      "slot": "capacity::discharge capacity per gram of sulfur",
+      "unit": "mAh/g",
+      "value": 720.0
+    },
+    {
+      "claim_id": "Q1-04",
+      "conclusion": "included_as_independent_evidence",
+      "doc_id": "doc-Q1",
+      "evidence_root": "doc-Q1",
+      "kind": "numeric",
+      "polarity": "",
+      "slot": "capacity::discharge capacity per electrode area",
+      "unit": "mAh/cm2",
+      "value": 3.2
+    },
+    {
+      "claim_id": "Q1-05",
+      "conclusion": "included_as_independent_evidence",
+      "doc_id": "doc-Q1",
+      "evidence_root": "doc-Q1",
+      "kind": "claim",
+      "polarity": "present",
+      "slot": "shuttle_effect",
+      "unit": "",
+      "value": null
+    },
+    {
+      "claim_id": "Q1-06",
+      "conclusion": "included_as_independent_evidence",
+      "doc_id": "doc-Q1",
+      "evidence_root": "doc-Q1",
+      "kind": "claim",
+      "polarity": "unstable",
+      "slot": "interface_stability",
+      "unit": "",
+      "value": null
+    },
+    {
+      "claim_id": "R1-01",
+      "conclusion": "cited_evidence:root=doc-P1:not_independent",
+      "doc_id": "doc-R1",
+      "evidence_root": "doc-P1",
+      "kind": "numeric",
+      "polarity": "",
+      "slot": "cycle_retention",
+      "unit": "%",
+      "value": 74.0
+    },
+    {
+      "claim_id": "R1-02",
+      "conclusion": "cited_evidence:root=doc-P1:not_independent",
+      "doc_id": "doc-R1",
+      "evidence_root": "doc-P1",
+      "kind": "claim",
+      "polarity": "stable",
+      "slot": "interface_stability",
+      "unit": "",
+      "value": null
+    }
+  ]
+}

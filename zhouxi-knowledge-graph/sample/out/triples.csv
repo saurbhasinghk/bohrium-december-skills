@@ -1,0 +1,14 @@
+triple_id,subject_id,subject,predicate,object_id,object,basis,conditions,metric,value,unit,attributed_year,provenance,source_id,paragraph_id,quote,span_start,span_end,conclusion
+t001,n002,石墨烯包覆磷酸铁锂,has_result,n005,容量保持率,stated,2C、1000次循环,容量保持率,91.2,%,,own_result,paper-B1,b1-p03,G-LFP在1000次循环后容量保持率为91.2%,14,39,accepted
+t002,n001,磷酸铁锂,has_result,n005,容量保持率,stated,2C、1000次循环,容量保持率,78.5,%,,own_result,paper-B1,b1-p03,未包覆LFP为78.5%,40,52,accepted
+t003,n004,碳包覆,improves_metric,n005,容量保持率,stated,500次循环,容量保持率,95,%,2021,cited_prior_work,paper-B1,b1-p01,2021年，Wang等人报道碳包覆可将LFP的容量保持率提高至95%（500次循环）,30,72,accepted
+t004n,n008,石墨烯包覆,no_effect_on,n007,倍率性能,stated,5C放电,倍率性能,,,,own_result,paper-B1,b1-p04,石墨烯包覆并未提高材料的倍率性能，5C放电容量与对照无显著差异,0,31,accepted_negated_finding
+t005,n003,水热法,prepares,n002,石墨烯包覆磷酸铁锂,stated,,,,,,own_result,paper-B1,b1-p02,采用水热法制备石墨烯包覆磷酸铁锂（G-LFP）,3,26,accepted
+t006,n005,容量保持率,measures,n006,循环稳定性,stated,,,,,,own_result,paper-B1,b1-p03,以容量保持率表征循环稳定性,0,13,accepted
+t007,n009,锂离子扩散系数,measures,n010,锂离子,stated,,,,,,own_result,paper-B1,b1-p05,锂离子扩散系数经GITT测得为2.1×10⁻¹⁰ cm²/s,0,30,accepted
+t008,n002,石墨烯包覆磷酸铁锂,has_result,n005,容量保持率,stated,2C、1000次循环,容量保持率,85.4,%,,own_result,paper-B2,b2-p04,在2C、1000次循环后测得容量保持率85.4%,14,38,accepted
+t009,n014,铝掺杂,has_result,n005,容量保持率,stated,2C、1000次循环,容量保持率,88.0,%,,own_result,paper-B2,b2-p03,铝掺杂NMC811在2C、1000次循环后容量保持率为88.0%,0,32,accepted
+t010,n013,共沉淀法,prepares,n011,镍钴锰酸锂,stated,,,,,,own_result,paper-B2,b2-p02,采用共沉淀法制备NMC811,0,14,accepted
+t011,n011,镍钴锰酸锂,part_of,n012,NMC,stated,镍含量80%,,,,,own_result,paper-B2,b2-p01,NMC811是其中镍含量80%的配比,41,59,accepted
+t012,n014,铝掺杂,improves_metric,n015,热失控起始温度,stated,,热失控起始温度,205,℃,,own_result,paper-B2,b2-p05,铝掺杂使热失控起始温度由180℃提高至205℃,0,23,accepted
+c001,n002,石墨烯包覆磷酸铁锂,contradicts,n005,容量保持率,inferred,2C、1000次循环,容量保持率,,%,,derived,paper-B1,b1-p03,G-LFP在1000次循环后容量保持率为91.2%,14,39,accepted_derived_contradiction

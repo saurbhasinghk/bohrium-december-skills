@@ -1,0 +1,83 @@
+[
+  {
+    "ask_index": 1,
+    "ask": "# 温室番茄灌溉试验分析",
+    "status": "not_computable",
+    "evidence": [],
+    "reason": "未能把该问句映射到已实现的分析步"
+  },
+  {
+    "ask_index": 2,
+    "ask": "清洗数据：处理缺失、重复与异常，账目可复核。",
+    "status": "answered",
+    "evidence": [
+      "C01"
+    ],
+    "reason": ""
+  },
+  {
+    "ask_index": 3,
+    "ask": "比较三种 irrigation 的 yield_kg 是否有差异，给出效应量与不确定度。",
+    "status": "answered",
+    "evidence": [
+      "C05",
+      "C06",
+      "C07",
+      "C08",
+      "C09"
+    ],
+    "reason": ""
+  },
+  {
+    "ask_index": 4,
+    "ask": "分析 yield_kg 与 brix、fertilizer_kg 的相关性。",
+    "status": "answered",
+    "evidence": [
+      "C10",
+      "C11",
+      "C12",
+      "C13",
+      "C14",
+      "C15"
+    ],
+    "reason": ""
+  },
+  {
+    "ask_index": 5,
+    "ask": "预测 yield_kg：建立回归模型并报告诊断。",
+    "status": "answered",
+    "evidence": [
+      "C16",
+      "report.md"
+    ],
+    "reason": ""
+  },
+  {
+    "ask_index": 6,
+    "ask": "按 harvest_date 分析 yield_kg 的时间趋势。",
+    "status": "answered",
+    "evidence": [
+      "C18"
+    ],
+    "reason": ""
+  },
+  {
+    "ask_index": 7,
+    "ask": "画出合适的图表并说明选型理由。",
+    "status": "answered",
+    "evidence": [
+      "charts:hist_fertilizer_kg,hist_temp_c,hist_humidity_pct",
+      "report.md"
+    ],
+    "reason": ""
+  },
+  {
+    "ask_index": 8,
+    "ask": "给出一份可放进组会材料的报告。",
+    "status": "answered",
+    "evidence": [
+      "report.md"
+    ],
+    "reason": ""
+  }
+]

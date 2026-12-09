@@ -1,0 +1,123 @@
+{
+  "selected_model": "ridge_1",
+  "lambda": 1.0,
+  "cv_rmse": {
+    "ols": 3.224293,
+    "ridge_1": 3.203248,
+    "ridge_10": 3.304549,
+    "ridge_100": 3.392324
+  },
+  "n": 46,
+  "intercept": 46.034599,
+  "coefficients": [
+    {
+      "predictor": "fertilizer_kg",
+      "coef": 0.037886,
+      "se": 0.027573,
+      "t": 1.37403,
+      "p_value": 0.17689804
+    },
+    {
+      "predictor": "brix",
+      "coef": 3.466653,
+      "se": 1.251564,
+      "t": 2.769857,
+      "p_value": 0.00838715
+    },
+    {
+      "predictor": "temp_c",
+      "coef": -0.896554,
+      "se": 0.653071,
+      "t": -1.372826,
+      "p_value": 0.17726908
+    },
+    {
+      "predictor": "humidity_pct",
+      "coef": -0.64292,
+      "se": 0.386228,
+      "t": -1.664614,
+      "p_value": 0.10361506
+    }
+  ],
+  "r2": 0.265167,
+  "adj_r2": 0.193476,
+  "rmse": 2.865358,
+  "vif": {
+    "fertilizer_kg": 1.1021,
+    "brix": 1.1233,
+    "temp_c": 7.548,
+    "humidity_pct": 7.4541
+  },
+  "vif_flagged": {},
+  "cook_threshold": 0.086957,
+  "influential_indices": [
+    28
+  ],
+  "n_influential": 1,
+  "breusch_pagan": {
+    "lm": 5.341031,
+    "p_value": 0.25406037
+  },
+  "residual_jarque_bera": {
+    "jb": 2017.807757,
+    "p_value": 0.0
+  },
+  "log_transform_screen": [],
+  "target": "yield_kg",
+  "predictors": [
+    "fertilizer_kg",
+    "brix",
+    "temp_c",
+    "humidity_pct"
+  ],
+  "rows_used": 46,
+  "rows_dropped_incomplete": 2,
+  "row_indices_used": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47
+  ]
+}

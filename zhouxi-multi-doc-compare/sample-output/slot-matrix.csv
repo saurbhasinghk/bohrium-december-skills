@@ -1,0 +1,7 @@
+slot,doc-P1,doc-P2,doc-Q1,doc-R1,conclusion
+capacity::discharge capacity per electrode area,silent_not_reported,silent_not_reported,3.2 mAh/cm2 [doc-Q1 p-002] (Q1-04),silent_not_reported,single_lineage:one_independent_source
+capacity::discharge capacity per gram of sulfur,1180.0 mAh/g [doc-P1 p-002] (P1-02),1050.0 mAh/g [doc-P2 p-002] (P2-02),720.0 mAh/g [doc-Q1 p-002] (Q1-03),silent_not_reported,partially_contested:moderate_conflict
+cycle_retention,82.0 % [doc-P1 p-003] (P1-01),74.0 % [doc-P2 p-003] (P2-01),52.0 % [doc-Q1 p-001] (Q1-01); 45.0 % [doc-Q1 p-005] (Q1-02),74.0 % [doc-R1 p-001] (R1-01),contested:major_conflict_among_independent_sources
+impedance_growth,silent_not_reported,12.0 ohm [doc-P2 p-006] (P2-05),silent_unreadable:appendix impedance figure scan illegible,silent_not_reported,single_lineage:one_independent_source
+interface_stability,silent_not_reported,stable [doc-P2 p-005] (P2-04),unstable [doc-Q1 p-004] (Q1-06),stable [doc-R1 p-002] (R1-02),contested:major_conflict_among_independent_sources
+shuttle_effect,absent [doc-P1 p-004] (P1-03),reduced [doc-P2 p-004] (P2-03),present [doc-Q1 p-003] (Q1-05),silent_not_reported,partially_contested:moderate_conflict

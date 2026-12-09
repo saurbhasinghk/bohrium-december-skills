@@ -1,0 +1,403 @@
+[
+  {
+    "chart_id": "hist_fertilizer_kg",
+    "type": "histogram",
+    "variables": [
+      "fertilizer_kg"
+    ],
+    "linked_conclusions": [
+      {
+        "conclusion_id": "C02",
+        "support": "context"
+      },
+      {
+        "conclusion_id": "C05",
+        "support": "context"
+      },
+      {
+        "conclusion_id": "C12",
+        "support": "context"
+      },
+      {
+        "conclusion_id": "C13",
+        "support": "context"
+      },
+      {
+        "conclusion_id": "C14",
+        "support": "context"
+      },
+      {
+        "conclusion_id": "C15",
+        "support": "context"
+      }
+    ]
+  },
+  {
+    "chart_id": "hist_temp_c",
+    "type": "histogram",
+    "variables": [
+      "temp_c"
+    ],
+    "linked_conclusions": [
+      {
+        "conclusion_id": "C03",
+        "support": "context"
+      },
+      {
+        "conclusion_id": "C06",
+        "support": "context"
+      },
+      {
+        "conclusion_id": "C10",
+        "support": "context"
+      },
+      {
+        "conclusion_id": "C13",
+        "support": "context"
+      }
+    ]
+  },
+  {
+    "chart_id": "hist_humidity_pct",
+    "type": "histogram",
+    "variables": [
+      "humidity_pct"
+    ],
+    "linked_conclusions": [
+      {
+        "conclusion_id": "C04",
+        "support": "context"
+      },
+      {
+        "conclusion_id": "C07",
+        "support": "context"
+      },
+      {
+        "conclusion_id": "C10",
+        "support": "context"
+      },
+      {
+        "conclusion_id": "C14",
+        "support": "context"
+      }
+    ]
+  },
+  {
+    "chart_id": "hist_yield_kg",
+    "type": "histogram",
+    "variables": [
+      "yield_kg"
+    ],
+    "linked_conclusions": [
+      {
+        "conclusion_id": "C08",
+        "support": "context"
+      },
+      {
+        "conclusion_id": "C11",
+        "support": "context"
+      },
+      {
+        "conclusion_id": "C12",
+        "support": "context"
+      },
+      {
+        "conclusion_id": "C16",
+        "support": "context"
+      },
+      {
+        "conclusion_id": "C18",
+        "support": "context"
+      }
+    ]
+  },
+  {
+    "chart_id": "box_group",
+    "type": "boxplot",
+    "variables": [
+      "yield_kg",
+      "irrigation"
+    ],
+    "linked_conclusions": [
+      {
+        "conclusion_id": "C08",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C11",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C12",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C16",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C17",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C18",
+        "support": "direct"
+      }
+    ]
+  },
+  {
+    "chart_id": "errorbar_group",
+    "type": "mean_ci_errorbar",
+    "variables": [
+      "yield_kg",
+      "irrigation"
+    ],
+    "linked_conclusions": [
+      {
+        "conclusion_id": "C08",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C11",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C12",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C16",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C17",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C18",
+        "support": "direct"
+      }
+    ]
+  },
+  {
+    "chart_id": "scatter_top_pair",
+    "type": "scatter",
+    "variables": [
+      "temp_c",
+      "humidity_pct"
+    ],
+    "linked_conclusions": [
+      {
+        "conclusion_id": "C03",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C04",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C06",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C07",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C10",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C13",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C14",
+        "support": "direct"
+      }
+    ]
+  },
+  {
+    "chart_id": "heatmap_corr",
+    "type": "correlation_heatmap",
+    "variables": [
+      "fertilizer_kg",
+      "temp_c",
+      "humidity_pct",
+      "yield_kg",
+      "brix"
+    ],
+    "linked_conclusions": [
+      {
+        "conclusion_id": "C02",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C03",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C04",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C05",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C06",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C07",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C08",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C09",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C10",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C11",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C12",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C13",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C14",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C15",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C16",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C18",
+        "support": "direct"
+      }
+    ]
+  },
+  {
+    "chart_id": "residuals",
+    "type": "residual_diagnostics",
+    "variables": [
+      "yield_kg"
+    ],
+    "linked_conclusions": [
+      {
+        "conclusion_id": "C08",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C11",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C12",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C16",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C18",
+        "support": "direct"
+      }
+    ]
+  },
+  {
+    "chart_id": "class_scatter",
+    "type": "class_scatter",
+    "variables": [
+      "brix",
+      "fertilizer_kg",
+      "irrigation"
+    ],
+    "linked_conclusions": [
+      {
+        "conclusion_id": "C02",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C05",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C09",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C11",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C12",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C13",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C14",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C15",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C17",
+        "support": "direct"
+      }
+    ]
+  },
+  {
+    "chart_id": "trend_line",
+    "type": "line",
+    "variables": [
+      "yield_kg",
+      "harvest_date"
+    ],
+    "linked_conclusions": [
+      {
+        "conclusion_id": "C08",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C11",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C12",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C16",
+        "support": "direct"
+      },
+      {
+        "conclusion_id": "C18",
+        "support": "direct"
+      }
+    ]
+  }
+]

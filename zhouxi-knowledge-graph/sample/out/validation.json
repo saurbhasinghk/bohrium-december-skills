@@ -1,0 +1,75 @@
+{
+  "every_entity_has_conclusion": true,
+  "every_triple_has_conclusion": true,
+  "flags": [],
+  "missing_contract_fields": [],
+  "notes": [
+    "encoding damage (U+FFFD) in paragraphs: b1-p06"
+  ],
+  "queries_executed": 4,
+  "statistics": {
+    "conflict_count": 1,
+    "coverage": {
+      "paper-B1": {
+        "covered": [
+          "引言",
+          "方法",
+          "结果",
+          "讨论"
+        ],
+        "headings": [
+          "引言",
+          "方法",
+          "结果",
+          "讨论"
+        ],
+        "rate": 1.0,
+        "uncovered": []
+      },
+      "paper-B2": {
+        "covered": [
+          "引言",
+          "方法",
+          "结果",
+          "讨论"
+        ],
+        "headings": [
+          "引言",
+          "方法",
+          "结果",
+          "讨论"
+        ],
+        "rate": 1.0,
+        "uncovered": []
+      }
+    },
+    "decision_count": 10,
+    "entities_by_type": {
+      "concept": 3,
+      "material": 3,
+      "method": 5,
+      "metric": 4
+    },
+    "entity_bound_evidence_rate": 1.0,
+    "entity_count": 15,
+    "query_count": 4,
+    "rejected_triple_count": 1,
+    "triple_count": 13,
+    "triples_by_conclusion": {
+      "accepted": 11,
+      "accepted_derived_contradiction": 1,
+      "accepted_negated_finding": 1,
+      "rejected_negated": 1
+    },
+    "triples_by_predicate": {
+      "contradicts": 1,
+      "has_result": 4,
+      "improves_metric": 2,
+      "measures": 2,
+      "no_effect_on": 1,
+      "part_of": 1,
+      "prepares": 2
+    }
+  },
+  "status": "ok"
+}

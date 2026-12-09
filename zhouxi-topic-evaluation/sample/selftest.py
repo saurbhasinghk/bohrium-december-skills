@@ -399,5 +399,95 @@ chk("adv-en: static duplicate covered by S1 -> abandon; dynamic topic separated"
     TB["T2"]["covered"] and TB["T2"]["decision"] == "abandon" and TB["T1"]["decision"] in ("advance", "revise"),
     f"T1={TB['T1']['decision']} T2={TB['T2']['decision']}")
 
+# ---------------- v4 content-depth regressions ----------------
+# Adversarial cases A-F (constructed): numbered steps inside an
+# explicit topic, nested/table literature, data innovation bundled
+# with a covered claim, prevalence importance + success-criterion
+# falsifiable, p-value conflicts, bold/Topic-N topic markers.
+F4 = ["选题评估", "排名", "新颖性评估", "可行性核查", "决策结论", "研究空白", "冲突证据", "证据矩阵", "问题拆解", "检索范围", "证据回链", "status"]
+def mkcase(name, task, sources=None, constraints=None):
+    d = tmp / name; d.mkdir(exist_ok=True)
+    (d / "case.json").write_text(json.dumps({"case_id": name.upper(), "output_contract": {"fields": F4}}, ensure_ascii=False))
+    (d / "task.md").write_text(task)
+    if sources: (d / "sources.md").write_text(sources)
+    if constraints: (d / "constraints.md").write_text(constraints)
+    run("auto", "--case", str(d / "case.json"), "--out-dir", str(tmp / (name + "-out")), "--work-dir", str(tmp / (name + "-work")))
+    return d, json.loads((tmp / (name + "-out") / "report.json").read_text())
+
+# A: numbered research steps inside ### T1 are content, not topics
+_, repA4 = mkcase("v4a",
+    "# 任务\n\n## 候选选题\n\n### T1 纵向菌群-症状耦合模型\n\n研究对象为社区招募的抑郁症患者。主要结局为 PHQ-9 评分变化。对照基线为横断面相关模型。若纵向耦合模型的预测效应不显著（p≥0.05），则核心假设不成立。我们首次采用 12 个月三波次纵向耦合设计，区别于既往横断面研究。研究内容如下：\n1. 基线采集阶段完成 300 名患者的粪便样本采集与 PHQ-9 评分，并建立样本库与随访档案，确保后续三波次采样的时间窗一致。\n2. 纵向建模阶段构建交叉滞后耦合模型，区分菌群变化与症状变化的先后顺序，并与横断面基线模型做样本外比较。\n课题组已完成 180 例基线采集，伦理审批已获批，经费已落实。临床医生缺乏可操作的预测工具。\n",
+    "# 文献\n\n## S1 横断面菌群研究 (2021)\n\n该研究比较抑郁组与对照组肠道菌群多样性差异。结果显示抑郁组 Shannon 指数显著低于对照组。作者指出横断面设计无法确定因果方向，纵向随访研究仍属空白。评价指标为 PHQ-9 评分。\n",
+    "# 约束\n\n本周期组合预算为 5 个资源单位。研究周期为 18 个月。测序经费已预留。\n")
+TA4 = {t["id"]: t for t in repA4["topics"]}
+chk("v4-A: numbered steps inside a topic do not become fake topics; strong topic advances",
+    len(repA4["topics"]) == 1 and TA4["T1"]["decision"] == "advance", f"topics={len(repA4['topics'])}")
+
+# B: nested author-year records + literature-table rows all mined
+_, repB4 = mkcase("v4b",
+    "# 任务\n\n## 文献综述\n\n### Zhang et al. (2023) 益生菌随机对照试验\n\n该试验招募 240 名轻度抑郁人群，随机分为益生菌组与安慰剂组。结果显示益生菌组 PHQ-9 评分下降显著高于安慰剂组，复合益生菌制剂改善抑郁症状。\n\n### Li et al. (2022) 菌群队列研究\n\n该队列纳入 400 名抑郁症患者，测量菌群多样性与症状。结果显示多样性与症状无显著相关。\n\n## 纳入文献表\n\n| 编号 | 作者年份 | 方法 | 结果 |\n|---|---|---|---|\n| S3 | Wang 2024 | 机器学习预测模型根据退化曲线预测电池寿命 | 准确率显著提高 |\n| S4 | Chen 2021 | 阿伦尼乌斯外推估计电池寿命 | 假设恒定湿度 |\n\n## 候选选题\n\n### T1 复合益生菌改善抑郁复刻\n\n研究对象为轻度抑郁人群。主要结局为 PHQ-9 评分变化。对照基线为安慰剂组。若组间差异不显著，则假设不成立。我们提出采用复合益生菌制剂改善抑郁症状的方法。制剂可采购，经费充足，课题组具备双盲经验。\n",
+    None, "# 约束\n\n预算为 4 个资源单位。\n")
+TB4 = {t["id"]: t for t in repB4["topics"]}
+chk("v4-B: nested author-year + table records mined (4); duplicate covered by Zhang 2023 -> abandon",
+    len(repB4["records"]) == 4 and TB4["T1"]["covered"] and TB4["T1"]["decision"] == "abandon"
+    and TB4["T1"]["closest_prior_work"][0]["year"] == 2023,
+    f"records={len(repB4['records'])}")
+
+# C: data innovation bundled with a covered claim -> mixed revise, claim named
+caseC4, repC4 = mkcase("v4c",
+    "# 任务\n\n## 候选选题\n\n### T1 首个多中心纵向菌群数据库与耦合分析\n\n研究对象为三家医院招募的抑郁症患者。主要结局为 PHQ-9 评分变化。对照基线为单中心横断面模型。若耦合模型样本外预测不优于基线（效应量低于 0.2），则假设不成立。本课题首次建立多中心纵向菌群数据库，连续 12 个月重复采样，填补纵向数据空白。同时我们提出采用复合益生菌制剂改善抑郁症状的方法作为干预子研究。数据库采集已完成 600 例，伦理审批已获批，经费已落实。临床医生缺乏纵向预测工具，现有证据无法指导干预时机。\n",
+    "# 文献\n\n## S1 益生菌随机对照试验 (2023)\n\n该试验招募 240 名轻度抑郁人群，随机分为益生菌组与安慰剂组。结果显示复合益生菌制剂改善抑郁症状的效果显著，益生菌组评分下降高于安慰剂组。\n\n## S2 单中心横断面研究 (2021)\n\n该研究比较单中心抑郁患者菌群多样性。作者指出多中心纵向数据仍属空白，未来工作应建立多中心纵向数据库。\n",
+    "# 约束\n\n预算为 5 个资源单位。周期 24 个月。\n")
+TC4 = {t["id"]: t for t in repC4["topics"]}
+chk("v4-C: data_innovation typed; covered sub-claim named -> mixed revise (not abandon, not full novelty)",
+    TC4["T1"]["delta_type"] == "data_innovation" and TC4["T1"]["mixed_coverage"]
+    and TC4["T1"]["decision"] == "revise" and TC4["T1"]["novelty"] <= 3
+    and any(c["verdict"] == "covered" and c["closest_source_id"] == "S1" for c in TC4["T1"]["delta_claims"]),
+    f"type={TC4['T1']['delta_type']} mixed={TC4['T1']['mixed_coverage']}")
+# agent re-scopes via fill delta_statement: covered claim superseded
+fC4 = tmp / "v4c-work" / "fill.tsv"
+fC4.write_text(fC4.read_text().replace(
+    "同时我们提出采用复合益生菌制剂改善抑郁症状的方法作为干预子研究。", ""))
+run("build", "--case", str(caseC4 / "case.json"), "--out-dir", str(tmp / "v4c-out"), "--work-dir", str(tmp / "v4c-work"))
+repC4b = json.loads((tmp / "v4c-out" / "report.json").read_text())
+TC4b = {t["id"]: t for t in repC4b["topics"]}
+chk("v4-C: fill re-scope supersedes the covered claim; mixed flag clears",
+    not TC4b["T1"]["mixed_coverage"] and any(c["verdict"] == "superseded_by_agent" for c in TC4b["T1"]["delta_claims"]))
+
+# D: prevalence importance + success-criterion falsifiable + premise phrasings
+_, repD4 = mkcase("v4d",
+    "# 任务\n\n## 候选选题\n\n### T1 社区高血压智能分层管理\n\n研究对象为社区高血压患者。主要结局为血压达标率。对照基线为常规门诊随访管理。成功标准：干预组血压达标率达到 70% 以上且显著高于对照组。本课题首次构建基于家庭血压轨迹的动态分层算法，区别于静态门诊分层。我国高血压患病率达 27.5%，每年新增心脑血管事件约 300 万例，基层医生急需可落地的分层工具。数据使用协议已签署，样本已入库，算力机时已获批，伦理豁免知情同意已通过，依托课题经费已到账。\n",
+    "# 文献\n\n## S1 静态分层管理研究 (2022)\n\n该研究采用静态门诊血压分层管理高血压患者。结果显示达标率有所提高但随访负担重。作者指出动态轨迹分层尚无研究。\n",
+    "# 约束\n\n预算为 5 个资源单位。周期 12 个月。\n")
+TD4 = {t["id"]: t for t in repD4["topics"]}
+chk("v4-D: success-criterion falsifiable + prevalence significance 5 + premise phrasings -> advance",
+    TD4["T1"]["sharpening_gaps"] == [] and TD4["T1"]["significance"] == 5 and TD4["T1"]["decision"] == "advance"
+    and TD4["T1"]["premises"]["compute"]["status"] == "evidenced",
+    f"gaps={TD4['T1']['sharpening_gaps']} sig={TD4['T1']['significance']}")
+
+# E: p-value polarity conflict with sample-size resolution basis
+_, repE4 = mkcase("v4e",
+    "# 任务\n\n## 候选选题\n\n### T1 机器学习寿命预测复刻\n\n研究对象为钙钛矿电池。主要结局为预测寿命。对照基线为线性回归。若准确率低于 80%，则判定失败。我们提出机器学习模型根据退化曲线和组分特征预测电池寿命。数据集公开可获取。\n",
+    "# 文献\n\n## S1 机器学习寿命预测研究 (2024)\n\n该研究招募 3000 个电池样本，机器学习模型根据退化曲线和组分特征预测电池寿命。结果显示预测准确率显著优于线性回归（p=0.01），the improvement remains significant after adjustment。\n\n## S2 寿命预测验证研究 (2025)\n\n该研究纳入 200 个电池样本验证机器学习寿命预测。结果显示与线性回归的差异无统计学意义（p=0.23）。\n",
+    "# 约束\n\n预算为 4 个资源单位。\n")
+chk("v4-E: p-value conflict registered; resolution follows larger-n source (3000 over 200)",
+    any(c["source_a"] == "S1" and c["source_b"] == "S2" and "n=3000" in c["resolution_basis"] for c in repE4["conflicts"]),
+    str(repE4["conflicts"]))
+
+# F: bold **T1** and Topic N: markers mined; static duplicate abandoned
+_, repF4 = mkcase("v4f",
+    "# Task\n\nCandidate topics:\n\n**T1 Dynamic updating model**\n\nWe study adult inpatients after heart failure. The outcome is 30-day readmission. Our approach updates risk scores daily using lab trajectories, whereas existing models use only admission values. We compare against the LACE index. If AUC improvement is below 0.03, the claim fails. EHR extracts are available and ethics approval obtained. Readmissions cost 8% of the annual budget; discharge planners need earlier warnings.\n\nTopic 2: Static admission model\n\nWe study the same inpatients and predict readmission from admission-day features using gradient boosting on comorbidity counts. We compare against logistic regression. If AUC improvement is below 0.02, the claim fails. The EHR extract is available.\n",
+    "# Sources\n\n## S1 Admission-day model (2020)\n\nThe task is predicting 30-day readmission. The method is gradient boosting on admission-day features including comorbidity counts. Data cover 9,000 admissions. Results show AUC improved over logistic regression.\n",
+    "# Constraints\n\nThe portfolio budget is 4 resource units. EHR access is approved. The team has data scientists and 12 months.\n")
+TF4 = {t["id"]: t for t in repF4["topics"]}
+chk("v4-F: bold/Topic-N markers mined (2 topics); dynamic advances, static duplicate abandons",
+    len(repF4["topics"]) == 2 and TF4["T1"]["decision"] == "advance" and TF4["T2"]["decision"] == "abandon",
+    f"topics={len(repF4['topics'])}")
+
+# unit: scaffold stripping must not manufacture coverage for a distinct claim
+chk("v4 unit: synonym fold prediction->predict, substring traps intact",
+    pe.containment(pe.token_set("lifetime prediction"), pe.token_set("predict lifetime")) == 1.0
+    and pe.containment({"ai"}, pe.token_set("said available")) == 0.0)
+
 print(f"\n{len(fails)} failures" if fails else "\nALL PASS")
 sys.exit(1 if fails else 0)

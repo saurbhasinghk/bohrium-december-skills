@@ -364,15 +364,19 @@ sr_q = json.loads((tmp / "v3q_out/search_results.json").read_text())
 check("v3: task.md fallback keeps only the library-search question",
       [s["question"] for s in sr_q] == ["Which items discuss sonar mapping?"] and sr_q[0]["status"] == "answered")
 
-# (5) paraphrase classification via synonym expansion
+# (5) paraphrase handling. v3 scored synonym expansion and flipped this
+# item to marine-robotics; v4 reverts to the v1 scoring口径 (direct
+# tokens only, single pass) and records synonym reach as annotation-only
+# review evidence. The v1口径 outcome is marine-ecology (direct-token
+# centroid), with marine-robotics visible as runner-up synonym reach.
 inp_par = tmp / "v3par"; inp_par.mkdir()
 (inp_par / "seed.txt").write_text(body_r)
 (inp_par / "par.txt").write_text("Title: Robotic Submersible Imaging of the Ocean Floor\nAuthors: Li Wei\nYear: 2023\nAbstract: A robotic submersible imaged the ocean floor with acoustic sensors, charting bottom topography for navigation safety.\n")
 run("init", "--case", str(ROOT / "sample/case.json"), "--input-dir", str(inp_par), "--work-dir", str(tmp / "v3par_work"), "--output-dir", str(tmp / "v3par_out"))
 recs_par = {x["path"]: x for x in json.loads((tmp / "v3par_out/classification.json").read_text())["records"]}
-check("v3: paraphrased submersible paper classifies marine-robotics via synonym support",
-      recs_par["par.txt"]["classification"]["primary"] == "marine-robotics" and
-      any(s.get("synonym_support_phrases") for s in recs_par["par.txt"]["scores"]))
+check("v4: paraphrase follows v1 scoring口径 (marine-ecology), synonym reach annotated not scored",
+      recs_par["par.txt"]["classification"]["primary"] == "marine-ecology" and
+      any(s.get("synonym_support_phrases") for s in recs_par["par.txt"]["scores"] if s["category"] == "marine-robotics"))
 check("v3: classified items carry a boundary_note naming the runner-up",
       bool(recs_par["par.txt"]["classification"].get("boundary_note")))
 
@@ -388,6 +392,9 @@ check("v3: 标签/tags contract fields filled (not null)",
 check("v3: every classified item carries <=8 faceted tags with quotes",
       all(0 < len(r["tags"]) <= 8 and all(t["facet"] in ("object", "method", "material") and t["quote"] for t in r["tags"])
           for r in cls_t["records"] if r["classification"]["conclusion"] == "classified"))
+check("v4: tags come only from verbatim sources (keywords field / direct matched phrases)",
+      all(t["source"] in ("keywords_field", "matched_inclusion_phrase")
+          for r in cls_t["records"] for t in r["tags"]))
 
 # (7) RIS metadata + filename-year fallback
 inp_ris = tmp / "v3ris"; inp_ris.mkdir()
@@ -398,8 +405,10 @@ recs_ris = {x["path"]: x for x in json.loads((tmp / "v3ris_out/classification.js
 check("v3: RIS export parses title/authors/venue/doi",
       recs_ris["paper.ris"]["title"] == "Sonar Mapping of Seabed Terrain" and
       recs_ris["paper.ris"]["authors"] == "Li, Wei" and recs_ris["paper.ris"]["doi"] == "10.1000/sonar.9")
-check("v3: filename year fills a missing year with named provenance",
-      recs_ris["li2021_survey.txt"]["year"] == 2021 and recs_ris["li2021_survey.txt"]["year_source"] == "filename_year")
+check("v4: filename year recorded as candidate, not adopted (unknown-year degradation)",
+      recs_ris["li2021_survey.txt"]["year"] is None and
+      recs_ris["li2021_survey.txt"].get("filename_year_candidate") == 2021 and
+      "unknown-year" in recs_ris["li2021_survey.txt"]["placement"]["filename"])
 
 # (8) sidecar abstract no longer replaces extracted body abstract
 inp_sa = tmp / "v3sa"; inp_sa.mkdir()
@@ -409,6 +418,111 @@ run("init", "--case", str(ROOT / "sample/case.json"), "--input-dir", str(inp_sa)
 rec_sa = json.loads((tmp / "v3sa_out/classification.json").read_text())["records"][0]
 check("v3: sidecar abstract does not override extracted abstract",
       "abstract" not in rec_sa["metadata_sources"] and rec_sa["classification"]["primary"] == "marine-robotics")
+
+# ---------------------------------------------------------------- v4 regressions
+# v4 reverts the v3 scoring layer (stemming / synonym-scored expansion /
+# feedback second pass / filename-year adoption) to the v1口径 and adds
+# conclusion-neutral depth only. Each check below pins one of those
+# properties with mechanically checkable evidence.
+
+# (1) sample conclusions equal the v1 baseline table exactly
+v1_baseline = {
+    "downloads/marine_copy.txt": ("classified", "marine-robotics"),
+    "inbox/battery_cathode.txt": ("classified", "battery-materials"),
+    "inbox/broken_encoding.txt": ("classified", "marine-ecology"),
+    "inbox/cross_battery_marine.txt": ("classified", "battery-materials"),
+    "inbox/marine_preprint.txt": ("classified", "marine-robotics"),
+    "inbox/marine_sonar.txt": ("classified", "marine-robotics"),
+    "inbox/no_meta.txt": ("classified", "marine-robotics"),
+    "inbox/not_battery.txt": ("classified", "marine-robotics"),
+    "inbox/nutrition_trial.txt": ("classified", "clinical-nutrition"),
+    "inbox/particle_trap.txt": ("classified", "marine-ecology"),
+    "inbox/year_trap.txt": ("classified", "battery-materials"),
+    "scans/scan_marine.txt": ("rejected_insufficient_evidence", None),
+}
+check("v4: sample conclusions match v1 baseline (11 classified + 1 rejected, same primaries)",
+      all((rec[p]["classification"]["conclusion"], rec[p]["classification"]["primary"]) == v1_baseline[p]
+          for p in v1_baseline))
+check("v4: cross-class secondary label retained under v1口径",
+      set(rec["inbox/cross_battery_marine.txt"]["classification"]["labels"]) == {"battery-materials", "marine-robotics"})
+
+# (2) synonym annotation adds zero score (arithmetic over emitted fields)
+def _score_arithmetic_ok(s):
+    expect = (s["centroid_cosine"] - 0.5 * s["negative_cosine"]
+              + (0.03 * min(len(s["support_phrases"]), 4) if s["support_phrases"] else 0)
+              - (0.05 if s["negated_support_phrases"] and not s["support_phrases"] else 0))
+    return abs(round(expect, 4) - s["score"]) < 0.0011
+check("v4: every emitted score equals cosine - 0.5*negative + direct-support bonus only",
+      all(_score_arithmetic_ok(s) for r_ in cls["records"] for s in r_["scores"]) and
+      all(_score_arithmetic_ok(s) for r_ in recs_par.values() for s in r_["scores"]))
+check("v4: paraphrase runner-up synonym reach surfaced in boundary_note (review evidence)",
+      "synonym/abbreviation annotation (not scored)" in (recs_par["par.txt"]["classification"].get("boundary_note") or ""))
+
+# (3) confidence basis on every record; rejection basis names the threshold
+check("v4: every record carries a confidence_basis",
+      all(r_["classification"].get("confidence_basis") for r_ in cls["records"]))
+check("v4: rejected scan basis names best live score vs reach threshold",
+      "best live score=" in rec["scans/scan_marine.txt"]["classification"]["confidence_basis"] and
+      "reach threshold >0.02" in rec["scans/scan_marine.txt"]["classification"]["confidence_basis"])
+
+# (4) evidence anchors verified verbatim against source text
+import re as _re, unicodedata as _ud
+def _norm(s):
+    s = _ud.normalize("NFKC", str(s or "")).casefold()
+    s = _re.sub(r"[^\w\u4e00-\u9fff]+", " ", s)
+    return _re.sub(r"\s+", " ", s).strip()
+_anchors_ok = True
+for r_ in cls["records"]:
+    _src = (ROOT / "sample/input" / r_["path"]).read_text(encoding="utf-8", errors="ignore")
+    _hay = _norm(_src).replace(" ", "")
+    for a in r_["evidence_anchors"]:
+        if a.get("locator", "").endswith("#body"):
+            if not a.get("verified") or _norm(a["quote"]).replace(" ", "") not in _hay:
+                _anchors_ok = False
+check("v4: all body evidence anchors verified verbatim in source text", _anchors_ok)
+
+# (5) tag quotes carry their tags and occur verbatim in source text
+_tags_ok = True
+for r_ in cls["records"]:
+    _src = (ROOT / "sample/input" / r_["path"]).read_text(encoding="utf-8", errors="ignore")
+    _hay = _norm(_src).replace(" ", "")
+    for t in r_.get("tags") or []:
+        if _norm(t["quote"]).replace(" ", "") not in _hay:
+            _tags_ok = False
+check("v4: all tag quotes occur verbatim in source text", _tags_ok)
+
+# (6) naming basis + dedup evidence present and specific
+check("v4: placed items carry naming_basis with surname rule and year provenance",
+      all(r_["placement"].get("naming_basis") and "via " in r_["placement"]["naming_basis"]
+          for r_ in cls["records"] if r_["placement"]["target_path"]))
+check("v4: no_meta naming basis states honest unknown-year degradation",
+      "unknown-year" in rec["inbox/no_meta.txt"]["placement"]["naming_basis"] and
+      "missing_author" in rec["inbox/no_meta.txt"]["placement"]["naming_basis"])
+check("v4: dedup cluster links carry shared-evidence values and a summary",
+      bool(plan["clusters"]) and all(l.get("evidence") for l in plan["clusters"][0]["links"]) and
+      "sha256" in plan["clusters"][0].get("dedup_summary", ""))
+
+# (7) result classification carries full score detail (veto notes etc.)
+_res_cls = {c["item"]: c for c in res["classification"]}
+check("v4: result scores include veto_notes and top contributing terms",
+      all("veto_notes" in s and "top_contributing_terms" in s
+          for c in _res_cls.values() for s in c["scores"]))
+
+# (8) tamper: corrupted organized copy and flipped result primary FAIL by name
+o_v4, w_v4 = tmp / "v4t_out", tmp / "v4t_work"
+run("init", "--case", str(ROOT / "sample/case.json"), "--input-dir", str(ROOT / "sample/input"), "--work-dir", str(w_v4), "--output-dir", str(o_v4))
+_copy = next((o_v4 / "library").rglob("*.txt"))
+_copy.write_bytes(_copy.read_bytes() + b"tamper")
+r = run("verify", "--case", str(ROOT / "sample/case.json"), "--work-dir", str(w_v4), "--output-dir", str(o_v4))
+check("v4: verify FAILs organized_copies_hash_verified on corrupted copy",
+      "FAIL organized_copies_hash_verified" in r.stdout, r.stdout)
+run("init", "--case", str(ROOT / "sample/case.json"), "--input-dir", str(ROOT / "sample/input"), "--work-dir", str(w_v4), "--output-dir", str(o_v4))
+_res_v4 = json.loads((o_v4 / "result.json").read_text())
+_res_v4["classification"][0]["primary"] = "tampered-category"
+(o_v4 / "result.json").write_text(json.dumps(_res_v4))
+r = run("verify", "--case", str(ROOT / "sample/case.json"), "--work-dir", str(w_v4), "--output-dir", str(o_v4))
+check("v4: verify FAILs result_matches_classification on flipped primary",
+      "FAIL result_matches_classification" in r.stdout, r.stdout)
 
 print(f"\n{ 'ALL PASS' if not fails else 'FAILURES: ' + ', '.join(fails) }")
 sys.exit(1 if fails else 0)

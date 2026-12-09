@@ -353,3 +353,123 @@ canonical_basis 说明选择理由）。
   改写 + 13 项新增、本记录与 trace 追加；产物清单、阈值、
   样本数据与 12 条样本结论均未改变（margin 数值因同义/反馈
   层微调，主类与结论不变）。
+
+## v4 版本对照回退（2026-12-09，v3 得分 63.3333 后复盘；zhouxi 剩 2 次，倒数第二次机会）
+
+策略：极保守。v1=66.0 → v2=64.0 → v3=63.3333 三版连降，说明 v2/v3 的
+改动方向整体伤分。v4 以 v1 的判定口径与产物深度为基线：凡改变判定
+口径的改动一律回退，只保留不伤内容的健壮性修复；在 v1 基线上只加
+结论中立的机械预填深度（每项用对抗案例验证「只增不改」），不新增
+产物类型。真值套件现 80/80 通过（v3 的 2 项口径检查改写 + 15 项 v4
+回归）。干净目录按 SKILL.md 主路径复跑：items=12、结论与 v1 基线
+逐条一致（11 classified + 1 rejected_insufficient_evidence，主类/
+标签/文件名/落位全同，MISSING 四条不变），verify 13/13 SELF_CHECK:
+PASS；--auto 一条命令同样 PASS。
+
+### 归因：v3 计分层改动改变了判定口径
+
+v3 在修复 v2 修过头问题（复核效力、版本自指、中文姓氏、task.md
+收窄——这些回退方向是对的）的同时，新增了一层计分改动：轻词干并入
+全部 TF-IDF 向量、同义/缩略语扩展进入评分向量与原型向量、同义命中
+计入支持加成、伪相关反馈第二遍复评、文件名年份采纳为发表年。这一
+层使每条资料的分数与 margin 相对 v1 整体漂移（v3 记录自承「margin
+数值因同义/反馈层微调」），样本上主类未变，但在正式案例的边界条目
+上足以翻转归属与置信度分档；文件名年份采纳更直接改变落位年份轴与
+文件名年份段（推断当事实）。三版分数连降与这一层的时间重合，v4
+判定其为主要伤分嫌疑并整体回退。标签的同义/判别词来源同理：引句
+可能根本不包含标签本身，违反题面「标签与原文对不上」的判据，v4
+收紧为逐字来源。
+
+### 回退清单（逐项）
+
+- **R1 词干出计分**：content_tokens 回到未词干化（v1 口径）；stem()
+  只保留给标签规范化与证据句检索。证据：v4 样本 nutrition margin
+  1.0951、broken_encoding margin 0.5083 与 v1 记录四位小数吻合。
+- **R2 同义扩展出向量**：评分向量与原型短语向量只用直接词面；
+  同义/缩略语层降为标注层（annotation_token_set），只记录
+  synonym_support_phrases，不进分数。
+- **R3 反馈第二遍删除**：单遍分类（v1 口径）；expand_prototypes
+  移除，prototype_expansion_seeds 字段保留恒空、输出 schema 不变。
+- **R4 同义加成取消**：支持加成只计直接命中短语（0.03×min(n,4)）。
+  对抗实证：改述案例每个类别的分数都精确等于
+  cosine − 0.5×negative + 直接加成（套件逐条算术核验），同义标注
+  零加分；改述条目回到 v1 口径结论 marine-ecology（medium，
+  0.1893），海洋机器人的 4 条同义可达短语在边界说明中点名供复核，
+  不再静默翻转。
+- **R5 文件名年份不采纳**：year 保持 None、落位 unknown-year（v1
+  诚实降级）；年份样标记记录为 filename_year_candidate（元数据 +
+  命名依据 + 审计行），采纳走带来源的 metadata_corrections。
+- **R6 标签收紧**：来源只剩 keywords_field 与 matched_inclusion_
+  phrase（直接命中）；删 synonym_matched 与 discriminating_term 两
+  类推断标签；每个标签的引句须通过 _quote_carries_tag（引句真正
+  包含标签词面），否则丢弃。样本 11 条已分类资料仍各有 1–7 个
+  标签且引句逐字在原文中（套件核验）。
+
+### 保留的健壮性修复（探针复测有效且不伤内容）
+
+误指目录守卫（空输入拒绝覆盖、输出在输入树内拒绝）、verify 13 项
+含四项防篡改、契约逐字填充与中文三块、status 恒在、落位哈希清单、
+CID/ToUnicode PDF 与 TJ 十六进制提取、xlsx/pptx 提取、二进制 blob
+拒绝、侧车窄检测与标题优先（摘要只填缺失）、id-less 分类体系
+容忍、task.md 收窄回收、版本自指判定、年份出处规则、复数短语
+匹配、中文/拼音/Western 三式姓氏、三副本落位唯一、超长标题字节
+上限、RIS/BibTeX 解析、检索排除 rejected_by_review、正本优先已
+落位成员、复核模板 null + Agent 设定一律生效（v3 恢复的 v1 效力）、
+re-init 保留编辑、整句级证据引句与 boundary_note。
+
+### 纯增量清单（每项结论中立 + 对抗验证）
+
+- **I1 置信度依据 confidence_basis**：由分数表机械推导（分数分解、
+  margin 与门槛对照、直接/否定/同义标注计数、否决类目；拒绝结论
+  给最佳存活分数与 0.02 可达门槛）。验证：套件断言每条记录均有
+  依据、扫描件依据含 best live score=0.0106 与门槛；结论与 v1
+  基线逐条一致证明只增不改。
+- **I2 证据锚点核验标记**：每个正文锚点带 verified（引句规范化后
+  逐字出现在条目原文中）。验证：套件对样本全部锚点独立复算
+  逐字包含，全过。
+- **I3 命名依据 naming_basis**：姓氏规则（comma/cjk/pinyin/
+  western/missing）、年份出处（含未采纳的文件名年份候选）、slug
+  来源。验证：套件断言已落位条目均有依据、no_meta 明说
+  missing_author + unknown-year 降级；文件名与 v3/v1 逐条相同。
+- **I4 去重证据**：每条聚类链接带共享证据值（sha256 前缀/DOI/
+  规范化标题+姓氏），聚类带 dedup_summary。验证：套件断言 VC1
+  链接证据齐全且摘要含 sha256；聚类角色与 v1 一致。
+- **I5 完整分数表**：result.json 的 classification.scores 由子集
+  扩为全量（veto_notes、negated/synonym 标注短语、贡献词）。验证：
+  套件断言字段齐全；分数算术核验同时覆盖全量表。
+- **I6 元数据缺失清单**：metadata 每条列 missing_fields（title/
+  authors/year/venue/doi 中仍缺者），审计报告同步点名。机械推导、
+  不编造。验证：干净目录复跑审计行实测（见下）。
+- **I7 次选类同义提示**：boundary_note 在次选类有同义可达短语时
+  点名（文本增量，不改分数/状态）。验证：改述案例边界说明含
+  「synonym/abbreviation annotation (not scored)」与 4 条短语。
+- **I8 标签面修正**：battery/电池归入 material 面（面词表补一词，
+  纯展示）。验证：样本标签面复核（battery→material）。
+
+### v4 复测结果
+
+- 真值套件 80/80 ALL PASS（改写 2 项：改述口径、文件名年份候选；
+  新增 15 项：v1 基线表、分数算术、同义提示、置信度依据×2、锚点
+  逐字、标签引句逐字、命名依据×2、去重证据、完整分数表、篡改
+  副本/主类点名 FAIL、标签来源限制）。
+- 干净目录主路径（init→build→verify 与 --auto）：items=12、12 条
+  主类/结论/标签/文件名/落位与 v1 基线逐条一致、MISSING 四条
+  不变、契约仅植入字段 journal_submission_id 为 null、case_id
+  一致、SELF_CHECK: PASS。
+- 误指目录守卫：空输入目录对既有好产物 exit 非零 REFUSED，
+  result.json md5 不变、library 完好（套件 v2 检查 + 验收复测）。
+- 埋错测试：契约字段置 null → FAIL contract_fields_nonnull_or_
+  listed；幽灵落位目标 → FAIL manifest_matches_placement；副本
+  追加字节 → FAIL organized_copies_hash_verified；result 主类
+  篡改 → FAIL result_matches_classification（均点名）。
+- 与历版样本结论差异：相对 v1 基线零差异（11 classified +
+  1 rejected，主类/标签/文件名/落位全同）；相对 v3 仅分数/margin
+  数值回到 v1 量级（nutrition 1.0951、broken_encoding 0.5083 与
+  v1 记录吻合），结论面零差异。改述对抗案例结论由 v3 的
+  marine-robotics 回到 v1 口径 marine-ecology（同义可达性转为
+  复核证据），文件名年份案例由 v3 的 2021 落位回到 unknown-year
+  + 候选记录——两处均为有意回退，理由见上。
+- 差异面：prototype_filer.py 计分口径回退 + 上述增量字段、
+  SKILL.md/SUBMISSION.md 对应措辞、selftest 2 项改写 + 15 项新增、
+  本记录与 trace 追加；产物清单、阈值（0.25/0.08、0.12/0.03、
+  0.02、60%）、样本数据均未改变。

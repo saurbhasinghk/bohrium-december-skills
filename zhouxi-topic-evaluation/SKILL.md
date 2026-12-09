@@ -19,8 +19,12 @@ python3 /skills/weekly-skill/scripts/portfolio_eval.py auto --case /input/case.j
 ```
 
 Step 1 (`auto`) mines `/input` (case.json incl. inline source
-lists and idea fields, task.md incl. numbered-list topics and
-embedded source records, materials:
+lists, idea fields and nested topic containers, task.md incl.
+explicit topic markers (`### T1`, `**T1**`, `Topic 2:`, 选题一：)
+with numbered research steps inside a topic treated as content,
+embedded source records incl. author-year headings nested under
+literature sections, literature-table rows and BibTeX entries,
+materials:
 .md/.txt/.csv/.json, PDF text layer incl. hex strings + UTF-16BE +
 ToUnicode, .docx, .html; unsupported formats and encoding-damaged
 files are reported, never silently skipped), drafts every topic's
@@ -44,9 +48,11 @@ python3 /skills/weekly-skill/scripts/portfolio_eval.py build --case /input/case.
 
 Step 3 (`build`) recomputes EV, decisions, ranking and portfolio
 from your fill, reprints any remaining `MISSING`, and runs the
-verify gate (contract completeness, disposition conservation
-advance+revise+abandon = topics, EV recomputation, budget
-compliance, and a result↔report cross-check: every derived field
+verify gate (22 gates: contract completeness, disposition
+conservation advance+revise+abandon = topics, EV recomputation,
+budget compliance, decision-rule recomputation from the evidence
+fields, per-claim coverage presence, and a result↔report
+cross-check: every derived field
 of `result.json` — per-topic EV, ranking order, selected
 portfolio, disposition counts, per-topic decisions, `case_id` —
 must match the values recomputed from `report.json`, so a hand
@@ -65,7 +71,22 @@ cannot_assess / revise decision.
   text. A field with no grounding sentence stays empty, is printed
   as `MISSING`, and the topic is decided `revise` with the exact
   sharpening actions named — never scored as-is, never left pending.
-- **Novelty with provenance**: the delta claim's tokens are checked
+- **Novelty with provenance**: every distinct innovation claim in
+  the topic is judged separately (`delta_claims`: claim, type,
+  verdict covered/possible/clear, closest source id + year +
+  containment + covering sentence). Claim scaffolding
+  （同时我们提出采用…作为干预子研究 / "we propose using…") is stripped
+  before containment so framing tokens cannot dilute a covered
+  core below threshold; a small synonym fold (prediction→predict)
+  keeps morphological rewording from evading coverage. Types
+  distinguish new_question / new_method / **data_innovation**
+  （首次建立…数据库/队列） / scenario_transfer / new_combination /
+  conclusion_revision. All claims covered → abandon; **mixed
+  coverage** (one claim covered, another clear) → revise with the
+  covered claim named and novelty capped at 3 until the agent
+  re-scopes via `fill.tsv` `delta_statement` (a covered claim the
+  re-scoped statement no longer carries is marked
+  `superseded_by_agent`). The primary delta's tokens are checked
   by exact-token containment against every source sentence and
   adjacent sentence pair (Latin word-boundary tokens + CJK
   bigrams; substrings never match, so "art" cannot fire inside
@@ -133,7 +154,8 @@ cannot_assess / revise decision.
   stop, never silent extension). Every gate names its metric,
   threshold, kill criterion and action.
 - **Decision**: exactly one of `advance` / `revise` / `abandon`
-  per topic. Covered or unclaimed delta → abandon. A missing
+  per topic. Covered (all claims) or unclaimed delta → abandon;
+  mixed coverage → revise (re-scope around the surviving claim). A missing
   premise → abandon as stated. Extreme risk (p ≥ 0.8 and
   impact ≥ 5) with non-positive EV → abandon. Incomplete
   sharpening, non-positive EV, ≥3 assumed premises, or weak /
@@ -198,7 +220,7 @@ T3: rank=2 decision=abandon EV=-1.6928 novelty=4 feasibility=1 portfolio=exclude
 T2: rank=3 decision=abandon EV=-1.303 novelty=1 feasibility=4 portfolio=excluded_abandoned
 T4: rank=4 decision=revise EV=-1.8194 novelty=2 feasibility=3 portfolio=hold_for_revision
 T6: rank=5 decision=abandon EV=-1.797 novelty=0 feasibility=3 portfolio=excluded_abandoned
-T5: rank=6 decision=abandon EV=-1.8776 novelty=3 feasibility=1 portfolio=excluded_abandoned
+T5: rank=6 decision=abandon EV=-1.9124 novelty=2 feasibility=1 portfolio=excluded_abandoned
 MISSING T4.variables: sharpen from materials in fill.tsv
 MISSING T4.baseline: sharpen from materials in fill.tsv
 MISSING T4.falsifiable: sharpen from materials in fill.tsv
@@ -207,13 +229,14 @@ MISSING T4.falsifiable: sharpen from materials in fill.tsv
 Hand check of T1: significance 5 (named beneficiaries + quantified
 12% cost), novelty 4 → value 9.0; cost 3.0; risk loss 1.95 →
 p_success 0.5225; EV = 0.209×10.2 + 0.3135×6.0 − 0.4775×1.8 =
-3.1533. T2's delta containment vs the 2024 source is 0.9091 →
+3.1533. T2's delta containment vs the 2024 source is 1.0
+(scaffold-stripped core) →
 covered → abandon. T3's factory-data premise is missing → abandon
 (the same contradiction does not bind T1, whose open dataset is
 evidenced). T5's compute premise is missing and its dead-end risk
 is extreme → abandon. T6 claims no delta (negation) → abandon.
 Only the planted unfillable contract field stays null. The
-assertion suite is `sample/selftest.py` (66 assertions; see
+assertion suite is `sample/selftest.py` (105 assertions; see
 `self-test.md`).
 
 ## Failure handling

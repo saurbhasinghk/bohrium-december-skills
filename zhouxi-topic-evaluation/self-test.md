@@ -591,3 +591,138 @@ facts/artifacts.
   growth from expanded checks). Clean-directory main path,
   guard refusal (exit 2, md5 unchanged) and tamper matrix
   re-run below in the acceptance record.
+
+## v4 content-depth round (2026-12-09)
+
+Trigger: v3 scored 68.6667 (v1 62.0 → v2 63.3333 → v3 68.6667;
+platform best 74.0; 2 attempts left). v3's content-depth changes
+worked, so v4 keeps every v3 change and repairs the remaining
+core-depth gaps found by a new adversarial sweep (six constructed
+cases A–F below), inside the existing artifacts only. No new
+artifact types; EV formula, decision vocabulary and pipeline
+shape unchanged.
+
+### Adversarial gaps found on the v3 engine (reproduced)
+
+- **A. Numbered steps became fake topics.** A `### T1` topic whose
+  body lists research steps `1. … 2. …` was truncated at the first
+  numbered line; step 2 became a phantom T2 and the real T1 lost
+  its premise/value sentences (revise, EV −0.20 instead of
+  advance).
+- **B. Nested literature invisible.** Author-year records nested
+  under a `## 文献综述` section and literature-table rows were
+  mined as one blob record (records=1 of 4); a verbatim duplicate
+  topic was judged novelty 2 / revise instead of covered/abandon.
+- **C. One delta per topic, no data-innovation type.** A topic
+  bundling a genuine data innovation （首次建立多中心纵向数据库）
+  with a covered probiotic claim was typed `new_method`,
+  novelty 5, and the covered sub-claim was never named.
+- **D. Importance and falsifiable shapes missed.** Prevalence
+  importance （患病率 27.5%、每年新增 300 万例） scored
+  significance 3; a 成功标准 threshold sentence was not accepted
+  as falsifiable; premise phrasings （数据使用协议已签署/算力机时
+  已获批/豁免知情同意/经费已到账） read as assumed. Root cause
+  found while fixing D: the sentence splitter cut `27.5%` at the
+  decimal point, fragmenting the quantified cost sentence.
+- **E. p-value conflicts missed.** S1 (p=0.01, 显著优于） vs S2
+  （差异无统计学意义， p=0.23) registered no conflict; the
+  resolution basis was a template sentence with no sample-size
+  reasoning. The gap cue `remains` also excluded a legitimate
+  covering sentence ("the improvement remains significant").
+- **F. Bold / Topic-N markers mined zero topics.** `**T1 …**` and
+  `Topic 2:` candidate markers produced topics=0 and an empty
+  deliverable with verify PASS.
+
+### v4 changes (in-artifact hardening only)
+
+1. **Topic mining**: explicit markers first (`### T1`, `**T1**`,
+   `Topic 2:`, 选题一：, nested case.json containers); numbered
+   items are a fallback only when a file has no explicit markers,
+   and an explicit topic's body no longer stops at numbered
+   lines. Marker lines are stripped before sharpening/delta
+   drafting.
+2. **Record mining**: section-aware (records under literature
+   sections mined regardless of heading keywords; the section
+   heading + protocol intro is not itself a record);
+   author-year headings; literature-table rows as individual
+   records; BibTeX entries; a record absorbs its deeper-level
+   subheading chunks. Decimal points no longer split sentences.
+3. **Per-claim novelty**: every distinct innovation claim is
+   judged (covered/possible/clear with source id + year +
+   containment + covering sentence) in `delta_claims`. Claim
+   scaffolding is stripped before containment (case C's covered
+   claim: 0.4643 → 1.0); a small synonym fold (prediction→
+   predict) and predict/classify+method weak-claim tier close
+   rewording evasions. New type `data_innovation`. All claims
+   covered → abandon; **mixed coverage** → revise naming the
+   covered claim, novelty capped at 3; an agent re-scope via
+   fill `delta_statement` marks dropped covered claims
+   `superseded_by_agent` and clears the mixed flag. Negated
+   sentences are never claims. Gap cues tightened (`remains`
+   alone no longer excludes a covering sentence).
+4. **Sharpening/value/premises**: success-criterion falsifiable
+   shape （成功标准/判定标准 + threshold); prevalence/burden cost
+   cues with `significance_basis` stating which sentences carry
+   the score; beneficiaries prefer need/benefit semantics over a
+   bare population mention; premise cue broadening （已签署/已
+   入库/机时已获批/豁免知情同意/经费已到账 and matching
+   contradictions), specificity rules untouched.
+5. **Conflicts/gaps/scope**: p-value polarity (p<0.05 vs p>0.05,
+   无统计学意义）; resolution basis follows the larger-n source
+   with n and year stated (case E: S1 n=3000 over S2 n=200);
+   gap cues add 未见报道/证据不足； databases/queries/screening
+   patterns broadened （检索到/纳入文献 N 篇， people-unit guard
+   kept).
+6. **Boundary/reasons/milestones/chain**: boundary similarity is
+   now Dice (symmetric) with cross-record incomparability notes;
+   advance reasons cite EV decomposition + significance basis +
+   distinct dimensions, EV-revise reasons name the driving risk,
+   missing-premise reasons name the unblock verification; M1
+   lists the assumed premises, M2 cites the closest source's
+   evaluation sentence; evidence-chain premise entries carry the
+   located `source_file`, novelty entries carry boundary and
+   per-claim verdicts. Reason language follows the majority
+   script of the topic text.
+7. **Verify**: +2 gates (22 total) — decisions recompute from
+   the evidence fields under the rule order, and per-claim
+   coverage is present with mixed topics revised.
+
+### Retest (real runs)
+
+- Adversarial A–F: A 1 topic advance EV 2.88 (was 2 topics,
+  revise); B records=4, duplicate covered by Zhang (2023)
+  containment 1.0 → abandon; C `data_innovation`, mixed revise
+  novelty 3 EV 0.0591 with the S1-2023 covered claim named, and
+  the fill re-scope supersedes it; D gaps closed, significance
+  5, advance (sig-5 pricing, EV 3.1533); E conflict S1↔S2
+  registered with n=3000-over-200 basis, topic abandon; F 2
+  topics, dynamic advance, static duplicate abandon.
+- **No-mis-kill / sample invariance vs the v3 script**: bundled
+  sample decisions, novelty, significance, feasibility, EV,
+  ranking and portfolio are item-for-item identical (1/1/4, T1
+  EV 3.1533, selected [T1]); only scaffold-stripped containment
+  values move (T2 0.9091 → 1.0, T1 0.1538 → 0.1667), no verdict
+  changes. The v3 adversarial cases inside the suite (adv-zh,
+  adv-en, ZH e2e, negation, premise specificity) all still
+  pass.
+- `sample/selftest.py`: 105 assertions, ALL PASS (97 kept, 8 v4
+  regressions added: A–F, fill re-scope, synonym unit).
+- Acceptance matrix below (clean-directory main path, guard,
+  tamper) re-run after the doc updates; results appended in the
+  v4 acceptance record.
+
+### v4 acceptance record (real runs)
+
+- Clean-directory main path (absolute-path SKILL.md command,
+  fresh output/work dirs): exit 0, SELF_CHECK PASS (22 gates);
+  contract fields all present, only the planted
+  `journal_submission_id` null and listed, case_id consistent
+  between result.json and report.json, disposition 1/1/4.
+- Misdirected-directory guard: `--case /nonexistent/case.json`
+  into the good output dir → refused, exit 2, `result.json` md5
+  unchanged (ed59c942… before and after).
+- Tamper: `result.json` EV edited to 99.99 → verify FAILs the
+  result-EV cross-check naming T1, exit 1; `report.json` T1
+  decision flipped to abandon → verify FAILs the new
+  decision-rule recompute gate (advance != abandon) plus the
+  selection/count cross-checks; restored artifacts PASS.

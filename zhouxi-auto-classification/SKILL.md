@@ -55,15 +55,22 @@ the same way. A refusal means re-check `--input-dir`, not re-run blindly.
    keywords) blended with its inclusion phrases; and a negative centroid
    from its exclusion phrases and negative examples. An item's score is
    `cosine(item, positive) − 0.5·cosine(item, negative)` plus a small
-   support-phrase bonus. Classification runs in two passes: items the
-   first pass files confidently (score ≥ 0.40) strengthen their
-   prototypes (pseudo-relevance feedback), then every item is rescored.
-   Tokens are lightly stemmed and expanded through a synonym layer
-   (submersible→underwater vehicle, ocean floor→seabed, AUV→autonomous
-   underwater vehicle, plus batch-derived parenthetical abbreviations),
-   so paraphrased topics reach their prototype; an inclusion phrase
-   reached only through that expansion counts as synonym support and is
-   recorded as such. Three guards keep the centroid honest:
+   bonus for directly matched (verbatim, word-boundary) support phrases
+   only. Classification is a single pass over the item's direct content
+   tokens — no stemming, no synonym expansion, and no feedback rescoring
+   inside the score, so the same batch always produces the same scores.
+   A synonym/abbreviation layer (submersible→underwater vehicle, ocean
+   floor→seabed, AUV→autonomous underwater vehicle, plus batch-derived
+   parenthetical abbreviations) runs as annotation only: an inclusion
+   phrase reached only through paraphrase is recorded as
+   `synonym_support_phrases` review evidence (and named in the
+   boundary note when it belongs to the runner-up), but it adds no
+   score — a paraphrased filing is surfaced for your review decision
+   instead of being silently flipped. Every conclusion also carries a
+   `confidence_basis` mechanically derived from its score table (score
+   decomposition, margin vs the published gates, support/veto counts;
+   for rejections, the best live score vs the reach threshold). Three
+   guards keep the centroid honest:
    - **Negation-aware vetoes**: an exclusion phrase vetoes its category
      only when it occurs outside a negation window ("not a battery
      system", "without batteries", 不是/排除…); inclusion phrases found
@@ -80,13 +87,16 @@ the same way. A refusal means re-check `--input-dir`, not re-run blindly.
      prototype as `classified_low_confidence` — a final conclusion with
      reasons, never a pending bucket.
    - **Tags**: every classified item also carries up to 8 tags derived
-     from the item itself — its keywords field, the inclusion phrases it
-     matched (directly or via synonyms), and its top discriminating
-     terms — each typed by facet (research object / method / material),
-     synonym-merged to a canonical form, and anchored to a verbatim
-     sentence quote. The taxonomy tree aggregates each category's tag
-     vocabulary with counts, so granularity is controlled and the
-     vocabulary cannot explode.
+     from the item itself — its keywords field and the inclusion phrases
+     it directly matched (verbatim) for its labels — each typed by facet
+     (research object / method / material), synonym-merged to a canonical
+     form, and anchored to a verbatim sentence quote that actually
+     carries the tag (a tag whose quote does not carry it is dropped,
+     never shipped). Synonym-reached phrases and single discriminating
+     terms are not tagged; synonym reach stays visible as annotation.
+     The taxonomy tree aggregates each category's tag vocabulary with
+     counts, so granularity is controlled and the vocabulary cannot
+     explode.
 3. **Placement planning.** Every item ends with exactly one final
    conclusion: `classified`, `classified_low_confidence`,
    `rejected_insufficient_evidence`, or `rejected_by_review`. Filed items
@@ -95,10 +105,16 @@ the same way. A refusal means re-check `--input-dir`, not re-run blindly.
    `surname-year-title-slug.ext` (surnames handle `Smith, John`,
    `John Smith`, pinyin family-first `Li Wei`, and CJK names `李 伟`/`李伟`
    → 李）; missing authors/years degrade honestly
-   (`unknown-author-unknown-year-…`), never invented — a year present
-   only in the filename (`li2021_survey.txt`) fills the gap with its
-   provenance named. Duplicates and
-   versions cluster by SHA-256 → DOI → normalized title+author; the
+   (`unknown-author-unknown-year-…`), never invented — a year-like token
+   present only in the filename (`li2021_survey.txt`) is recorded as
+   `filename_year_candidate` in metadata and the naming basis but is
+   not adopted as the publication year (adopt it via a sourced
+   metadata correction if the materials support it). Every placement
+   carries a `naming_basis` (surname rule, year provenance, slug
+   source). Duplicates and
+   versions cluster by SHA-256 → DOI → normalized title+author, each
+   link carrying its shared-evidence value (hash prefix / DOI /
+   normalized title) plus a per-cluster `dedup_summary`; the
    canonical member (published over preprint among filed members, valid DOI preferred, with the
    choice explained in `canonical_basis`) stays
    filed, exact duplicates archive to `_archive/duplicates/<cluster>/`,
@@ -187,10 +203,14 @@ is unfilled, low-confidence, rejected, or in conflict; otherwise `partial`
 with `missing` naming every limit), and every output_contract field filled
 semantically from the generated facts (taxonomy tree with per-category
 tag vocabulary, inventory,
-classification with evidence anchors, faceted tags, boundary notes and
-full score tables, placement
-plan with per-item SHA-256 before/after and rollback inverse, duplicates/versions, conflicts, search results, index,
-uncertainties, change log, prototypes, metadata with year provenance, file
+classification with verified sentence-level evidence anchors, faceted
+tags, boundary notes, confidence bases and full score tables (veto
+notes, negated/synonym-annotation phrases, contributing terms),
+placement
+plan with per-item SHA-256 before/after, naming basis and rollback
+inverse, duplicates/versions with per-link dedup evidence, conflicts, search results, index,
+uncertainties, change log, prototypes, metadata with year provenance
+and per-item missing-field lists, file
 types, permissions, tags). The three required blocks are assembled from the
 same facts: 资料结果/deliverable = classification + placement + versions +
 index; 操作证据/operation_evidence = inventory hashes + manifest +
@@ -253,7 +273,7 @@ is consulted — only genuine library-search questions are recovered
 (questions under a search heading, or in "Which items discuss …?" form;
 instructional questions in the task text never become search no-hits),
 and a fenced JSON block must carry usable categories to be adopted. Thresholds (centroid merge 0.18,
-confidence gates, negative weight 0.5, multi-label 60% rule, feedback
-gate 0.40) are fixed in
-the script and published in every score table. Sample: `sample/case.json`
+confidence gates, negative weight 0.5, multi-label 60% rule, rejection
+reach 0.02) are fixed in
+the script and published in every score table and confidence basis. Sample: `sample/case.json`
 + `sample/input/`; truth suite: `sample/selftest.py` (see `self-test.md`).

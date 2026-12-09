@@ -47,14 +47,22 @@ def stem(w):
             return w[: -len(suf)] + ("y" if suf == "ies" else "")
     return w
 
+SYN = {"prediction": "predict", "predictive": "predict", "forecast": "predict",
+       "estimation": "estimate", "improvement": "improve", "enhance": "improve",
+       "enhancement": "improve", "detection": "detect", "classification": "classify",
+       "screening": "screen", "utilization": "use", "utilisation": "use"}
+
 def latin_tokens(text):
     """Word-boundary latin tokens (substring traps cannot fire: 'art'
-    never matches inside 'part', 'ai' never inside 'said')."""
+    never matches inside 'part', 'ai' never inside 'said'). A small
+    synonym map folds common research-verb variants (prediction ->
+    predict) so a reworded duplicate cannot evade coverage on a
+    morphological technicality alone."""
     out = []
     for m in re.finditer(r"[A-Za-z][A-Za-z0-9\-]*", text or ""):
         w = m.group(0).lower().strip("-")
         if len(w) >= 2 and w not in STOP and stem(w) not in STOP:
-            out.append(stem(w))
+            out.append(SYN.get(stem(w), stem(w)))
     return out
 
 def cjk_bigrams(text):
@@ -77,8 +85,11 @@ def containment(needle, hay):
     return len(needle & hay) / len(needle)
 
 def split_sentences(text):
-    parts = re.split(r"(?<=[。！？；.!?;])\s*|\n+", text or "")
-    return [p.strip() for p in parts if p and len(p.strip()) >= 4]
+    # a decimal point between digits (27.5%, p=0.03) is not a
+    # sentence boundary; protect it before splitting
+    protected = re.sub(r"(\d)\.(\d)", lambda m: m.group(1) + "\x00" + m.group(2), text or "")
+    parts = re.split(r"(?<=[。！？；.!?;])\s*|\n+", protected)
+    return [p.replace("\x00", ".").strip() for p in parts if p and len(p.strip()) >= 4]
 
 def has_negation(sentence):
     s = (sentence or "").lower()
@@ -253,15 +264,22 @@ def best_sentence(sentences, cues):
             best, best_score = s, sc
     return best if best_score > 0 else ""
 
+def _heading_level(line):
+    m = re.match(r"(#{1,4})\s", line or "")
+    return len(m.group(1)) if m else 99
+
 def mine_records(texts):
     """Split materials into source records (headed chunks, reference
-    entries, JSON array items, CSV rows)."""
+    entries, JSON array items, CSV rows, literature-table rows,
+    BibTeX entries). Mining is section-aware: records nested under a
+    literature/reference section heading are mined even when their
+    own heading is an author-year line, and a record absorbs its
+    deeper-level subheading chunks (methods/results subsections)
+    instead of losing them."""
     records = []
     for rel, text in texts.items():
-        if rel.endswith("case.json") or rel.endswith("task.md"):
-            # task.md may still carry a reference list; mine refs only
-            if rel.endswith("case.json"):
-                continue
+        if rel.endswith("case.json"):
+            continue
         if rel.endswith(".json"):
             try:
                 obj = json.loads(text)
@@ -285,26 +303,84 @@ def mine_records(texts):
             except Exception:
                 pass
             continue
-        # headed chunks / reference entries
+        # BibTeX entries are records wherever they appear
+        for m in re.finditer(r"@\w+\s*\{[^@]*?\n\}", text, re.S):
+            entry = m.group(0)
+            title = re.search(r"title\s*=\s*[\{\"]([^}\"]+)", entry, re.I)
+            year = re.search(r"year\s*=\s*[\{\"']?(\d{4})", entry, re.I)
+            body = (title.group(1) if title else "bibtex record") + (f" ({year.group(1)})" if year else "") + "\n" + re.sub(r"\s+", " ", entry)
+            if len(body) >= 40:
+                records.append((rel, body))
+        # literature-table rows: | S3 | Wang 2024 | method | result |
+        table_bodies = []
+        for ln in text.splitlines():
+            ln = ln.strip()
+            if not (ln.startswith("|") and ln.endswith("|")):
+                continue
+            cells = [c.strip() for c in ln.strip("|").split("|")]
+            if len(cells) < 3 or all(set(c) <= set("-: ") for c in cells):
+                continue
+            joined = " ".join(cells)
+            if re.search(r"(编号|作者|年份|方法|结果|title|author|year|method|result)", joined, re.I) and not years_in(joined):
+                continue  # header row
+            if years_in(joined) or re.match(r"S\d+\b", cells[0]):
+                table_bodies.append(joined)
         chunks = re.split(r"\n(?=#{1,4}\s)|\n(?=\[\d+\]\s*[A-Z\u4e00-\u9fff])", text)
+        section_is_source = False
+        merged = []
         for ch in chunks:
             ch = ch.strip()
+            if len(ch) < 10 and not ch.startswith("#"):
+                continue
+            head = ch.splitlines()[0] if ch.splitlines() else ""
+            lvl = _heading_level(head)
+            if lvl <= 2 and re.search(r"(source|record|文献|参考|prior|已有工作|来源记录|文献综述|纳入文献|references|bibliography)", head, re.I) \
+               and not re.match(r"#{1,4}\s*S\d+\b", head):
+                section_is_source = True
+            elif lvl <= 2 and head.startswith("#"):
+                section_is_source = bool(re.search(r"(source|record|文献|参考|prior|已有工作|来源记录|references|bibliography)", head, re.I))
+            is_rec_head = bool(re.match(r"\[\d+\]", head) or re.match(r"#{1,4}\s*S\d+\b", head)
+                               or (head.startswith("#") and years_in(head) and section_is_source))
+            if merged and merged[-1][3] and not is_rec_head and lvl > merged[-1][1] and head.startswith("#") \
+               and not re.match(r"#{1,4}\s*T\d+\b", head):
+                # deeper subheading of the previous record: absorb
+                merged[-1] = (merged[-1][0] + "\n" + ch, merged[-1][1], merged[-1][2], True)
+                continue
+            merged.append((ch, lvl, section_is_source, is_rec_head))
+        for ch, lvl, in_src_section, _rh in merged:
             if len(ch) < 40:
                 continue
             head = ch.splitlines()[0] if ch.splitlines() else ""
-            if rel.endswith("task.md"):
+            if rel.endswith("task.md") and not in_src_section:
                 if not (re.match(r"\[\d+\]", head) or re.match(r"#{1,4}\s*S\d+\b", head)
-                        or re.search(r"(source|record|文献|参考|prior|已有工作|来源记录)", head, re.I)):
+                        or re.search(r"(source|record|文献|参考|prior|已有工作|来源记录)", head, re.I)
+                        or (head.startswith("#") and years_in(head))):
                     continue
-            if re.match(r"#{1,4}\s*T\d+\b", head) or re.search(r"(candidate topics|选题|候选选题)", head, re.I):
+            # a chunk that is a literature table yields one record per
+            # row (below), not one blob record for the whole table
+            _trows = [ln for ln in ch.splitlines() if ln.strip().startswith("|") and years_in(ln)]
+            if len(_trows) >= 2:
+                continue
+            if re.match(r"#{1,4}\s*T\d+\b", head) or re.search(r"(candidate topics|候选选题)", head, re.I):
                 continue
             if re.search(r"(candidate|proposal|选题|候选|方案|task|任务说明)", head, re.I) and \
                not re.search(r"(source|record|文献|参考|prior)", head, re.I):
                 continue
+            if lvl <= 2 and re.search(r"(source records|文献记录|来源记录|references|bibliography|文献综述|纳入文献)", head, re.I) \
+               and not (re.match(r"\[\d+\]", head) or re.match(r"#{1,4}\s*S\d+\b", head)):
+                continue  # the section heading + protocol intro, not a record
             sents = split_sentences(ch)
             dims = sum(1 for cues in DIM_CUES.values() if best_sentence(sents, cues))
-            if dims >= 3 or re.match(r"\[\d+\]", head) or re.match(r"#{1,4}\s*S\d+\b", head):
+            author_year = bool(head.startswith("#") and years_in(head) and re.search(r"[A-Za-z\u4e00-\u9fff]", head))
+            if dims >= 3 or re.match(r"\[\d+\]", head) or re.match(r"#{1,4}\s*S\d+\b", head) \
+               or (in_src_section and (dims >= 2 or author_year)) or (author_year and dims >= 2):
                 records.append((rel, ch))
+        for tb in table_bodies:
+            # skip a table row already covered by a headed chunk record
+            tt = token_set(tb)
+            if any(containment(tt, token_set(b)) > 0.8 for _r, b in records if _r == rel):
+                continue
+            records.append((rel, tb))
     return [build_record(i, rel, body) for i, (rel, body) in enumerate(records, 1)]
 
 def build_record(i, rel, body):
@@ -346,16 +422,18 @@ def mine_case_records(case, existing):
     return out
 
 CN_NUM = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
-def mine_topics(case, texts):
-    topics = []
-    def add(tid, title, body):
-        body = (body or "").strip()
-        if not body and not title:
-            return
-        topics.append({"id": tid, "title": (title or body[:60]).strip(), "body": body or title})
-    for key in ("topics", "candidates", "candidate_topics", "proposals", "选题", "候选选题", "research_topics",
-                "research_idea", "idea", "proposal", "topic", "选题构想", "研究构想", "课题构想"):
-        v = case.get(key)
+TOPIC_KEYS = ("topics", "candidates", "candidate_topics", "proposals", "选题", "候选选题", "research_topics",
+              "research_idea", "idea", "proposal", "topic", "选题构想", "研究构想", "课题构想")
+EXPLICIT_MARKER = re.compile(
+    r"^#{1,4}\s*T\d+\b|^#{1,4}\s*(?:选题|候选|方案|Topic|Candidate|Proposal)\s*(?:[一二三四五六七八九十]|\d+)\s*[:：]"
+    r"|^(?:选题|候选|方案)\s*(?:[一二三四五六七八九十]|\d+)\s*[:：]"
+    r"|^\*{0,2}T\d+\b[^\n]*\*{0,2}\s*$"
+    r"|^(?:Topic|Candidate|Proposal)\s*\d+\s*[:：]", re.I)
+NUMBERED_ITEM = re.compile(r"(?:\d{1,2}[.、)]|[(（]\d{1,2}[)）]|[一二三四五六七八九十]、)\s*\S")
+
+def _topics_from_container(cont, topics, add):
+    for key in TOPIC_KEYS:
+        v = cont.get(key)
         if isinstance(v, list):
             for i, it in enumerate(v, 1):
                 if isinstance(it, dict):
@@ -369,41 +447,65 @@ def mine_topics(case, texts):
                     val if isinstance(val, str) else json.dumps(val, ensure_ascii=False))
         elif isinstance(v, str) and len(v.strip()) >= 40:
             add(f"T{len(topics)+1}", v.strip()[:60], v)
+
+def mine_topics(case, texts):
+    topics = []
+    def add(tid, title, body):
+        body = (body or "").strip()
+        if not body and not title:
+            return
+        topics.append({"id": tid, "title": (title or body[:60]).strip(), "body": body or title})
+    containers = [case] + [v for v in case.values() if isinstance(v, dict)]
+    for cont in containers:
+        _topics_from_container(cont, topics, add)
+        if topics:
+            break
     if topics:
         return topics
-    # mine from materials: headings / numbered / Chinese-numeral items
+    # mine from materials, explicit markers first: numbered research
+    # steps inside an explicit topic's body are content, never topics
     for rel, text in texts.items():
         if rel.endswith("case.json"):
             continue
         lines = text.splitlines()
+        file_topics = []
         i = 0
         while i < len(lines):
             ln = lines[i].strip()
-            m = re.match(r"#{1,4}\s*(?:选题|候选|方案|Topic|Candidate|Proposal)?\s*([A-Z]?\d+|[一二三四五六七八九十])?\s*[:：.\-]?\s*(.+)", ln, re.I)
-            is_head = ln.startswith("#") and (re.match(r"#{1,4}\s*T\d+\b", ln)
-                                              or re.search(r"(选题|候选|方案|topic|candidate|proposal)\s*([一二三四五六七八九十]|\d+)\s*[:：]", ln, re.I)
-                                              or re.search(r"#{1,4}\s*(选题|候选|方案)\s*[:：]\s*\S", ln))
-            is_item = re.match(r"(?:选题|候选|方案)\s*([一二三四五六七八九十]|\d+)\s*[:：]", ln) or \
-                re.match(r"(?:\d{1,2}[.、)]|[(（]\d{1,2}[)）]|[一二三四五六七八九十]、)\s*\S", ln)
-            if is_head or is_item:
-                title = re.sub(r"^#{1,4}\s*", "", ln)
-                title = re.sub(r"^(选题|候选|方案)\s*([一二三四五六七八九十]|\d+)\s*[:：]\s*", "", title)
+            if EXPLICIT_MARKER.search(ln):
+                title = re.sub(r"^#{1,4}\s*", "", ln).strip("* ")
+                title = re.sub(r"^(选题|候选|方案|Topic|Candidate|Proposal)\s*([一二三四五六七八九十]|\d+)\s*[:：]\s*", "", title, flags=re.I)
                 body_lines = [ln]
                 j = i + 1
-                while j < len(lines) and not re.match(r"#{1,4}\s", lines[j].strip()) and \
-                      not re.match(r"(?:选题|候选|方案)\s*([一二三四五六七八九十]|\d+)\s*[:：]", lines[j].strip()) and \
-                      not re.match(r"(?:\d{1,2}[.、)]|[(（]\d{1,2}[)）]|[一二三四五六七八九十]、)\s*\S", lines[j].strip()):
+                while j < len(lines) and not EXPLICIT_MARKER.search(lines[j].strip()) \
+                      and not re.match(r"#{1,4}\s", lines[j].strip()):
                     body_lines.append(lines[j]); j += 1
-                tid = f"T{len(topics)+1}"
+                tid = f"T{len(topics)+len(file_topics)+1}"
                 mm = re.search(r"\b(T\d+)\b", ln)
                 if mm:
                     tid = mm.group(1)
+                file_topics.append((tid, title, "\n".join(body_lines)))
+                i = j
+                continue
+            i += 1
+        if file_topics:
+            for tid, title, body in file_topics:
+                add(tid, title, body)
+            continue
+        # fallback: bare numbered items, only when the file carries no
+        # explicit topic markers at all
+        i = 0
+        while i < len(lines):
+            ln = lines[i].strip()
+            if NUMBERED_ITEM.match(ln):
+                body_lines = [ln]
+                j = i + 1
+                while j < len(lines) and not NUMBERED_ITEM.match(lines[j].strip()) \
+                      and not re.match(r"#{1,4}\s", lines[j].strip()):
+                    body_lines.append(lines[j]); j += 1
                 body_text = "\n".join(body_lines)
-                numbered_only = not (is_head or re.match(r"(?:选题|候选|方案)", ln))
-                if numbered_only and len(body_text) < 80:
-                    i = j
-                    continue
-                add(tid, title, body_text)
+                if len(body_text) >= 80:
+                    add(f"T{len(topics)+1}", re.sub(r"^(?:\d{1,2}[.、)]|[(（]\d{1,2}[)）]|[一二三四五六七八九十]、)\s*", "", ln), body_text)
                 i = j
                 continue
             i += 1
@@ -420,30 +522,37 @@ def mine_topics(case, texts):
 SHARP_CUES = {
     "object": ["object", "population", "cohort", "samples of", "研究对象", "对象是", "对象为", "样本为", "针对",
                "招募", "纳入", "为研究对象", "patients with", "patients", "inpatients", "recruit", "enroll", "participants",
-               "screen", "筛选", "研究", "study", "investigate", "candidates"],
+               "screen", "筛选", "研究人群", "受试者", "研究", "study", "investigate", "candidates"],
     "variables": ["variable", "outcome", "endpoint", "measure", "变量", "结局", "指标为", "指标", "测量", "predict", "预测",
-                  "评分", "变化", "为结局", "为指标", "主要结局", "outcome is", "measured by"],
+                  "评分", "变化", "为结局", "为指标", "主要结局", "outcome is", "measured by",
+                  "主要终点", "次要终点", "primary endpoint", "因变量", "自变量", "观察指标", "达标率"],
     "baseline": ["baseline", "compare against", "compared with", "versus", "vs.", "基线", "对照", "相比", "比较对象",
-                 "对照组", "安慰剂", "比较", "compare", "against the", "与既往", "现有方法", "standard"],
+                 "对照组", "安慰剂", "比较", "compare", "against the", "与既往", "现有方法", "standard",
+                 "参照组", "常规治疗", "常规随访", "usual care", "standard care", "现行方法"],
     "falsifiable": ["fails if", "falsif", "reject if", "below", "at least", "可证伪", "失败条件", "若未", "不低于", "至少",
-                    "不成立", "无效", "则假设", "若", "如果", "p≥", "p>", "效应量", "差异小于", "低于"],
+                    "不成立", "无效", "则假设", "若", "如果", "p≥", "p>", "效应量", "差异小于", "低于",
+                    "成功标准", "判定标准", "预设阈值", "判定为失败", "success criterion", "counts as failure"],
 }
 DELTA_CUES = ["novel", "new method", "new approach", "first to", "unlike existing", "propose a",
               "创新", "新方法", "首次", "区别于", "不同于", "增量", "提出一种", "提出新的",
               "区别在于", "不同之处", "与既往", "与以往", "率先", "填补", "尚无研究", "未见报道",
               "新理论", "新机制", "新设计", "core difference", "whereas existing", "unlike",
-              "应用", "引入", "移植", "推广", "apply", "introduce", "transfer"]
+              "应用", "引入", "移植", "推广", "apply", "introduce", "transfer",
+              "提出", "拟采用", "构建", "建立", "开发", "设计", "develop", "design", "establish", "propose"]
 TRANSFER_CUES = ["应用到", "应用于", "应用至", "引入到", "引入", "移植到", "移植", "推广到", "推广至",
                  "迁移到", "迁移至", "场景迁移", "apply", "transfer", "introduce"]
 VALUE_CUES = {
     "beneficiaries": ["patients", "clinicians", "users", "engineers", "farmers", "benefit", "受益", "患者", "用户", "工程师", "农户", "临床",
-                      "医生", "人群", "医院", "planners", "operators", "need", "缺乏", "需要"],
-    "cost": ["cost", "burden", "loss", "waste", "误诊", "成本", "损失", "负担", "浪费", "效率低", "无法指导", "无法", "空白"],
+                      "医生", "人群", "医院", "planners", "operators", "need", "缺乏", "需要", "急需", "基层"],
+    "cost": ["cost", "burden", "loss", "waste", "误诊", "成本", "损失", "负担", "浪费", "效率低", "无法指导", "无法", "空白",
+             "患病率", "发病率", "死亡率", "每年新增", "疾病负担", "未满足需求", "prevalence", "incidence", "mortality",
+             "unmet need", "affects", "每年约", "高发"],
     "change": ["would enable", "would allow", "improve", "reduce", "可实现", "将使", "降低", "提高", "改善", "指导", "预测工具"],
 }
 
 def draft_topic(topic, records, constraint_sents, other_premise_tokens=None):
-    body_wo_head = "\n".join(ln for ln in topic["body"].splitlines() if not ln.strip().startswith("#"))
+    body_wo_head = "\n".join(ln for ln in topic["body"].splitlines()
+                             if not ln.strip().startswith("#") and not EXPLICIT_MARKER.search(ln.strip()))
     sents = split_sentences(body_wo_head)
     sharp = {}
     for f, cues in SHARP_CUES.items():
@@ -454,9 +563,11 @@ def draft_topic(topic, records, constraint_sents, other_premise_tokens=None):
             # a falsifiable condition needs a conditional or an explicit
             # threshold/failure shape; a bare "若" in a methods sentence
             # is not one
-            cond = re.search(r"(若|如果|fails if|if\b|reject if)", s, re.I)
-            failshape = re.search(r"(不成立|无效|失败|fails|reject|below|低于|小于|不显著|未达|at least|不低于|至少|≥|≤|p\s*[<>≥])", s, re.I)
-            if not (cond and failshape) and not re.search(r"(可证伪|falsif|失败条件)", s, re.I):
+            cond = re.search(r"(若|如果|fails if|if\b|reject if|当.+时)", s, re.I)
+            failshape = re.search(r"(不成立|无效|失败|fails|reject|below|低于|小于|不显著|未达|at least|不低于|至少|≥|≤|p\s*[<>≥]|高于|优于|达到)", s, re.I)
+            criterion = re.search(r"(成功标准|判定标准|预设阈值|判定为失败|判定失败|success criterion|counts as failure|would refute|判定标准为)", s, re.I)
+            if not (cond and failshape) and not (criterion and re.search(r"\d|显著|高于|低于|优于|达到", s)) \
+               and not re.search(r"(可证伪|falsif|失败条件)", s, re.I):
                 s = ""
         if f in ("object", "variables") and s and len(s) < 8:
             s = ""
@@ -466,6 +577,11 @@ def draft_topic(topic, records, constraint_sents, other_premise_tokens=None):
     STRONG_DELTA = ["首次", "新方法", "新理论", "新机制", "区别于", "不同于", "区别在于", "提出一种", "提出新的",
                     "novel", "first to", "unlike", "core difference", "new method", "new approach"]
     cands = [(i, s) for i, s in enumerate(sents) if cue_hit(s, DELTA_CUES)]
+    _WEAK2 = ["predict", "预测", "classify", "分类", "detect", "识别", "forecast", "估计"]
+    _METHOD_CO = ["模型", "算法", "方法", "采用", "使用", "基于", "model", "using", "based", "method", "algorithm", "boosting", "框架"]
+    for _i2, _s2 in enumerate(sents):
+        if (_i2, _s2) not in cands and cue_hit(_s2, _WEAK2) and cue_hit(_s2, _METHOD_CO):
+            cands.append((_i2, _s2))
     ordered = [c for c in cands if cue_hit(c[1], STRONG_DELTA)] + [c for c in cands if not cue_hit(c[1], STRONG_DELTA)]
     for idx, s in ordered:
         if has_negation(s):
@@ -480,13 +596,24 @@ def draft_topic(topic, records, constraint_sents, other_premise_tokens=None):
     if not delta_sent and not delta_negated:
         cand = [s for s in sents if s not in sharp.values() and len(s) > 20]
         delta_sent = max(cand, key=len) if cand else ""
-    # novelty: containment of delta tokens in source sentences
-    dtok = token_set(delta_sent) - GENERIC
+    # novelty: containment of delta tokens in source sentences.
+    # Claim scaffolding ("同时我们提出采用…作为干预子研究", "we propose
+    # using...") is stripped from the needle first: framing tokens
+    # must not dilute a covered core below the coverage threshold.
+    _SCAF_CHARS = set("同时我们提出采用作为干预子研究本课题拟计划旨在通过进行开展的了方法")
+    _SCAF_LATIN = {"propose", "using", "use", "via", "approach", "proposed", "present", "introduce"}
+    def _core_tokens(sent):
+        toks = token_set(sent) - GENERIC
+        return {t for t in toks if not (len(t) == 2 and CJK.match(t[0]) and (t[0] in _SCAF_CHARS or t[1] in _SCAF_CHARS))
+                and t not in _SCAF_LATIN}
+    dtok = _core_tokens(delta_sent) or (token_set(delta_sent) - GENERIC)
     dpara = para_token_set(delta_sent) - GENERIC
     closest = []
     for r in records:
         best_c, best_s, best_p = 0.0, "", 0.0
-        GAP_CUES = ["future work", "remains", "open question", "limitation", "未来工作", "仍属空白", "尚待", "仍未", "空白", "局限", "无法确定", "should model", "应采用"]
+        GAP_CUES = ["future work", "remains unknown", "remains unclear", "remains unaddressed", "remains an open",
+                    "open question", "limitation", "未来工作", "仍属空白", "尚待", "仍未解决", "空白", "局限", "无法确定",
+                    "should model", "应采用", "尚无研究", "未见报道", "缺乏证据", "证据不足", "仍属未知"]
         cover_sents = [s for s in r["sentences"] if not cue_hit(s, GAP_CUES)]
         for s in cover_sents:
             c = containment(dtok, token_set(s))
@@ -508,27 +635,89 @@ def draft_topic(topic, records, constraint_sents, other_premise_tokens=None):
     covered = bool(closest and closest[0]["delta_containment"] >= 0.60)
     possible = bool(closest and not covered and
                     (closest[0]["delta_containment"] >= 0.45 or closest[0]["para_containment"] >= 0.50))
+    # per-claim coverage: every distinct innovation claim in the topic
+    # is judged against the closest work, not only the primary delta.
+    # A topic bundling one covered claim with one novel claim is
+    # "mixed": the covered claim must be named and re-scoped, neither
+    # silently abandoned as a whole nor priced as fully novel.
+    GAP_CUES_ALL = ["future work", "remains unknown", "remains unclear", "remains unaddressed", "remains an open",
+                    "open question", "limitation", "未来工作", "仍属空白", "尚待", "仍未解决", "空白", "局限", "无法确定",
+                    "should model", "应采用", "尚无研究", "未见报道", "缺乏证据", "证据不足", "仍属未知"]
+    def _claim_type(sent):
+        if cue_hit(sent, ["new question", "新问题", "首次提出问题"]):
+            return "new_question"
+        if cue_hit(sent, ["首次建立", "首次构建", "新建", "建立多中心", "建立数据库", "建立队列", "建立样本库",
+                          "new dataset", "new database", "first cohort", "establish a", "建立.*数据库", "建立.*队列"]) or \
+           (cue_hit(sent, ["数据库", "数据集", "样本库", "队列", "database", "dataset", "cohort", "registry"]) and
+            cue_hit(sent, ["首次", "新建", "建立", "构建", "填补", "first", "new", "establish"])):
+            return "data_innovation"
+        if cue_hit(sent, TRANSFER_CUES):
+            return "scenario_transfer"
+        if cue_hit(sent, ["combine", "结合", "组合", "融合"]):
+            return "new_combination"
+        if cue_hit(sent, ["revise", "contradict", "修正", "推翻", "质疑"]):
+            return "conclusion_revision"
+        return "new_method"
+    claims = []
+    seen_claim_toks = []
+    for _i, _sent in ordered:
+        if has_negation(_sent):
+            continue
+        _toks = _core_tokens(_sent) or (token_set(_sent) - GENERIC)
+        if any(containment(_toks, _st) > 0.8 for _st in seen_claim_toks):
+            continue
+        seen_claim_toks.append(_toks)
+        _best = {"source_id": None, "year": None, "containment": 0.0, "para": 0.0, "sentence": ""}
+        for r in records:
+            _cs = [x for x in r["sentences"] if not cue_hit(x, GAP_CUES_ALL)]
+            for x in _cs:
+                _c = containment(_toks, token_set(x))
+                if _c > _best["containment"]:
+                    _best = {"source_id": r["id"], "year": r["year"], "containment": round(_c, 4),
+                             "para": _best["para"], "sentence": x}
+                _best["para"] = max(_best["para"], round(containment(para_token_set(_sent) - GENERIC, para_token_set(x)), 4))
+            for _k in range(len(_cs) - 1):
+                _pair = _cs[_k] + " " + _cs[_k + 1]
+                _c = containment(_toks, token_set(_pair))
+                if _c > _best["containment"]:
+                    _best = {"source_id": r["id"], "year": r["year"], "containment": round(_c, 4),
+                             "para": _best["para"], "sentence": _pair}
+        _verdict = "covered" if _best["containment"] >= 0.60 else \
+            "possible" if (_best["containment"] >= 0.45 or _best["para"] >= 0.50) else "clear"
+        claims.append({"claim": _sent, "claim_type": _claim_type(_sent), "verdict": _verdict,
+                       "closest_source_id": _best["source_id"], "closest_year": _best["year"],
+                       "containment": _best["containment"], "para_containment": _best["para"],
+                       "covering_sentence": _best["sentence"]})
+        if len(claims) >= 4:
+            break
+    covered_claims = [c for c in claims if c["verdict"] == "covered"]
+    clear_claims = [c for c in claims if c["verdict"] == "clear"]
+    covered_all = bool(claims) and len(covered_claims) == len(claims)
+    mixed_coverage = bool(covered_claims and clear_claims)
+    if claims:
+        covered = covered_all
+        possible = possible or any(c["verdict"] == "possible" for c in claims)
     # delta type: negation claims no delta only when no grounded delta
-    # sentence follows it
+    # sentence follows it; type follows the primary claim
     if (delta_negated and not delta_grounded) or not delta_sent:
         dtype = "none_found"
-    elif covered:
+    elif covered_all:
         dtype = "none_found"
-    elif cue_hit(delta_sent, ["new question", "新问题", "首次提出问题"]):
-        dtype = "new_question"
-    elif cue_hit(delta_sent, TRANSFER_CUES):
-        dtype = "scenario_transfer"
-    elif cue_hit(delta_sent, ["combine", "结合", "组合", "融合"]):
-        dtype = "new_combination"
-    elif cue_hit(delta_sent, ["revise", "contradict", "修正", "推翻", "质疑"]):
-        dtype = "conclusion_revision"
+    elif claims:
+        dtype = claims[0]["claim_type"]
     else:
-        dtype = "new_method"
+        dtype = _claim_type(delta_sent)
     # premises
     premises = draft_premises(topic, sents, constraint_sents, other_premise_tokens or {})
-    # value
+    # value: beneficiaries prefer need/benefit semantics; a bare
+    # population sentence ("研究对象为…患者") is the object, not a
+    # beneficiary case, unless nothing stronger exists
     value = {k: best_sentence(sents, cues) for k, cues in VALUE_CUES.items()}
-    quantified = bool(value["cost"] and re.search(r"\d+(\.\d+)?\s*(%|percent|倍|万|亿|元|美元|hours|小时|天|个月|例|名)", value["cost"]))
+    _strong_ben = ["benefit", "受益", "需要", "缺乏", "急需", "need", "would enable", "可实现", "指导", "operators", "planners"]
+    _ben = best_sentence(sents, _strong_ben)
+    if _ben and cue_hit(_ben, VALUE_CUES["beneficiaries"]):
+        value["beneficiaries"] = _ben
+    quantified = bool(value["cost"] and re.search(r"\d+(\.\d+)?\s*(%|percent|倍|万|亿|元|美元|hours|小时|天|个月|例|名|人次|million|billion)", value["cost"]))
     stated_gap = bool(value["cost"] and cue_hit(value["cost"], ["空白", "无法", "缺乏", "gap", "cannot", "lack"]))
     theory_claim = bool(any(cue_hit(s, ["新理论", "理论创新", "new theory", "theoretical"]) for s in sents))
     # boundary delineation vs the closest prior work, dimension by
@@ -549,15 +738,24 @@ def draft_topic(topic, records, constraint_sents, other_premise_tokens=None):
                 elif not t_sent:
                     verdict, sim = "topic_not_stated", None
                 else:
-                    sim = round(containment(token_set(t_sent) - GENERIC, token_set(s_sent)), 4)
+                    _tt, _st = token_set(t_sent) - GENERIC, token_set(s_sent) - GENERIC
+                    sim = round(2 * len(_tt & _st) / max(len(_tt) + len(_st), 1), 4)
                     verdict = "covered" if sim >= 0.5 else "partially_overlapping" if sim >= 0.25 else "distinct"
+                _reason = ""
+                if not (t_sent and s_sent):
+                    if not s_sent:
+                        _others = [r["id"] for r in records if r["id"] != top["id"] and r["dimensions"].get(dim)]
+                        _reason = "closest source does not report this dimension" + \
+                            (f"; reported by {', '.join(_others)} within scope" if _others else "; no provided record reports it")
+                    else:
+                        _reason = "topic does not state this dimension"
                 boundary.append({"dimension": dim, "topic_statement": t_sent,
                                  "closest_source_id": top["id"], "closest_year": top["year"],
                                  "source_statement": s_sent, "similarity": sim, "verdict": verdict,
                                  "comparable": bool(t_sent and s_sent),
-                                 "incomparability_reason": "" if (t_sent and s_sent) else
-                                 ("closest source does not report this dimension" if not s_sent else "topic does not state this dimension")})
+                                 "incomparability_reason": _reason})
     return {"sharp": sharp, "delta_sentence": delta_sent, "theory_claim": theory_claim, "boundary": boundary,
+            "delta_claims": claims, "mixed_coverage": mixed_coverage, "covered_all": covered_all,
             "delta_negated": bool(delta_negated and not delta_grounded),
             "delta_grounded": delta_grounded,
             "delta_type": dtype, "closest": closest, "covered": covered, "possible_coverage": possible,
@@ -566,26 +764,36 @@ def draft_topic(topic, records, constraint_sents, other_premise_tokens=None):
 PREMISE_DEFS = {
     "data_access": (["data", "dataset", "database", "registry", "数据", "数据集", "数据库", "登记库", "样本库", "样本", "采集", "ehr", "extract", "labs"],
                     ["available", "public", "download", "accessible", "可获取", "公开", "可下载", "已获批",
-                     "已采集", "已收集", "已完成", "已有", "extract is available", "approved", "hold", "access is approved"],
-                    ["not open", "cannot obtain", "unavailable", "no access", "不对外开放", "无法获得", "不可获取", "未获批", "拒绝", "尚未获得", "未开放"]),
-    "compute": (["gpu", "compute", "cluster", "算力", "计算资源", "服务器"],
-                ["available", "allocated", "provided", "可用", "已分配", "提供", "allocation", "approved", "core-hours"],
-                ["unavailable", "no gpu", "insufficient", "无算力", "算力不足", "不可用", "没有gpu", "无gpu"]),
-    "equipment": (["equipment", "instrument", "device", "设备", "仪器", "装置", "合作", "中心", "平台", "vendor"],
-                  ["available", "installed", "可用", "已安装", "具备", "已达成", "已签约", "contract exists"],
-                  ["unavailable", "broken", "no equipment", "设备不可用", "无设备", "损坏", "未达成", "尚未合作", "尚未达成", "未落实", "no vendor", "not been obtained"]),
+                     "已采集", "已收集", "已完成", "已有", "extract is available", "approved", "hold", "access is approved",
+                     "已签署", "协议已签署", "已入库", "已脱敏", "已获得数据", "使用协议", "样本已入库"],
+                    ["not open", "cannot obtain", "unavailable", "no access", "不对外开放", "无法获得", "不可获取", "未获批", "拒绝", "尚未获得", "未开放",
+                     "尚未共享", "数据未开放", "样本量不足", "招募困难", "尚未招募", "数据尚未"]),
+    "compute": (["gpu", "compute", "cluster", "算力", "计算资源", "服务器", "机时", "工作站", "云平台"],
+                ["available", "allocated", "provided", "可用", "已分配", "提供", "allocation", "approved", "core-hours",
+                 "已获批", "机时已获批", "已开通", "算力已落实"],
+                ["unavailable", "no gpu", "insufficient", "无算力", "算力不足", "不可用", "没有gpu", "无gpu", "机时未获批", "排期已满", "算力未落实"]),
+    "equipment": (["equipment", "instrument", "device", "设备", "仪器", "装置", "合作", "中心", "平台", "vendor", "实验室"],
+                  ["available", "installed", "可用", "已安装", "具备", "已达成", "已签约", "contract exists",
+                   "已购置", "平台可用", "实验室可完成", "本院可完成", "可在本院", "检测平台"],
+                  ["unavailable", "broken", "no equipment", "设备不可用", "无设备", "损坏", "未达成", "尚未合作", "尚未达成", "未落实", "no vendor", "not been obtained",
+                   "尚未购置", "设备排期"]),
     "time_window": (["month", "deadline", "timeline", "时间", "期限", "个月", "周期"],
-                    ["within", "months available", "个月内", "周期充足", "window is", "窗口为", "周期为", "months", "个月", "window"],
+                    ["within", "months available", "个月内", "周期充足", "window is", "窗口为", "周期为", "months", "个月", "window",
+                     "随访已完成", "招募窗口", "时间窗"],
                     ["insufficient time", "时间不足", "来不及", "窗口已过"]),
-    "skills": (["team", "expertise", "skills", "团队", "技能", "人员", "资质", "经验", "课题组"],
-               ["experienced", "expertise in", "具备", "熟悉", "有经验", "实施经验", "已发表", "data scientists", "engineers", "研究人员", "课题组", "团队有"],
+    "skills": (["team", "expertise", "skills", "团队", "技能", "人员", "资质", "经验", "课题组", "多学科"],
+               ["experienced", "expertise in", "具备", "熟悉", "有经验", "实施经验", "已发表", "data scientists", "engineers", "研究人员", "课题组", "团队有",
+                "已组建", "团队已组建", "多学科团队"],
                ["no expertise", "lacks", "缺乏", "无相关经验", "不会", "无资质", "不具备", "无经验", "操作资质"]),
     "ethics_compliance": (["ethics", "approval", "consent", "伦理", "审批", "知情同意", "同意"],
-                          ["approved", "approval obtained", "已获批", "已通过", "not required", "无需审批", "无需伦理", "不需伦理", "不需要伦理", "免伦理", "审批已获批", "ethics board approved"],
-                          ["not approved", "rejected", "未获批", "未通过", "被拒", "未落实", "尚未取得", "未取得", "not been obtained", "has not been"]),
+                          ["approved", "approval obtained", "已获批", "已通过", "not required", "无需审批", "无需伦理", "不需伦理", "不需要伦理", "免伦理", "审批已获批", "ethics board approved",
+                           "豁免知情同意", "伦理豁免", "已备案", "exempt", "irb approved"],
+                          ["not approved", "rejected", "未获批", "未通过", "被拒", "未落实", "尚未取得", "未取得", "not been obtained", "has not been",
+                           "伦理未备案", "尚未备案", "伦理尚未"]),
     "budget": (["budget", "funding", "经费", "预算", "资金"],
-               ["funded", "budget allocated", "经费已落实", "预算充足", "budget is", "预算为", "经费充足", "已预留", "经费已预留"],
-               ["no funding", "unfunded", "无经费", "经费未落实", "预算不足", "经费未"]),
+               ["funded", "budget allocated", "经费已落实", "预算充足", "budget is", "预算为", "经费充足", "已预留", "经费已预留",
+                "已到账", "经费已到账", "经费已获批", "依托课题", "自筹经费", "经费已批"],
+               ["no funding", "unfunded", "无经费", "经费未落实", "预算不足", "经费未", "经费尚未到账", "经费未到账"]),
 }
 ALL_TYPE_TOKENS = set()
 for _tc, _ok, _bad in PREMISE_DEFS.values():
@@ -672,12 +880,25 @@ def compute_topic(tid, topic, d, fill):
     testability = 5 if not gaps and re.search(r"\d|至少|不低于|below|at least", sharp["falsifiable"]) else \
                   4 if not gaps else max(1, 4 - len(gaps))
     dtype = f("delta_type") if f("delta_type") in ("new_question", "new_method", "scenario_transfer",
-                                                   "new_combination", "conclusion_revision", "none_found") else d["delta_type"]
+                                                   "new_combination", "conclusion_revision", "none_found",
+                                                   "data_innovation") else d["delta_type"]
     covered = d["covered"]
+    claims = [dict(c) for c in d.get("delta_claims", [])]
     if f("covers_delta").lower() in ("false", "no", "0"):
         covered = False
+        if claims:
+            claims[0]["verdict"] = "clear"
     if f("covers_delta").lower() in ("true", "yes", "1"):
         covered = True
+        if claims:
+            claims[0]["verdict"] = "covered"
+    if f("delta_statement") and claims:
+        _ftoks = token_set(f("delta_statement")) - GENERIC
+        for c in claims:
+            if c["verdict"] == "covered" and containment(token_set(c["claim"]) - GENERIC, _ftoks) < 0.5:
+                c["verdict"] = "superseded_by_agent"
+    mixed_coverage = bool(any(c["verdict"] == "covered" for c in claims)
+                          and any(c["verdict"] == "clear" for c in claims) and not covered)
     # novelty 0-5
     if not d["closest"]:
         novelty = None
@@ -692,6 +913,8 @@ def compute_topic(tid, topic, d, fill):
         novelty = 5 if c0 < 0.15 else 4 if c0 < 0.30 else 3 if c0 < 0.45 else 2
         if dtype in ("scenario_transfer", "new_combination") and novelty > 3 and not f("nonobvious_argument"):
             novelty = 3
+        if mixed_coverage and novelty > 3:
+            novelty = 3  # part of the claimed innovation is already covered; the surviving part prices at most 3 until re-scoped
         if not d.get("delta_grounded") and not f("delta_statement"):
             novelty = min(novelty, 2)  # no grounded delta claim in materials: novelty stays weak until agent grounds it
     if f("novelty") and d["closest"]:
@@ -718,6 +941,16 @@ def compute_topic(tid, topic, d, fill):
             if math.isfinite(sv):
                 sig = max(0, min(5, sv))
         except ValueError: pass
+    sig_basis_parts = []
+    if val["beneficiaries"]:
+        sig_basis_parts.append(f"beneficiaries/population stated: {val['beneficiaries'][:80]}")
+    if val["cost"]:
+        sig_basis_parts.append(f"status-quo cost/gap stated: {val['cost'][:80]}" + (" (quantified)" if d["cost_quantified"] else " (not quantified)"))
+    if val["change"]:
+        sig_basis_parts.append(f"expected change stated: {val['change'][:80]}")
+    if not sig_basis_parts:
+        sig_basis_parts.append("no beneficiary, cost or change sentence in materials; significance rests at the floor")
+    significance_basis = f"significance={sig}: " + "; ".join(sig_basis_parts)
     # feasibility from premises (agent may override statuses in fill)
     premises = {}
     for name, p in d["premises"].items():
@@ -792,13 +1025,20 @@ def compute_topic(tid, topic, d, fill):
     ev_per_cost = round(ev / cost, 4) if cost else 0.0
     # milestones + kill criteria
     thr = sharp["falsifiable"] or "the pre-registered effect threshold (to be fixed at M1)"
+    _assumed_list = [k for k, v in premises.items() if v["status"] == "assumed"]
+    _c0 = d["closest"][0] if d["closest"] else None
+    _eval_excerpt = ""
+    if _c0:
+        _ev_b = next((b for b in d.get("boundary", []) if b["dimension"] == "evaluation"), None)
+        _eval_excerpt = (_ev_b or {}).get("source_statement", "")
     milestones = [
         {"gate": "M1", "name": "premise lock", "metric": "all missing/assumed premises confirmed in writing",
-         "threshold": "0 missing premises; assumed premises each have a named verifier",
+         "threshold": "0 missing premises; assumed premises (" + (", ".join(_assumed_list) if _assumed_list else "none") + ") each have a named verifier",
          "kill_criterion": "any premise still missing at M1 -> abandon or switch to fallback",
          "kill_action": "abandon"},
-        {"gate": "M2", "name": "baseline reproduction", "metric": "baseline reproduced on the topic's data",
-         "threshold": "baseline metric within 10% of the closest prior work's reported value",
+        {"gate": "M2", "name": "baseline reproduction",
+         "metric": "baseline reproduced on the topic's data" + (f"; closest prior work {_c0['source_id']} ({_c0['year'] or 'year n/a'}) evaluation: {_eval_excerpt[:100]}" if _c0 and _eval_excerpt else ""),
+         "threshold": "baseline metric within 10% of the closest prior work's reported value" + (f" ({_c0['source_id']}, {_c0['year'] or 'year n/a'})" if _c0 else ""),
          "kill_criterion": "baseline cannot be reproduced -> revise design before spending on the new method",
          "kill_action": "revise"},
         {"gate": "M3", "name": "interim effect", "metric": thr,
@@ -813,7 +1053,9 @@ def compute_topic(tid, topic, d, fill):
     # decision: exactly one of advance / revise / abandon; reasons cite
     # the specific evidence (source id/year, premise, sentence) so the
     # verdict can be re-checked without trusting the engine
-    zh = bool(CJK.search(topic.get("body", "") + topic.get("title", "")))
+    _txt_all = topic.get("body", "") + topic.get("title", "")
+    _cjk_n = len(CJK.findall(_txt_all)); _lat_n = len(re.findall(r"[A-Za-z]+", _txt_all))
+    zh = _cjk_n >= 30 and _cjk_n > _lat_n
     def R(en, cn):
         return cn if zh else en
     reasons = []
@@ -840,6 +1082,18 @@ def compute_topic(tid, topic, d, fill):
                 f"前提 {mn} 被材料否定/缺失：{premises[mn]['evidence'][:120]}"))
         reasons.append(R("EV cannot be realized as stated until the premise is secured; re-scope or secure it, then re-evaluate",
                          "前提落实前期望值无法兑现；须先落实前提或缩小选题范围后重评"))
+        for mn in missing_names:
+            reasons.append(R(f"unblock {mn}: {premises[mn]['verification']}",
+                             f"解除 {mn} 的路径：{premises[mn]['verification']}"))
+    elif mixed_coverage:
+        decision = "revise"
+        for c in claims:
+            if c["verdict"] == "covered":
+                reasons.append(R(
+                    f"mixed coverage: claim '{c['claim'][:80]}' is covered by {c['closest_source_id']} ({c['closest_year'] or 'year n/a'}, containment {c['containment']}); drop or relabel that claim as prior work and re-scope the topic around the surviving claim(s)",
+                    f"混合覆盖：创新陈述「{c['claim'][:80]}」已被 {c['closest_source_id']}（{c['closest_year'] or '年份未标注'}，包含度 {c['containment']}）覆盖；须删除该陈述或将其改述为已有工作，围绕未被覆盖的陈述重新界定选题"))
+        reasons.append(R(f"novelty capped at 3 while a covered claim is bundled as innovation (EV={ev})",
+                         f"被覆盖陈述仍打包为创新点期间创新性上限为 3（EV={ev}）"))
     elif extreme_risk and ev <= 0:
         decision = "abandon"; reasons.append(R("extreme risk (p>=0.8, impact>=5) with non-positive expected value",
                                                 "极端风险（p≥0.8 且影响≥5）且期望值非正"))
@@ -848,9 +1102,11 @@ def compute_topic(tid, topic, d, fill):
             f"sharpened question incomplete: missing {', '.join(gaps)}; supply the grounding sentence(s) from the materials before scoring",
             f"研究问题未拆解完整：缺 {', '.join(gaps)}；须先从材料中补齐对应表述再评分"))
     elif ev <= 0:
-        decision = "revise"; reasons.append(R(
-            f"expected value non-positive (EV={ev}, cost={cost}, p_success={round(p_succ,4)}); redesign or cut cost before advancing",
-            f"期望值为非正（EV={ev}，成本={cost}，成功概率={round(p_succ,4)}）；须重新设计或压缩成本后再推进"))
+        decision = "revise"
+        _top_risk = max(risks, key=lambda r: r["expected_loss"])
+        reasons.append(R(
+            f"expected value non-positive (EV={ev} = scenarios on value {round(value,2)}, cost={cost}, p_success={round(p_succ,4)}, risk_loss={round(risk_loss,3)} driven by {_top_risk['type']} p={_top_risk['probability']}ximpact {_top_risk['impact']}); redesign, raise significance/novelty evidence, or cut cost before advancing",
+            f"期望值为非正（EV={ev}：成功价值 {round(value,2)}、成本={cost}、成功概率={round(p_succ,4)}、风险期望损失={round(risk_loss,3)}，主导风险 {_top_risk['type']} p={_top_risk['probability']}×影响 {_top_risk['impact']}）；须重新设计、补强重要性/创新性证据或压缩成本后再推进"))
     elif n_assumed >= 3:
         decision = "revise"; reasons.append(R(
             f"{n_assumed} unverified premises ({', '.join(assumed_names)}); lock premises at M1 first",
@@ -870,9 +1126,10 @@ def compute_topic(tid, topic, d, fill):
     else:
         decision = "advance"
         if closest0:
+            _distinct = [b["dimension"] for b in d.get("boundary", []) if b["verdict"] in ("distinct", "partially_overlapping")]
             reasons.append(R(
-                f"positive EV ({ev}); delta separated from closest work {closest0['source_id']} ({closest0['year'] or 'year n/a'}, containment {closest0['delta_containment']}); no missing premise; proceed under milestone gates",
-                f"期望值为正（{ev}）；增量与最近工作 {closest0['source_id']}（{closest0['year'] or '年份未标注'}，包含度 {closest0['delta_containment']}）已拉开；无缺失前提；在里程碑门下推进"))
+                f"positive EV ({ev} on value {round(value,2)}, cost {cost}, p_success {round(p_succ,4)}); delta separated from closest work {closest0['source_id']} ({closest0['year'] or 'year n/a'}, containment {closest0['delta_containment']})" + (f" on dimensions {', '.join(_distinct)}" if _distinct else "") + f"; {significance_basis}; feasibility {feas} with no missing premise; proceed under milestone gates",
+                f"期望值为正（{ev}：成功价值 {round(value,2)}、成本 {cost}、成功概率 {round(p_succ,4)}）；增量与最近工作 {closest0['source_id']}（{closest0['year'] or '年份未标注'}，包含度 {closest0['delta_containment']}）已拉开" + (f"（维度：{', '.join(_distinct)}）" if _distinct else "") + f"；{significance_basis}；可行性 {feas} 且无缺失前提；在里程碑门下推进"))
         else:
             reasons.append(R("positive EV, no missing premise; proceed under milestone gates",
                              "期望值为正且无缺失前提；在里程碑门下推进"))
@@ -892,7 +1149,9 @@ def compute_topic(tid, topic, d, fill):
         "boundary_vs_closest": d.get("boundary", []),
         "possible_coverage": d["possible_coverage"], "closest_prior_work": d["closest"],
         "novelty": novelty, "novelty_status": "assessed" if novelty is not None else "cannot_assess",
-        "significance": sig, "value_case": {**d["value"], "cost_quantified": d["cost_quantified"]},
+        "significance": sig, "significance_basis": significance_basis,
+        "value_case": {**d["value"], "cost_quantified": d["cost_quantified"], "significance_basis": significance_basis},
+        "delta_claims": claims, "mixed_coverage": mixed_coverage,
         "feasibility": feas, "premises": premises, "risks": risks, "risk_loss": round(risk_loss, 3),
         "risk_manageability": risk_manage, "extreme_risk": extreme_risk,
         "resource_cost": cost, "p_success": round(p_succ, 4), "scenarios": scenarios,
@@ -935,21 +1194,22 @@ def portfolio(topics, budget):
 
 # ---------------------------------------------------------------- contract
 ALIASES = {
-    "topic_evaluations": ["选题评估", "评估结果", "topics", "evaluations"], "ranking": ["排名", "排序", "rank"],
-    "novelty_assessment": ["新颖性评估", "创新点判定", "创新性评估", "novelty", "innovation_claims", "创新点识别"],
-    "feasibility_assessment": ["可行性评估", "可行性结论", "可行性核查", "feasibility", "premise_checks"],
-    "risk_registers": ["风险登记", "风险", "risks"], "decision_summary": ["决策结论", "决策摘要", "推荐结论", "结论", "decision"],
+    "topic_evaluations": ["选题评估", "评估结果", "topics", "evaluations", "综合评估", "综合评分"], "ranking": ["排名", "排序", "rank", "选题排名"],
+    "novelty_assessment": ["新颖性评估", "创新点判定", "创新性评估", "novelty", "innovation_claims", "创新点识别", "创新性评分", "创新评分", "新颖性评分"],
+    "feasibility_assessment": ["可行性评估", "可行性结论", "可行性核查", "feasibility", "premise_checks", "可行性评分", "可行性前提", "前提核查"],
+    "risk_registers": ["风险登记", "风险", "risks", "风险评估"], "decision_summary": ["决策结论", "决策摘要", "推荐结论", "结论", "decision"],
     "research_gaps": ["研究空白", "空白", "gaps"], "uncertainties": ["不确定性", "uncertainty"],
-    "evidence_matrix": ["证据矩阵", "证据表", "evidence"], "comparison": ["比较矩阵", "已有工作比较", "差异对照", "prior_work_comparison", "文献比较", "文献对照", "已有工作对照", "创新边界", "边界对照"],
+    "evidence_matrix": ["证据矩阵", "证据表", "evidence", "文献证据"], "comparison": ["比较矩阵", "已有工作比较", "差异对照", "prior_work_comparison", "文献比较", "文献对照", "已有工作对照", "创新边界", "边界对照"],
     "question_decomposition": ["问题拆解", "研究问题拆解", "sharpened_questions", "问题定义", "选题定义", "研究问题", "研究问题定义"],
     "search_scope": ["检索范围", "检索协议", "search_protocol", "证据范围", "筛选标准", "纳排规则", "纳排标准", "检索覆盖"],
     "conflicting_evidence": ["冲突证据", "冲突"], "status": ["状态"],
     "portfolio": ["组合", "选题组合", "portfolio_selection"], "expected_value": ["期望值", "情景期望值", "scenario_ev"],
     "milestones": ["里程碑", "milestone_plan"], "kill_criteria": ["杀死标准", "终止标准", "kill"],
     "alternatives": ["备选方案", "备选"], "decision_rationale": ["决策依据", "依据"],
-    "value_case": ["价值论证", "价值", "重要性"], "evidence_chain": ["证据链", "证据回链"],
+    "value_case": ["价值论证", "价值", "重要性", "重要性评估", "重要性评分"], "evidence_chain": ["证据链", "证据回链", "证据定位"],
     "resource_gaps": ["资源缺口", "资源", "premises", "资源前提"], "scenarios": ["情景", "情景分析"],
-    "recommendation": ["推荐", "推进建议"], "conclusions": ["综合结论"],
+    "recommendation": ["推荐", "推进建议", "决策建议"], "conclusions": ["综合结论"],
+    "topic_evaluations_extra": [],
 }
 def norm_key(s):
     s = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", str(s))
@@ -1063,7 +1323,8 @@ def find_conflicts_and_gaps(records):
     conflicts, gaps = [], []
     for r in records:
         for s in r["sentences"]:
-            if cue_hit(s, ["limitation", "future work", "remains", "open question", "局限", "未来工作", "仍未", "尚待", "空白", "未涉及", "无法确定"]):
+            if cue_hit(s, ["limitation", "future work", "open question", "局限", "未来工作", "仍未解决", "尚待", "空白", "未涉及", "无法确定",
+                           "未见报道", "尚无研究", "证据不足", "缺乏证据", "证据有限", "remains unknown", "remains unclear"]):
                 gaps.append({"gap": s, "source_id": r["id"], "source_file": r["source_file"], "basis": "stated limitation / future-work sentence in the source"})
     # dimension-absence gaps: a comparison dimension no provided record
     # reports is a real, checkable research gap within this scope
@@ -1077,9 +1338,10 @@ def find_conflicts_and_gaps(records):
                 gaps.append({"gap": f"the '{dim}' dimension is reported by only {len(present)} of {len(records)} provided records ({', '.join(present)}); evidence on it is thin",
                              "source_id": None, "source_file": None, "basis": "dimension reported by a minority of provided records"})
     pos = ["improved", "significantly", "优于", "显著提高", "outperform", "显著低于", "显著高于", "显著改善",
-           "显著相关", "显著差异", "higher", "lower", "benefit"]
+           "显著相关", "显著差异", "higher", "lower", "benefit", "明显改善", "明显优于", "统计学显著", "显著优于"]
     neg = ["no difference", "no significant", "did not significantly", "not significant", "无显著差异", "未见差异",
-           "无显著", "不显著", "无差异", "未达显著", "no association", "not associated"]
+           "无显著", "不显著", "无差异", "未达显著", "no association", "not associated",
+           "无统计学意义", "差异无统计学意义", "未达到统计学显著", "未达统计学显著", "no statistically"]
     explicit = ["结论不一致", "结论相反", "不一致", "相矛盾", "冲突", "inconsistent", "contradict", "conflicting"]
     pairs_checked = 0
     seen_pairs = set()
@@ -1087,16 +1349,35 @@ def find_conflicts_and_gaps(records):
         for b in records[i + 1:]:
             pairs_checked += 1
             shared = (a["tokens"] & b["tokens"]) - GENERIC
-            pa = any(cue_hit(s, pos) and not cue_hit(s, neg) for s in a["sentences"])
-            na = any(cue_hit(s, neg) for s in a["sentences"])
-            pb = any(cue_hit(s, pos) and not cue_hit(s, neg) for s in b["sentences"])
-            nb = any(cue_hit(s, neg) for s in b["sentences"])
+            def _pol(sent):
+                if cue_hit(sent, neg):
+                    return "neg"
+                if re.search(r"p\s*[>≥]\s*0\.05|p\s*=\s*0\.(?:[1-9]\d*|0[5-9])", sent, re.I):
+                    return "neg"
+                if cue_hit(sent, pos) or re.search(r"p\s*[<≤]\s*0\.05|p\s*=\s*0\.0[0-4]", sent, re.I):
+                    return "pos"
+                return ""
+            pa = any(_pol(s) == "pos" for s in a["sentences"])
+            na = any(_pol(s) == "neg" for s in a["sentences"])
+            pb = any(_pol(s) == "pos" for s in b["sentences"])
+            nb = any(_pol(s) == "neg" for s in b["sentences"])
             exp_ab = any(cue_hit(s, explicit) for s in a["sentences"] + b["sentences"])
             if ((pa and nb) or (pb and na)) and len(shared) >= 2:
+                def _n(rec):
+                    ns = [int(x.replace(",", "")) for x in re.findall(r"(\d[\d,]*)\s*(?:名|例|patients|participants|admissions|样本|cells|个电池|个样本)", rec["body"])]
+                    return max(ns) if ns else None
+                _na, _nb = _n(a), _n(b)
+                if _na and _nb and _na != _nb:
+                    _strong, _weak = (a, b) if _na > _nb else (b, a)
+                    _basis = (f"both conclusions are reported; scoring follows {_strong['id']} ({_strong['year'] or 'year n/a'}, n={max(_na,_nb)}) "
+                              f"over {_weak['id']} ({_weak['year'] or 'year n/a'}, n={min(_na,_nb)}) on sample size; "
+                              f"novelty claims relying on the weaker side are flagged, neither side is hidden")
+                else:
+                    _basis = "both conclusions are reported; scoring follows the larger / more direct source and novelty claims relying on the weaker side are flagged, neither side is hidden"
                 conflicts.append({"source_a": a["id"], "source_b": b["id"],
                                   "conflict": "opposite-polarity conclusions on shared claims",
                                   "shared_terms": sorted(shared)[:8],
-                                  "resolution_basis": "both conclusions are reported; scoring follows the larger / more direct source and novelty claims relying on the weaker side are flagged, neither side is hidden"})
+                                  "resolution_basis": _basis})
                 seen_pairs.add((a["id"], b["id"]))
             elif exp_ab and len(shared) >= 2 and (a["id"], b["id"]) not in seen_pairs:
                 conflicts.append({"source_a": a["id"], "source_b": b["id"],
@@ -1112,21 +1393,22 @@ def find_conflicts_and_gaps(records):
 def mine_search_scope(texts):
     scope = {"databases": [], "queries": [], "screening": {}, "statement": ""}
     blob = "\n".join(texts.values())
-    for db in ("PubMed", "Scopus", "Web of Science", "CNKI", "知网", "IEEE", "Embase", "arXiv"):
+    for db in ("PubMed", "Scopus", "Web of Science", "CNKI", "知网", "IEEE", "Embase", "arXiv",
+               "Cochrane", "万方", "维普", "Google Scholar", "ClinicalTrials", "medRxiv", "中国生物医学文献"):
         if db.lower() in blob.lower():
             scope["databases"].append(db)
-    for m in re.finditer(r'query\s*["“]([^"”]{3,120})["”]|检索式[:：]\s*([^\n。；]{3,120})', blob, re.I):
-        scope["queries"].append((m.group(1) or m.group(2)).strip())
+    for m in re.finditer(r'query\s*["“]([^"”]{3,120})["”]|检索式[:：]\s*([^\n。；]{3,120})|检索策略[为是：:]\s*([^\n。；]{3,120})|检索词[为：:]\s*([^\n。；]{3,120})|searched with\s*["“]([^"”]{3,120})["”]', blob, re.I):
+        scope["queries"].append(next(g for g in m.groups() if g).strip())
     scope["inclusion_criteria"] = []
     scope["exclusion_criteria"] = []
     for s2 in split_sentences(blob):
-        if cue_hit(s2, ["inclusion criteria", "纳入标准", "入选标准", "eligible if", "纳入条件"]):
+        if cue_hit(s2, ["inclusion criteria", "纳入标准", "入选标准", "eligible if", "纳入条件", "入选条件", "eligibility"]):
             scope["inclusion_criteria"].append(s2)
-        if cue_hit(s2, ["exclusion criteria", "排除标准", "排除条件", "excluded if", "剔除标准"]):
+        if cue_hit(s2, ["exclusion criteria", "排除标准", "排除条件", "excluded if", "剔除标准", "不符合纳入"]):
             scope["exclusion_criteria"].append(s2)
-    for key, pats in (("identified", [r"identified\s+([\d,]+)", r"检出\s*([\d,]+)"]),
-                      ("screened", [r"screened\s+([\d,]+)", r"初筛\s*([\d,]+)", r"筛选\s*([\d,]+)"]),
-                      ("included", [r"included\s+([\d,]+)", r"纳入\s*([\d,]+)", r"最终纳入\s*([\d,]+)"])):
+    for key, pats in (("identified", [r"identified\s+([\d,]+)", r"检出\s*([\d,]+)", r"检索到\s*([\d,]+)", r"共检索\w*\s*([\d,]+)", r"获得\s*([\d,]+)\s*篇"]),
+                      ("screened", [r"screened\s+([\d,]+)", r"初筛\s*([\d,]+)", r"筛选\s*([\d,]+)", r"筛查\s*([\d,]+)"]),
+                      ("included", [r"included\s+([\d,]+)", r"纳入\s*([\d,]+)", r"最终纳入\s*([\d,]+)", r"纳入文献\s*([\d,]+)"])):
         for s in split_sentences(blob):
             if cue_hit(s, ["search", "screen", "检索", "筛选", "初筛", "检出", "筛查", "protocol", "协议", "最终纳入", "共检出"]):
                 m = next((re.search(p, s, re.I) for p in pats if re.search(p, s, re.I)), None)
@@ -1144,15 +1426,18 @@ def mine_search_scope(texts):
 class GuardRefusal(Exception):
     pass
 
-def _evidence_chain(t, n_records):
+def _evidence_chain(t, n_records, sent_file=None):
     """Every judgment traced back to a concrete source position:
     source id + year + the actual sentence, or an explicit
     'not found in the provided records' scope statement."""
     chain = []
     c0 = t["closest_prior_work"][0] if t["closest_prior_work"] else None
     if c0:
+        _bnd = "; ".join(f"{b['dimension']}={b['verdict']}" for b in t.get("boundary_vs_closest", []))
+        _clm = "; ".join(f"claim[{c['claim_type']}]={c['verdict']} vs {c['closest_source_id']} ({c['closest_year']})" for c in t.get("delta_claims", []))
         chain.append({"judgment": f"novelty={t['novelty']} ({t['novelty_status']})",
-                      "basis": f"delta containment {c0['delta_containment']} vs closest source; covered={t['covered']}, possible_coverage={t['possible_coverage']}",
+                      "basis": f"delta containment {c0['delta_containment']} vs closest source; covered={t['covered']}, possible_coverage={t['possible_coverage']}, mixed_coverage={t.get('mixed_coverage', False)}"
+                               + (f"; boundary: {_bnd}" if _bnd else "") + (f"; claims: {_clm}" if _clm else ""),
                       "source_id": c0["source_id"], "year": c0["year"], "source_file": c0["source_file"],
                       "excerpt": c0["covering_sentence"][:200]})
     else:
@@ -1162,7 +1447,8 @@ def _evidence_chain(t, n_records):
     for name, p in t["premises"].items():
         if p["status"] in ("missing", "evidenced"):
             chain.append({"judgment": f"premise {name}={p['status']}", "basis": p["note"],
-                          "source_id": None, "year": None, "source_file": None,
+                          "source_id": None, "year": None,
+                          "source_file": (sent_file or {}).get(p["evidence"]),
                           "excerpt": (p["evidence"] or "")[:200]})
     chain.append({"judgment": f"feasibility={t['feasibility']}",
                   "basis": "premise statuses: " + ", ".join(f"{k}={v['status']}" for k, v in t["premises"].items()),
@@ -1303,6 +1589,7 @@ def build_all(case_path, out_dir, work_dir, fill_path=None):
                                 "delta_grounded": t["delta_grounded"],
                                 "transfer_dressed_as_theory": t["transfer_dressed_as_theory"],
                                 "closest_prior_work": t["closest_prior_work"],
+                                "delta_claims": t.get("delta_claims", []), "mixed_coverage": t.get("mixed_coverage", False),
                                 "boundary_vs_closest": t["boundary_vs_closest"]} for t in computed],
         "feasibility_assessment": [{"id": t["id"], "feasibility": t["feasibility"], "premises": t["premises"]} for t in computed],
         "resource_gaps": [{"id": t["id"], "missing_premises": [k for k, v in t["premises"].items() if v["status"] == "missing"],
@@ -1344,7 +1631,8 @@ def build_all(case_path, out_dir, work_dir, fill_path=None):
                                     "gaps": t["sharpening_gaps"]} for t in computed],
         "search_scope": scope,
         "value_case": [{"id": t["id"], "significance": t["significance"], "value_case": t["value_case"]} for t in computed],
-        "evidence_chain": [{"id": t["id"], "chain": _evidence_chain(t, len(records))} for t in computed],
+        "evidence_chain": [{"id": t["id"], "chain": _evidence_chain(t, len(records),
+                           {s: rel for rel, tx in texts.items() for s in split_sentences(tx)})} for t in computed],
         "uncertainties": {"partial_reasons": partial_reasons, "problems": problems,
                           "cannot_assess": [t["id"] for t in computed if t["novelty"] is None],
                           "possible_coverage_unreviewed": [t["id"] for t in computed if t["possible_coverage"]],
@@ -1482,6 +1770,33 @@ def verify(out_dir, case_path):
         all(t.get("decision_reasons") and all(len(str(x)) >= 20 for x in t["decision_reasons"]) for t in topics))
     chk("boundary vs closest work present where records exist",
         all(t.get("boundary_vs_closest") or not t.get("closest_prior_work") for t in topics))
+    def _expected_decision(t):
+        _missing = sum(1 for v in (t.get("premises") or {}).values() if v.get("status") == "missing")
+        _assumed = sum(1 for v in (t.get("premises") or {}).values() if v.get("status") == "assumed")
+        if t.get("covered") or t.get("delta_type") == "none_found":
+            return "abandon"
+        if _missing >= 1:
+            return "abandon"
+        if t.get("mixed_coverage"):
+            return "revise"
+        if t.get("extreme_risk") and (t.get("expected_value") or 0) <= 0:
+            return "abandon"
+        if t.get("sharpening_gaps"):
+            return "revise"
+        if (t.get("expected_value") or 0) <= 0:
+            return "revise"
+        if _assumed >= 3:
+            return "revise"
+        if t.get("novelty") is None or (t.get("novelty") or 0) <= 2:
+            return "revise"
+        return "advance"
+    chk("decisions recompute from evidence fields (rule order)",
+        all(_expected_decision(t) == t.get("decision") for t in topics),
+        "; ".join(f"{t.get('id')}: {_expected_decision(t)} != {t.get('decision')}" for t in topics if _expected_decision(t) != t.get("decision")))
+    chk("per-claim coverage present and mixed topics revised",
+        all((t.get("delta_claims") or t.get("delta_type") == "none_found" or not t.get("delta_grounded")
+             or not t.get("closest_prior_work"))
+            and (not t.get("mixed_coverage") or t.get("decision") == "revise") for t in topics))
     ok_ev = True
     for t in topics:
         sc = t.get("scenarios") or []

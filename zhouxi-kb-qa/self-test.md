@@ -109,6 +109,43 @@ baseline false_answered 3, version_errors 1（朴素基线同输入误答 3 问�
 
 复测汇总：`python3 sample/selftest.py` 60/60（v1 35 项全保留，U11 改为 facet 断言；新增 U19–U30、T18–T30）。验收（干净目录）：主路径 run+build+verify 三 PASS、契约仅 journal_submission_id 诚实 null 且与 unfilled 一致、case_id 一致；guard 双拒字节不变；埋错（单改 result、双改一致伪造引用）verify/build 双 FAIL；对抗输入 5 组（空 KB、无答案、中文+GBK+中文契约、400 段长文档、纯扫描件）均产出 result.json、无编造引用、诚实 partial/not_in_kb。
 
+## v3 核心深度迭代（2026-12-09，本轮）
+
+方法：v2 分数 66.6667（健壮性修复仅 +0.33），瓶颈在核心问答深度。自造 32 组对抗案例（A/B/C 三轮探针）逐项复现 v2 的答错/答空/引用错位/幻觉补全，先有复现证据再修；只在既有 answers/claims/citations/conflicts/gaps/uncertainties 产物内加固，不新增产物类型；判定口径改动逐项用对抗案例验不误杀（C 轮 18 组合法改写/同义/标题/表格/值在前/区间/历史版本用例全过）。样本 7 问结论与 v2 一致（Q1 6.0 更正治理 / Q2 实际 97、计划 100、相差 3 / Q3 未确立 / Q4 冲突 17 vs 18 / Q5 湖滨湿地站 / Q6 未确立 / Q7 4°C），差异仅完整性：Q1 直答新增"旧值 6.5 已被更正，见 correction_notice"、Q2 直答新增推导句"相差为 3 份（由实际 97 份、计划 100 份计算）"、Q3/Q6 直答点名缺哪类文档、Q4 直答给双方文件+版本与裁决尝试。
+
+| # | 缺陷（v2 复现证据） | v3 修复 | 复测（期望=v3 行为） |
+|---|---|---|---|
+| 1 | 实测值冒充阈值：只有"溶解氧为6.8 mg/L"时阈值问答 6.8（B1）；"总氮阈值为1.0"答溶解氧阈值 1.0（B2）；"溶解氧报告共12页，阈值见附件"答 12（A2） | SUPPORTS 四维绑定：主体概念必中、区分性 facet（阈值/饱和度/保存/浓度…）必中、facet 须在值所在分句（或标题）、极性/阶段/版本兼容；弱支持降为 MENTIONS 并在 why 点名失败维度；反证搜索候选同样须同主体同 facet（实测值不反证阈值）。阶段 facet（实际/计划）改由阶段兼容治理，不重复卡 facet（"采集了97份"仍结算实际问） | T31/T32/T33/C1–C6 PASS：三例均诚实 not_in_kb 且缺口点名 facet 缺失；合法改写（DO limit 英文、标准值、标题 facet、表格行、值在前）全结算 |
+| 2 | 单位等价误判冲突：6.0 mg/L vs 6000 μg/L 判冲突（A3）；问 mg/L 答 6000 μg/L 不换算（A4）；64.4°F 答 "64.4 degrees"（A19） | 值抽取带规范化值（浓度→mg/L、温度→°C 含华氏、长度/体积/质量/时长/剂量）；兼容性按规范化值带容差比较；问句明示单位时答案换算并注原文 | T34/T35/U31 PASS；A19 答 18 °C（原文 64.4 degrees fahrenheit） |
+| 3 | 检出限误答：铅未检出+检出限 0.01 → not_in_kb 且缺口称无候选句（A5）；"不得低于6.0"→ not_in_kb（A7）；"未超过0.5"→ not_in_kb（B8） | 界值语义：不得低于/至少→≥、不超过/未超过→≤、未检出+检出限→<限值（检出限运行化浓度 facet）；界值断言按肯定极性处理；直答读作"不低于/不超过/未检出，低于检出限"，p<0.05 读作"小于"不混检出限；兼容性按界值语义（点满足界不冲突） | T36/T38/T50/U32/U33 PASS；B8 答不超过 0.5 |
+| 4 | 例外条款误答：除河口站外均 18°C → 河口站问答 18（A6） | 例外绑定：命题点名被除方时边降 MENTIONS 并点名；一般问答结算但直答注"（注：除河口站外）" | T37 PASS |
+| 5 | 诱导性错误前提顺答：协议 v3 不存在仍答 v2 的 6.5（A8）；预设 9.9 mg/L 顺答 6.0 不纠正（B9）；问 v1 却答 v2 值并称旧值已被更正（C9） | 前提纪律：所问版本不在库→前提纠正+命题 absent+缺口点名缺该版本文件；版本在库→只用该版本句子作答；问句预设数值与证据矛盾→直答先纠正前提；问"哪份文件"→直答点名依据文件 | T39/T49 PASS；B9 答"前提纠正…证据值为 6.0…依据文件：a" |
+| 6 | 综合题答空/答错：三站合计→not_in_kb（A9）；几倍→答 100（A10）；百分点/增幅→not_in_kb（A10）；占比→not_in_kb（B4）；平均→答首值 18（B3）；哪个更高→not_in_kb（A20）；时间线→not_in_kb（A14）；英文合计→冲突（C18） | 运算命题：合计/平均/相差/几倍/占比/百分点/增幅/极值/时间线从分句绑主体的操作数计算（按站点/阶段/由X到Y/序次标注、副本去重、单位归一化）；直答明说推导结果+操作数；同标签操作数冲突阻断计算；占比须有明示总计；百分点与增幅分开；日期按问粒度裁剪（哪一年→2026、几月→2026-11） | T40/T41/T44/T51/U34/U35 PASS；B3 平均 20、B4 占比 25%、A20 湖滨站更高 |
+| 7 | 条件/阶段静默取首值：夏季28/冬季8→答 28（A11）；计划100/实际97 问"样本量"→答 100（A15）；同 chunk 两句互不反证（反证搜索跳同 anchor） | 条件复合（夏季 28、冬季 8 按条件区分）；阶段复合（计划 100、实际 97 并列，命题点名阶段时该阶段治理）；反证搜索只跳支持句本身（同 chunk 异句可反证）；条件相异不互反证 | T42/T45 PASS；样本 Q2 两命题结论不变 |
+| 8 | 更正链取旧更正：两次更正答第一次的 6.0（A12）；更正早于新版治理文件仍静默取更正值高置信（B5）；直答不标注旧值已被更正 | 更正链按文档日期/版本取最新更正，链与被取代值入裁决记录、直答标注"旧值 X 已被更正，见 <doc>"；治理新版晚于更正且异值→重开冲突并给依据；更正边按 anchor 去重 | T43 PASS（5.5，旧值 6.0、6.5 已被更正）；B5 判冲突并列双方日期/版本 |
+| 9 | 冲突呈现无取舍依据：直答只有"证据冲突（17 与 18，见 claims）" | 冲突依据：双方值+文件+版本+日期+阶段/条件，裁决尝试逐项（更正链/版本/阶段/条件为何不成立）；直答明说无依据可裁决、双方并列 | T47 PASS；样本 Q4 直答含双方文件与 v2 标注 |
+| 10 | 分别对应错位：溶解氧与总氮阈值分别为 6.0 和 1.0 → 总氮答 6.0（B10） | 分别绑定：主体序位对应值序位，覆盖距离排序；build 重派生共用同一绑定 | T46 PASS（6.0 / 1.0） |
+| 11 | 跨文档列表答空：4 文档各列一站→not_in_kb（A16，单项"包括X"不抽取、supports 只留 3 条致引用对不齐） | 包括/包含后单项亦为列表成员；列表命题按值覆盖选 supports（至 8 条）保证每项可引用 | T20/A16 PASS（四站全列） |
+| 12 | 副本重复计数：同文三副本（标题不同）3 条相同 claim、置信按 3 来源计（A17）；同句既 support 又 counter 重复 claim（A3/B5） | 副本判定按正文句子哈希（标题差异不算新证据）；claim 按 (命题，层，引用) 去重；证据独立性按规范化句子+副本组去重计数并在答案注明副本数；置信度以独立证据数计 | A17 单 claim；样本 Q1/Q5 注明"另有重复副本 1 份不重复计数" |
+| 13 | 中英混合漏检：英文文档答中文日期问→not_in_kb（A13 Q2）；英文问中文文档双漏（B12）；"几月"误判 numeric kind（B7） | 同义词扩充（叶绿素/chlorophyll、采样/sampling、日期/date、总氮、检出限、保存温度、元素名铅汞砷镉…）；多词短语单概念（dissolved oxygen）；铅浓度→铅+浓度主体拆分；kind 判定日期标记（几月/哪一年）先于 numeric 的"几" | T49–T51/B7/B12 PASS；U36 PASS |
+| 14 | 引用核查只有存在性：逐字引用但不支持命题的 claim 可过 verify；手改冲突裁决（双文件一致改 settled）可过 | 支持性复算：verify 把每条引用句对命题重新判型（MENTIONS 即 FAIL 并点名失败维度）、复算运算算术、结算值按规范化/界值/复合/换算溯源、settled 带反证须有裁决凭据、直答须与命题+claim 派生逐字一致；build 按剩余 claim 主值集合重派生（删操作数→运算命题未结算；复合按剩余值重组） | T48 PASS；T13/T14/T23–T25 保持 PASS |
+| 15 | 缺口笼统英文：gaps 为英文模板、直答只说未确立 | 缺口四类命名（证据不足/证据冲突/不可读/权限受限）+缺哪类文档（按 kind）+最近证据与未结算原因；每题 uncertainty 分类；gaps/follow_ups/置信依据/answers.md 随问句语言中文化 | 样本 Q3 缺口点名"含统计检验 p 值的结果表或报告"；Q4 不确定性=[证据冲突，不可读] |
+
+复测汇总：`python3 sample/selftest.py` 87/87（v2 的 60 项全保留、断言未删改放宽；新增 U31–U36、T31–T51）。对抗探针三轮 32 组（A1–A20、B1–B12、C1–C18）v3 行为全部符合期望（C 轮为误杀防护：合法改写、同义、标题/表格/值在前、区间包含、历史版本、损坏文件并存、嵌套目录均正确结算）。样本 7 问结论与 v2 逐项一致，差异仅 Q1/Q2/Q3/Q4/Q6 直答完整性（见上）。验收（干净目录）：主路径 run+build+verify 三 PASS、契约仅 journal_submission_id 诚实 null 且在 unfilled 命名、case_id 一致；guard 空目录+异 case 双拒字节不变；埋错三类（篡改答案数值、伪造逐字但不支持命题的引用、手改冲突裁决）verify/build 均 FAIL 并点名；trace validate valid；提交包 ≤50 文件全 UTF-8、源包与 -out 包逐文件一致。
+
+### v3 验收打回修复：result.json 直答文本交叉核对（2026-12-09）
+
+**缺口（验收实测复现）**：干净目录 run --auto + build 后，只篡改 `out/result.json` 的 `directAnswers[0].direct_answer`（6.0→9.9 mg/L，answers.json 与 claims 不动），`run.py verify` 仍 PASS（exit 0）。result.json 是评分器读的契约文件，其直答文本与 answers.json/claim 派生答案不一致必须被抓；v3 的 verify 核对了 answers.json 侧的派生一致性（`direct_answer drift vs derived answer`、settled 值溯源），漏了 result.json 侧 directAnswers 与 answers 契约字段的逐题交叉核对。一致性伪造（answers+result+引用句全改 9.9）当时能被抓（quote not verbatim 等），单改 result 侧则漏过。
+
+**修复**（`run.py`，只加核对、不动判定口径与样本结论）：新增 `_result_answer_problems`，verify 对 result.json 中一切承载逐题答案的字段逐题交叉核对——字段发现双路：契约别名解析（canonical `directAnswers`/`direct_answers`/`answers` 及别名如直接答案/问答结果）+ 结构扫描（顶层列表条目含 question_id+direct_answer，或含 propositions/claims），token 层匹配的字段名同样覆盖。核对项：每条 direct_answer 与 answers.json 对应题 direct_answer 一致、且与 `derive_direct_answer` 由命题+claim 派生的答案一致（不一致点名题号与字段，如 `FAIL: Q1 result directAnswers direct_answer drift vs answers.json`）；answer_sentences 映射（句子+claim_ids）同样双核；answers 承载字段另核 verdict、命题 status/answer_value/answer_unit/conflicting_values、claim 文本与引用；条目缺失/多余/重复/畸形均 FAIL 点名。answers.md 在场时每题直答须逐字出现。build 受同一门约束：既有 drift 门以新 verify 核对既存产物集（篡改集拒绝覆盖、exit 1），finalize 写出后 build 再跑同一 verify（写出后不一致 exit 1，不静默产出不一致产物）。**归一化口径**（`_norm_answer_text`，代码注释同此）：仅空白——首尾空白去除、内部空白连串（空格/制表/换行/全角空格 U+3000/不换行空格 U+00A0）折叠为单个空格；数值格式（6 与 6.0）、单位写法（mg/L 与 mg/l）、标点、大小写、全半角与措辞差异一律算 drift，不放宽。
+
+**复测（实测输出）**：
+
+1. 单文件篡改：只改 result.directAnswers[0] 6.0→9.9 → `SELF_CHECK: FAIL / FAIL: Q1 result directAnswers direct_answer drift vs answers.json`（exit 1，带与不带 --work-dir 均抓）；连其 answer_sentences 一并改 → 两条 drift 点名；只改 result.answers[0].propositions[0].answer_value→9.9 → `FAIL: Q1 P1 result answers answer_value drift vs answers.json`，build 以 pre-existing output drift 拒绝（exit 1）；删 Q7 条目 → `FAIL: Q7 result directAnswers missing entry vs answers.json`；数值格式 6.0→6 → FAIL（不做数值归一化）；中文别名字段直接答案单改 → `FAIL: Q1 result 直接答案 direct_answer drift vs answers.json`；仅空白改动（双空格+尾随换行）→ PASS（归一化口径内）。
+2. 干净目录：run --auto / build / verify 三 PASS（exit 0/0/0），样本 7 问结论与 v3 逐项一致：Q1 6.0 mg/L（旧值 6.5 已被更正，见 correction_notice）/ Q2 97 份、相差为 3 份（由实际 97 份、计划 100 份计算）/ Q3 未确立（缺：含统计检验 p 值的结果表或报告）/ Q4 证据冲突 17 °C（monitoring_memo）与 18 °C（wetland_protocol_v2，v2）无依据可裁决 / Q5 湖滨湿地站 / Q6 未确立（缺口点名）/ Q7 4 °C。
+3. `python3 sample/selftest.py` 88/88（v3 的 87 项全保留、断言未删改放宽；新增 T52：result-only directAnswers 篡改 6.0→9.9 使 verify+build 双 FAIL 并点名 Q1 drift、build 不覆盖篡改字节、空白-only 改动 PASS）。
+4. guard 与一致性伪造：误指空目录 run → GUARD exit 2、旧 result sha256 不变；一致性伪造（answers.json+result.json 的 direct_answer/answer_sentences/answer_value/claim 文本/引用句全改 9.9）→ verify FAIL（citation-check drift / quote not verbatim in correction_notice#p002）。
+
 ## 诚实边界
 
-边判型是词面/机械的：极性绑定是分句级概念感知、非句法分析，同分句内指向其他名词的否定仍可能误导，Step 2 回读不可省。三元组检索对长 CJK 概念优于二元分词，但同义距离远的改写仍可能只落为 MENTIONS 最近证据。冲突限定词是词面的：仅靠远距离修饰词区分的量仍可能合并（保存/孵育守卫覆盖常见情形）。PDF 覆盖 Flate/ASCII85/ASCIIHex + Tj/TJ + ToUnicode CMap；LZW 流与纯图扫描留作已记录的覆盖缺口。最新版不可读时的回退答案按构造即暂定，缺口已命名但最新版可能给出不同值。
+边判型是词面/机械的：极性绑定是分句级概念感知、非句法分析，同分句内指向其他名词的否定仍可能误导，Step 2 回读不可省。支持强度四维绑定会把"阈值见下表"式跨句指代降为 MENTIONS 最近证据（诚实漏答优于幻觉结算，但确为召回损失）。运算命题的操作数靠分句主体绑定+标签（站点/阶段/由X到Y/序次）归集，无标签的同文档多操作数按序次区分，标签缺失且同值多源时可能低估操作数。单位归一化覆盖浓度/温度（含华氏）/长度/体积/质量/时长/剂量，ppm 按稀水溶液近似 mg/L；月份/年份时长不换算。更正链按文档日期排序，日期缺失时按版本与 anchor 序，链外更正（口头更正等）不在材料内则无法裁决。三元组检索对长 CJK 概念优于二元分词，但同义距离远的改写仍可能只落为 MENTIONS 最近证据。冲突限定词是词面的：仅靠远距离修饰词区分的量仍可能合并（保存/孵育守卫覆盖常见情形）。PDF 覆盖 Flate/ASCII85/ASCIIHex + Tj/TJ + ToUnicode CMap；LZW 流与纯图扫描留作已记录的覆盖缺口。最新版不可读时的回退答案按构造即暂定，缺口已命名但最新版可能给出不同值。

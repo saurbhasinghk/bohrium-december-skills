@@ -1,6 +1,6 @@
 ---
 name: zhouxi-kb-qa
-description: Answer questions from a research knowledge base (mixed-format file collection with duplicates, historical versions, aliases and administrative notes) by building a three-route evidence graph — trigram lexical index, numeric/entity anchor index, version-graph expansion — typing every sentence-proposition pair as SUPPORTS/CONTRADICTS/MENTIONS/ABSENCE with concept-aware polarity binding, then running a backward contradiction search over every supported value. One command inventories the corpus across six dimensions, drafts per-proposition verdicts with verbatim quotes and locators (page, table/row, sheet/row, slide, paragraph, json_path), adjudicates conflicts only on cited warrants, and writes a contract-complete result.json. Use when answers must be verifiable against a specific corpus, including honest not-in-KB verdicts.
+description: Answer questions from a research knowledge base (mixed-format file collection with duplicates, historical versions, aliases and administrative notes) by building a three-route evidence graph — trigram lexical index, numeric/entity anchor index, version-graph expansion — typing every sentence-proposition pair as SUPPORTS/CONTRADICTS/MENTIONS/ABSENCE with subject+facet+value-clause support binding, unit-normalized values, bound/detection-limit semantics, operation propositions (sum/mean/ratio/difference/share/percent-change/timeline) computed over cited operands, correction-chain and premise discipline, then running a backward contradiction search over every supported value. One command inventories the corpus across six dimensions, drafts per-proposition verdicts with verbatim quotes and locators (page, table/row, sheet/row, slide, paragraph, json_path), adjudicates conflicts only on cited warrants and otherwise presents both sides with a conflict basis, classifies uncertainty （证据不足/证据冲突/不可读/权限受限）, and writes a contract-complete result.json whose citations pass a support re-check, not mere presence. Use when answers must be verifiable against a specific corpus, including honest not-in-KB verdicts.
 ---
 
 # Research Knowledge-Base QA — 科研知识库问答 (zhouxi)
@@ -77,9 +77,32 @@ python3 /skills/weekly-skill/run.py verify --case /input/case.json --out-dir /ap
 
 Verify compares `result.json` against `answers.json`,
 `citation-check.json`, `conflicts.json` and `kb-index.json`,
-recomputes citation support from the work ledger, checks that every
-settled value is traceable to its cited quotes, and that verdicts
-match proposition statuses.
+recomputes citation support from the work ledger by re-typing every
+cited quote against its proposition (a verbatim quote that does not
+support the proposition fails), recomputes operation arithmetic
+from the cited operands, checks that every settled value is
+traceable to its cited quotes under unit normalization (bounds,
+composites and conversions included), that a settled proposition
+carrying counter-evidence has an adjudication warrant, that the
+direct answer is exactly what the propositions and claims derive,
+and that verdicts match proposition statuses. Because `result.json`
+is the contract file a scorer reads, verify also cross-checks its
+own answer payloads entry by entry: every `directAnswers` entry
+(canonical key, contract alias, or any field carrying the same
+shape) must carry the same `direct_answer` and `answer_sentences`
+as `answers.json` and as the propositions+claims derive, and every
+answers-carrying contract field must agree on verdict, proposition
+settled values and claim text+citations — editing `result.json`
+alone (e.g. 6.0 → 9.9 mg/L) fails with a named drift such as
+`Q1 result directAnswers direct_answer drift vs answers.json`.
+Text comparison normalizes whitespace only (trim + collapse runs);
+numeric formatting, units, punctuation and wording differences are
+drift. Build is bound by the same gate: its drift check runs this
+verify on the existing output set before overwriting, and the
+freshly written set must pass it too (exit 1 otherwise). Build re-derives
+proposition statuses from the remaining claims by value set:
+dropping an operand unsettles its operation, dropping one side of
+a stage/condition composite collapses it honestly.
 
 ## Method — three-route evidence graph + backward contradiction search
 
@@ -100,55 +123,94 @@ match proposition statuses.
    searchable-latest fallback answers provisionally from the newest
    readable version when the true latest is unreadable, and the
    verdict is downgraded to `partially_answered` with the gap named).
-3. **Typed edges.** A sentence SUPPORTS a proposition only with
-   concept coverage ≥ 0.5, a compatible value (unit-family guard: a
-   temperature never settles a count; years, date parts, 表3-style
-   reference numbers and version numbers like `v2` are not values
-   unless a date is asked; ranges are single values; p-value
-   propositions accept `p=`, `p值为`, `p<` and `p-value was` forms
-   but never a bare significance level), a relation cue or
-   concept-value adjacency (a short value sentence inherits its
-   heading's concepts), affirmed polarity, and stage/version
-   compatibility (stage is read per value from its own clause, so
-   计划样本量为100份，实际采集97份 settles both stages correctly).
-   Concepts are facet-deduped （溶解氧阈值 counts as 溶解氧 + 阈值）
+3. **Typed edges with support strength.** A sentence SUPPORTS a
+   proposition only when four bindings hold together: the subject
+   concept is matched, every discriminating facet concept （阈值/
+   饱和度/保存/浓度…) is matched, the value sits in a clause that
+   names the facet (or inherits a heading), and polarity/stage/
+   version are compatible. A measured value therefore never settles
+   a threshold （溶解氧为6.8 does not answer 溶解氧阈值）, another
+   quantity's threshold never settles this one （总氮阈值 ≠ 溶解氧阈值）,
+   and a bare page number in another clause settles nothing
+   （溶解氧报告共12页，阈值见附件）. Weak matches stay MENTIONS with
+   `why` reasons naming the failed binding. Values are
+   unit-normalized before comparison (6000 μg/L == 6.0 mg/L,
+   64.4 °F == 18 °C; an answer asked in mg/L is converted and the
+   original noted); years, date parts, 表3-style reference numbers
+   and version numbers like `v2` are not values unless a date is
+   asked; ranges are single values and a point inside a range does
+   not contradict it; bound assertions keep their semantics
+   （不得低于6.0 → ≥6.0, 未超过0.5 → ≤0.5, 未检出 with a stated limit
+   → below the detection limit, never the limit value and never
+   zero); p-value propositions accept `p=`, `p值为`, `p<` and
+   `p-value was` forms but never a bare significance level.
+   `A与B分别为X和Y` binds values positionally to their subjects;
+   an exception clause （除河口站外其余…) does not answer a question
+   about the excepted party and is noted on general answers.
+   Concepts are facet-deduped （溶解氧阈值 = 溶解氧 + 阈值）, multiword
+   phrases are single concepts (`dissolved oxygen`), a facet-
+   suffixed compound yields its analyte subject （铅浓度 → 铅 + 浓度）,
    and the asked unit family never comes from a single CJK char
-   （饱和度 asks the ratio family, not temperature). Polarity is
-   concept-aware negation binding scoped to the value-bearing
-   clause: `水温未达到18°C` is negated, `无菌采样条件下水温为18°C`
-   and `未破损的样品水温为18°C` stay affirmed, `showed no
-   contamination` and `was not damaged and temperature was 18` do
-   not negate a temperature value. Status values match
-   longest-marker-first on word boundaries (`not available` →
-   unavailable, `incomplete` → incomplete). List propositions
-   collect every enumerated item and are never contradicted by
-   another list item. Topical sentences without the requested
-   value are MENTIONS with `why` reasons; passages stating the
-   value is not yet available are ABSENCE edges — positive evidence
-   for `not_in_kb`.
-4. **Backward contradiction search.** Every SUPPORTS value is
+   （饱和度 asks the ratio family). Polarity is concept-aware
+   negation binding scoped to the value-bearing clause:
+   `水温未达到18°C` is negated, `无菌采样条件下水温为18°C` and
+   `未破损的样品水温为18°C` stay affirmed, `showed no
+   contamination` does not negate a temperature value. Stage is
+   read per value from its own clause （计划样本量为100份，实际采集97份
+   settles both stages); stage facets are governed by stage
+   compatibility, not facet presence （采集了97份 states an actual
+   collection). Status values match longest-marker-first on word
+   boundaries. List propositions collect every enumerated item
+   across documents (one item per document included) and are never
+   contradicted by another list item. Passages stating the value
+   is not yet available are ABSENCE edges — positive evidence for
+   `not_in_kb`.
+4. **Operation propositions.** Comparison and synthesis questions
+   are computed, not quoted: 合计/平均/相差/几倍/占比/百分点/增幅/
+   哪个更高/时间顺序 collect operand values whose own clauses name
+   the subject, label them by entity/stage/ordinal （湖滨站/计划/实际/
+   第一次）, deduplicate duplicate copies, and compute over
+   unit-normalized operands. The direct answer states the derived
+   result with its operands （相差为 3 份（由实际 97 份、计划 100 份
+   计算）; 增幅 12.5% is distinguished from 10 个百分点； a share
+   needs an explicit total). Same-label operand conflicts block
+   computation and surface as conflicts. Date answers trim to the
+   asked granularity （哪一年 → 2026, 几月 → 2026-11).
+5. **Backward contradiction search.** Every SUPPORTS value is
    re-searched against the whole corpus: same quantity qualifier,
-   same unit family, different value, independent source (duplicates
-   and superseded versions excluded) creates a CONTRADICTS edge. A
-   distinguishing-modifier guard keeps 保存温度 (storage, 4 °C) from
-   contradicting 水温 (water temperature).
-5. **Verdicts read off the graph.** `answered` (every proposition
-   settled), `partially_answered`, `not_in_kb` (no settling
-   evidence; nearest evidence cited with why-not reasons and the
-   document that would settle it named), `conflicting_evidence`
-   (both sides cited, values listed in the direct answer).
-   Conflicts adjudicate only on a warrant in the materials: an
-   explicit correction/supersession passage governs with the value
-   stated after the correction marker （由5.0更正为6.0 governs 6.0);
-   a planned-vs-actual stage contrast is presented with stage
-   labels; version discipline settles only when every
-   contradicting edge is an older version-chain member — a
-   non-versioned memo contradicting the newest protocol stays a
-   live conflict. Manifest aliases and note supersessions
-   (`protocol_final supersedes protocol_draft`, JSON or YAML
-   manifest) are applied to the version graph and recorded as
-   operations. Every proposition ends settled, conflicting, weak
-   or absent — there is no pending bucket.
+   same unit family, unit-normalized different value, independent
+   source (duplicates and superseded versions excluded) creates a
+   CONTRADICTS edge. Candidates must name the subject and, for
+   faceted quantities, the facet — a measured dissolved-oxygen
+   value does not contradict a threshold. A distinguishing-modifier
+   guard keeps 保存温度 (storage, 4 °C) from contradicting 水温；
+   distinct stated conditions （夏季 28 vs 冬季 8) are a condition
+   contrast, presented with labels, not a contradiction.
+6. **Verdicts, adjudication, premises.** `answered`,
+   `partially_answered`, `not_in_kb` (nearest evidence cited with
+   why-not reasons; the gap names the missing document class, e.g.
+   含统计检验 p 值的结果表）, `conflicting_evidence` (both sides
+   presented with value, document, version and date, plus a
+   conflict basis recording why correction/version/stage/condition
+   adjudication did not fire). Adjudication needs a warrant: the
+   latest correction in a correction chain governs
+   （由5.0更正为6.0, and a correction-of-correction supersedes the
+   earlier one; superseded values are annotated in the answer),
+   unless a governed newer version postdates the correction, which
+   reopens the conflict; a stage contrast settles the asked stage,
+   or presents 计划/实际 as a labeled composite when no stage is
+   asked; version discipline settles only when every contradicting
+   edge is an older version-chain member. Premise discipline: a
+   question presupposing a version the KB does not hold （协议v3…)
+   is corrected, not answered from v2; a version-specific question
+   that the KB does hold is answered from that version only; a
+   presupposed number the evidence contradicts is corrected in the
+   answer. Manifest aliases and note supersessions are applied to
+   the version graph and recorded as operations. Every proposition
+   ends settled, conflicting, weak or absent — there is no pending
+   bucket. Uncertainty is classified per answer into 证据不足 /
+   证据冲突 / 不可读 / 权限受限， and evidence independence counts
+   duplicate copies once.
 
 Outputs in `/app/output`: `result.json` (case_id + all contract
 fields; unfillable fields stay `null`, are listed in
@@ -207,15 +269,18 @@ cat /tmp/zxkb/work/review_checklist.md
 python3 /skills/weekly-skill/run.py build --case /tmp/zxkb/input/case.json --work-dir /tmp/zxkb/work --out-dir /tmp/zxkb/out
 ```
 
-Expected: Q1 answered (correction governs 6.0 mg/L), Q2 answered
-with a synthesized "相差 3" claim, Q3 not_in_kb (0.05 level does not
-settle a p-value), Q4 conflicting_evidence (18 vs 17 °C, values
-listed in the direct answer; storage 4 °C excluded by the modifier
-guard), Q5 answered （湖滨湿地站）, Q6 not_in_kb with absence
-evidence （溶解氧饱和度 facets matched), Q7 answered (storage
-4 °C); direct answers carry units; contract fills 11 of 12 fields
+Expected: Q1 answered (correction governs 6.0 mg/L, superseded 6.5
+annotated with its correction source), Q2 answered with the
+difference stated in the direct answer （相差为 3 份， computed from
+实际 97 and 计划 100), Q3 not_in_kb (0.05 level does not settle a
+p-value; the gap names the missing p-value results table), Q4
+conflicting_evidence (17 °C monitoring_memo vs 18 °C
+wetland_protocol_v2 v2, both sides with provenance and a conflict
+basis; storage 4 °C excluded), Q5 answered （湖滨湿地站）, Q6
+not_in_kb with absence evidence, Q7 answered (storage 4 °C);
+direct answers carry units; contract fills 11 of 12 fields
 (`journal_submission_id` deliberately unfillable → status 部分完成）;
-`SELF_CHECK: PASS`. `sample/selftest.py` (60/60) additionally locks
+`SELF_CHECK: PASS`. `sample/selftest.py` (88/88) additionally locks
 in the trap classes: PDF TJ/hex/CMap/ASCII85+Flate and nested-dict
 variants generated at runtime (the package ships no PDF), polarity
 binding both ways incl. same-clause unrelated negation, CJK ≥3-char
@@ -223,8 +288,18 @@ matching, substring/year/date/version-number traps, p-value forms,
 ranges, correction old→new governing, stage-mixed sentences, list
 enumeration, GBK decoding, DOCX/XLSX locator fidelity, heading
 context values, the searchable-latest provisional fallback, the
-mispointed-input guard, tamper/drift detection, and honest
-re-derivation after claim drops.
+mispointed-input guard, tamper/drift detection, honest
+re-derivation after claim drops — and the v3 depth classes:
+facet/subject/clause support binding (measured values and other
+quantities' thresholds never settle), unit-normalized equality and
+asked-unit conversion, bound and detection-limit semantics,
+exception clauses, false-premise correction, cross-document
+sum/ratio/share/percent/timeline computation, condition and stage
+composites, correction-of-correction chains, respectively binding,
+version-specific questions, hand-settled-conflict tamper
+detection, and result-only `directAnswers` tamper detection
+(editing the scored answer in `result.json` alone fails verify
+and the build drift gate, naming the question and field).
 
 ## Tool reference
 

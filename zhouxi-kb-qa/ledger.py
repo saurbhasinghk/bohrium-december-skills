@@ -222,7 +222,11 @@ def build_ledger(input_dir, corpus_files, manifest=None, recovered_map=None):
         if segments:
             full_text = "\n\n".join(t for _, t in segments)
             doc["chunks"] = _chunk_segments(doc_id, segments)
-            doc["normalized_hash"] = normalized_hash(full_text)
+            # duplicate detection keys on body sentences, not headings:
+            # the same content under a different title is still one
+            # piece of evidence, not two independent sources
+            body_text = "\n".join(sent for ch in doc["chunks"] for sent in ch["sentences"])
+            doc["normalized_hash"] = normalized_hash(body_text or full_text)
             doc["metadata"] = _metadata_from_text(full_text, meta)
         else:
             doc["metadata"] = _metadata_from_text("", meta)

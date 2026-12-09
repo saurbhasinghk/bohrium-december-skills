@@ -349,5 +349,153 @@ _, _, _, _, _r, _, _a = run_case({"plain.txt": "溶解氧阈值为6.0 mg/L。\n"
 check("T30 headingless plain text still carries paragraph locators",
       "SELF_CHECK: PASS" in _r.stdout and all(cit.get("locator") for c in _a["Q1"]["claims"] for cit in c["citations"]))
 
+# ---- v3 core-depth regressions ----------------------------------------
+check("U31 unit-normalized equality (6000 μg/L == 6.0 mg/L)",
+      graph._values_compatible("numeric", "6000", "6.0", "μg/l", "mg/l")
+      and not graph._values_compatible("numeric", "6000", "6.5", "μg/l", "mg/l"))
+check("U32 bounds: point satisfying a bound is compatible, bound extraction keeps the marker",
+      graph._values_compatible("numeric", "≥6.0", "6.8", "mg/l", "mg/l")
+      and not graph._values_compatible("numeric", "≥6.0", "5.0", "mg/l", "mg/l")
+      and graph.extract_values("溶解氧不得低于6.0 mg/L", "numeric")[0]["value"] == "≥6.0")
+check("U33 detection limit is a bound answer, never the limit value",
+      graph.extract_values("样品中铅未检出，检出限为0.01 mg/L", "numeric")[0]["value"] == "<0.01")
+check("U34 operation arithmetic (sum/ratio/share/pct_change)",
+      graph.compute_operation("sum", [{"label": "a", "value": "30", "norm_value": 30.0, "norm_unit": "count"},
+                                      {"label": "b", "value": "40", "norm_value": 40.0, "norm_unit": "count"}], "")[0] == "70"
+      and graph.compute_operation("ratio", [{"label": "actual", "value": "100", "norm_value": 100.0, "norm_unit": "count"},
+                                            {"label": "planned", "value": "80", "norm_value": 80.0, "norm_unit": "count"}],
+                                  "实际是计划的几倍")[0] == "1.25"
+      and graph.compute_operation("pct_change", [{"label": "__from__", "value": "80", "norm_value": 80.0, "norm_unit": "%"},
+                                                 {"label": "__to__", "value": "90", "norm_value": 90.0, "norm_unit": "%"}],
+                                  "合格率增幅")[0] == "12.5")
+check("U35 date granularity trims to the asked unit",
+      graph._date_granularity("采样日期是哪一年", "2026-11-02") == "2026"
+      and graph._date_granularity("采样日期是几月", "2026-11-02") == "2026-11")
+check("U36 english phrase concept (dissolved oxygen is one concept)",
+      "溶解氧" in [c["concept"] for c in graph.question_concepts("What is the dissolved oxygen threshold?")])
+
+_, _, _, _, _, _, _a = run_case({"m.md": "# 记录\n\n监测期间溶解氧为6.8 mg/L。\n"}, ["溶解氧阈值是多少？"])
+check("T31 measured value does not settle a threshold (facet binding)",
+      _a["Q1"]["verdict"] == "not_in_kb", _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"m.md": "# 记录\n\n溶解氧报告共12页，阈值见附件说明。\n"}, ["溶解氧阈值是多少？"])
+check("T32 bare page number in another clause does not settle (clause binding)",
+      _a["Q1"]["verdict"] == "not_in_kb", _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"m.md": "# 记录\n\n总氮阈值为1.0 mg/L。溶解氧监测按计划开展。\n"}, ["溶解氧阈值是多少？"])
+check("T33 other quantity's threshold does not settle (subject binding)",
+      _a["Q1"]["verdict"] == "not_in_kb", _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# A\n\n溶解氧阈值为6.0 mg/L。\n", "b.md": "# B\n\n溶解氧阈值为6000 μg/L。\n"}, ["溶解氧阈值是多少？"])
+check("T34 unit-equivalent values agree, no false conflict",
+      _a["Q1"]["verdict"] == "answered" and "6.0" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# A\n\n溶解氧阈值为6000 μg/L。\n"}, ["溶解氧阈值是多少 mg/L？"])
+check("T35 asked-unit conversion answers 6 mg/L with the original noted",
+      _a["Q1"]["verdict"] == "answered" and "6 mg/L" in _a["Q1"]["direct_answer"] and "6000" in _a["Q1"]["direct_answer"],
+      _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# A\n\n样品中铅未检出，检出限为0.01 mg/L。\n"}, ["铅浓度是多少？"])
+check("T36 not-detected answers below the detection limit, not 0.01 as a value",
+      _a["Q1"]["verdict"] == "answered" and "未检出" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# A\n\n除河口站外，其余站点水温均为18°C。\n"}, ["河口站水温是多少？", "各站点水温是多少？"])
+check("T37 exception clause excludes the asked station, general answer notes it",
+      _a["Q1"]["verdict"] == "not_in_kb" and _a["Q2"]["verdict"] == "answered" and "除河口站外" in _a["Q2"]["direct_answer"],
+      _a["Q1"]["direct_answer"] + " | " + _a["Q2"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# A\n\n协议规定溶解氧不得低于6.0 mg/L。\n"}, ["溶解氧阈值是多少？"])
+check("T38 lower-bound requirement answers as a bound",
+      _a["Q1"]["verdict"] == "answered" and "不低于 6.0" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"proto_v2.md": "# 协议\n\n溶解氧阈值为6.5 mg/L。\n"}, ["协议v3规定的溶解氧阈值是多少？"])
+check("T39 nonexistent version premise is corrected, not answered from v2",
+      _a["Q1"]["verdict"] == "not_in_kb" and "前提纠正" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# A\n\n湖滨站采集样本30份。\n", "b.md": "# B\n\n河口站采集样本40份。\n",
+                                 "c.md": "# C\n\n山地站采集样本50份。\n"}, ["三个站点合计采集了多少样本？"])
+check("T40 cross-document sum computes 120 with operand citations",
+      _a["Q1"]["verdict"] == "answered" and "120" in _a["Q1"]["direct_answer"]
+      and any(c.get("layer") == "synthesized" and c.get("operation") == "sum" for c in _a["Q1"]["claims"]),
+      _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# A\n\n计划样本量为80份，实际采集样本100份。合格率由80%提升到90%。\n"},
+                                ["实际采集样本量是计划样本量的几倍？", "合格率提升了多少个百分点？", "合格率的增幅是多少？"])
+check("T41 ratio / percentage points / percent change are distinguished",
+      "1.25" in _a["Q1"]["direct_answer"] and "10 百分点" in _a["Q2"]["direct_answer"] and "12.5" in _a["Q3"]["direct_answer"],
+      " | ".join(_a[k]["direct_answer"] for k in ("Q1", "Q2", "Q3")))
+_, _, _, _, _, _, _a = run_case({"a.md": "# A\n\n夏季水温为28°C，冬季水温为8°C。\n"}, ["水温是多少？"])
+check("T42 condition contrast presents both conditioned values",
+      _a["Q1"]["verdict"] == "answered" and "夏季 28" in _a["Q1"]["direct_answer"] and "冬季 8" in _a["Q1"]["direct_answer"],
+      _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"proto.md": "# 协议\n\n溶解氧阈值为6.5 mg/L。\n",
+                                 "corr1.md": "# 更正通知（2026-01-05）\n\n更正：溶解氧阈值更正为6.0 mg/L，以此为准。\n",
+                                 "corr2.md": "# 再次更正通知（2026-03-10）\n\n再次更正：溶解氧阈值更正为5.5 mg/L，此前更正作废，以此为准。\n"},
+                                ["溶解氧阈值是多少？"])
+check("T43 correction-of-correction: latest correction governs, old values annotated",
+      _a["Q1"]["verdict"] == "answered" and "5.5" in _a["Q1"]["direct_answer"] and "已被更正" in _a["Q1"]["direct_answer"],
+      _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# A\n\n第一次采样日期为2026-05-01。\n", "b.md": "# B\n\n第二次采样日期为2026-03-15。\n",
+                                 "c.md": "# C\n\n第三次采样日期为2026-08-20。\n"}, ["按时间顺序列出三次采样日期"])
+check("T44 timeline orders dates across documents",
+      _a["Q1"]["verdict"] == "answered" and _a["Q1"]["direct_answer"].index("2026-03-15") < _a["Q1"]["direct_answer"].index("2026-08-20"),
+      _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# A\n\n计划样本量为100份。实际采集样本97份。\n"}, ["样本量是多少？"])
+check("T45 stage-unspecified question presents planned and actual, no silent pick",
+      _a["Q1"]["verdict"] == "answered" and "计划 100" in _a["Q1"]["direct_answer"] and "实际 97" in _a["Q1"]["direct_answer"],
+      _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# A\n\n溶解氧阈值与总氮阈值分别为6.0 mg/L和1.0 mg/L。\n"},
+                                ["溶解氧阈值是多少？", "总氮阈值是多少？"])
+check("T46 respectively binds values positionally",
+      "6.0" in _a["Q1"]["direct_answer"] and "1.0" in _a["Q2"]["direct_answer"],
+      _a["Q1"]["direct_answer"] + " | " + _a["Q2"]["direct_answer"])
+_tmp, _inp, _out, _work, _r, _res, _a = run_case({"a.md": "# A\n\n溶解氧阈值为6.0 mg/L。\n", "b.md": "# B\n\n溶解氧阈值为7.0 mg/L。\n"},
+                                                 ["溶解氧阈值是多少？"])
+check("T47 conflict presents both sides with provenance and adjudication attempts",
+      _a["Q1"]["verdict"] == "conflicting_evidence" and "证据冲突" in _a["Q1"]["direct_answer"]
+      and bool(_a["Q1"]["propositions"][0].get("conflict_basis")),
+      _a["Q1"]["direct_answer"])
+# tamper with the adjudication: settle the conflict by hand in both files
+for _fn in ("result.json", "answers.json"):
+    _doc = json.load(open(os.path.join(_out, _fn), encoding="utf-8"))
+    _ans = _doc["answers"][0]
+    _ans["verdict"] = "answered"
+    _ans["propositions"][0]["status"] = "settled"
+    _ans["propositions"][0]["answer_value"] = "6.0"
+    _ans["propositions"][0]["conflicting_values"] = []
+    json.dump(_doc, open(os.path.join(_out, _fn), "w", encoding="utf-8"), ensure_ascii=False)
+_v = subprocess.run([sys.executable, os.path.join(SKILL, "run.py"), "verify",
+                     "--case", os.path.join(_inp, "case.json"), "--out-dir", _out, "--work-dir", _work],
+                    capture_output=True, text=True)
+check("T48 hand-settled conflict fails verify (counter-evidence without warrant / direct drift)",
+      "SELF_CHECK: FAIL" in _v.stdout)
+_, _, _, _, _, _, _a = run_case({"p_v1.md": "# 协议\n\n溶解氧阈值为5.0 mg/L。\n", "p_v2.md": "# 协议\n\n溶解氧阈值为6.5 mg/L。\n"},
+                                ["协议v1规定的溶解氧阈值是多少？", "现行溶解氧阈值是多少？"])
+check("T49 version-specific question answers from that version only",
+      "5.0" in _a["Q1"]["direct_answer"] and "6.5" in _a["Q2"]["direct_answer"],
+      _a["Q1"]["direct_answer"] + " | " + _a["Q2"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# A\n\n叶绿素a的p<0.05，差异显著。\n"}, ["叶绿素a的p值是多少？"])
+check("T50 p< bound reads as less-than, not as not-detected",
+      _a["Q1"]["verdict"] == "answered" and "小于 0.05" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# A\n\nSite A collected 30 samples. Site B collected 40 samples.\n"},
+                                ["What is the total number of samples collected?"])
+check("T51 english sum over same-document operands computes 70",
+      _a["Q1"]["verdict"] == "answered" and "70" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+
+# v3 acceptance-return fix: result.json directAnswers is scored text,
+# so editing it alone (answers.json + claims untouched) must fail.
+_tmp, _inp, _out, _work, _r, _res, _a = run_case({"a.md": "# A\n\n溶解氧阈值为6.0 mg/L。\n"}, ["溶解氧阈值是多少？"],
+                                                  contract={"answers": "x", "directAnswers": "y", "gaps": "z"})
+_doc = json.load(open(os.path.join(_out, "result.json"), encoding="utf-8"))
+_doc["directAnswers"][0]["direct_answer"] = _doc["directAnswers"][0]["direct_answer"].replace("6.0 mg/L", "6.0  mg/L") + " \n"
+json.dump(_doc, open(os.path.join(_out, "result.json"), "w", encoding="utf-8"), ensure_ascii=False)
+_v_ws = subprocess.run([sys.executable, os.path.join(SKILL, "run.py"), "verify",
+                        "--case", os.path.join(_inp, "case.json"), "--out-dir", _out, "--work-dir", _work],
+                       capture_output=True, text=True)
+_doc["directAnswers"][0]["direct_answer"] = _doc["directAnswers"][0]["direct_answer"].replace("6.0", "9.9")
+json.dump(_doc, open(os.path.join(_out, "result.json"), "w", encoding="utf-8"), ensure_ascii=False)
+_tampered = open(os.path.join(_out, "result.json"), "rb").read()
+_v = subprocess.run([sys.executable, os.path.join(SKILL, "run.py"), "verify",
+                     "--case", os.path.join(_inp, "case.json"), "--out-dir", _out, "--work-dir", _work],
+                    capture_output=True, text=True)
+_b = subprocess.run([sys.executable, os.path.join(SKILL, "run.py"), "build",
+                     "--case", os.path.join(_inp, "case.json"), "--work-dir", _work, "--out-dir", _out],
+                    capture_output=True, text=True)
+check("T52 result-only directAnswers tamper (6.0->9.9) fails verify+build naming Q1 drift; whitespace-only edit passes",
+      "SELF_CHECK: PASS" in _v_ws.stdout
+      and _v.returncode == 1 and "Q1 result directAnswers direct_answer drift vs answers.json" in _v.stdout
+      and _b.returncode == 1 and "SELF_CHECK: FAIL" in _b.stdout
+      and open(os.path.join(_out, "result.json"), "rb").read() == _tampered)
+
 print("\n%d/%d passed" % (sum(PASS), len(PASS)))
 sys.exit(0 if all(PASS) else 1)

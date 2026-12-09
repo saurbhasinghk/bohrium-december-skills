@@ -1,0 +1,14 @@
+{
+ "case_id": "SELFTEST-MS-33-PLANTED",
+ "output_contract": [
+  "review_report",
+  "findings",
+  "evidence_basis",
+  "result_status",
+  "coverage_checklist",
+  "recomputation_record",
+  "summary",
+  "uncertainties",
+  "journal_submission_id"
+ ]
+}

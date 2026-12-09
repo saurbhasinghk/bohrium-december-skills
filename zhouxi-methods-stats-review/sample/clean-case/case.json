@@ -1,0 +1,13 @@
+{
+ "case_id": "SELFTEST-MS-33-CLEAN",
+ "output_contract": [
+  "review_report",
+  "findings",
+  "evidence_basis",
+  "result_status",
+  "coverage_checklist",
+  "recomputation_record",
+  "summary",
+  "uncertainties"
+ ]
+}

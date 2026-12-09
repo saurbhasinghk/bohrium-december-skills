@@ -1,0 +1,90 @@
+{
+  "case_id": "sample-crispr-series-001",
+  "figures": [
+    {
+      "id": "figA_sgrna_design",
+      "objects": [
+        {
+          "color_role": "primary",
+          "kind": "dna",
+          "label": "Target DNA",
+          "name": "target_dna"
+        },
+        {
+          "color_role": "accent",
+          "kind": "guide",
+          "label": "sgRNA",
+          "name": "guide_rna"
+        },
+        {
+          "color_role": "secondary",
+          "kind": "cas9",
+          "label": "Cas9",
+          "name": "cas9"
+        }
+      ],
+      "title": "A. sgRNA design"
+    },
+    {
+      "id": "figB_transfection",
+      "objects": [
+        {
+          "color_role": "secondary",
+          "kind": "cas9",
+          "label": "Cas9",
+          "name": "cas9"
+        },
+        {
+          "color_role": "primary",
+          "kind": "cell",
+          "label": "HEK293T cell",
+          "name": "cell"
+        },
+        {
+          "color_role": "accent",
+          "kind": "drop",
+          "label": "Plasmid",
+          "name": "plasmid"
+        }
+      ],
+      "title": "B. Transfection"
+    },
+    {
+      "id": "figC_validation",
+      "objects": [
+        {
+          "color_role": "primary",
+          "kind": "cell",
+          "label": "Edited cell",
+          "name": "cell"
+        },
+        {
+          "color_role": "secondary",
+          "kind": "sequencer",
+          "label": "Sequencer",
+          "name": "sequencer"
+        },
+        {
+          "color_role": "accent",
+          "kind": "chart",
+          "label": "Indel %",
+          "name": "indel_chart"
+        }
+      ],
+      "title": "C. Sequencing validation"
+    }
+  ],
+  "output_contract": {
+    "fields": [
+      "case_id",
+      "status",
+      "figure_files",
+      "style_config",
+      "asset_mapping",
+      "verification",
+      "summary",
+      "limitations"
+    ]
+  },
+  "series_name": "CRISPR editing workflow series"
+}

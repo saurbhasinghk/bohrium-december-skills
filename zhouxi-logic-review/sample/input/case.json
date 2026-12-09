@@ -1,0 +1,9 @@
+{
+  "case_id": "sample-logic-001",
+  "output_contract": {
+    "审查报告": "逐条问题、位置、严重度和修改建议",
+    "依据与边界": "稿件原文、证据及待复核项",
+    "结果状态": "通过、问题、待复核和未检查项",
+    "unfillable_probe_field": "deliberately unfillable sample field"
+  }
+}

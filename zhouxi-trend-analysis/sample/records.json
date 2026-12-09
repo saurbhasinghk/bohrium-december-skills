@@ -1,0 +1,3983 @@
+[
+ {
+  "id": "S030",
+  "title": "Sulfide electrolyte: study S030 in 2016",
+  "year": 2016,
+  "authors": [
+   "Novak Petr",
+   "Mueller Anna"
+  ],
+  "venue": "Nature Energy",
+  "citations": 33,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. However, moisture stability remains a challenge: the sulfide surface degrades in humid air and no reliable moisture barrier has been demonstrated.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S031",
+  "title": "Sulfide electrolyte: study S031 in 2016",
+  "year": 2016,
+  "authors": [
+   "Kim Joon",
+   "Singh Priya"
+  ],
+  "venue": "Chem Mater",
+  "citations": 34,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability.  The cell function under stack pressure is discussed; cellular degradation pathways are reviewed without new ion transport data.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S032",
+  "title": "Sulfide electrolyte: study S032 in 2016",
+  "year": 2016,
+  "authors": [
+   "Garcia Luis",
+   "Kim Joon"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 34,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S087",
+  "title": "Garnet electrolyte: study S087 in 2016",
+  "year": 2016,
+  "authors": [
+   "Chen Wei",
+   "Wang Fang"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 27,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S088",
+  "title": "Garnet electrolyte: study S088 in 2016",
+  "year": 2016,
+  "authors": [
+   "Mueller Anna",
+   "Kim Joon"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 39,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability.  The cell function under stack pressure is discussed; cellular degradation pathways are reviewed without new ion transport data.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S089",
+  "title": "Garnet electrolyte: study S089 in 2016",
+  "year": 2016,
+  "authors": [
+   "Chen Wei",
+   "Singh Priya"
+  ],
+  "venue": "Chem Mater",
+  "citations": 45,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S090",
+  "title": "Garnet electrolyte: study S090 in 2016",
+  "year": 2016,
+  "authors": [
+   "Mueller Anna",
+   "Chen Wei"
+  ],
+  "venue": "Nature Energy",
+  "citations": 27,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S091",
+  "title": "Garnet electrolyte: study S091 in 2016",
+  "year": 2016,
+  "authors": [
+   "Novak Petr",
+   "Mueller Anna"
+  ],
+  "venue": "Joule",
+  "citations": 44,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S092",
+  "title": "Garnet electrolyte: study S092 in 2016",
+  "year": 2016,
+  "authors": [
+   "Wang Fang",
+   "Novak Petr"
+  ],
+  "venue": "Chem Mater",
+  "citations": 41,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S121",
+  "title": "Polymer electrolyte: study S121 in 2016",
+  "year": 2016,
+  "authors": [
+   "Tanaka Yuki",
+   "Wang Fang"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 20,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S122",
+  "title": "Polymer electrolyte: study S122 in 2016",
+  "year": 2016,
+  "authors": [
+   "Mueller Anna",
+   "Singh Priya"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 22,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability.  The cell function under stack pressure is discussed; cellular degradation pathways are reviewed without new ion transport data.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S123",
+  "title": "Polymer electrolyte: study S123 in 2016",
+  "year": 2016,
+  "authors": [
+   "Chen Wei",
+   "Singh Priya"
+  ],
+  "venue": "Joule",
+  "citations": 25,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S151",
+  "title": "Dendrite suppression: study S151 in 2016",
+  "year": 2016,
+  "authors": [
+   "Garcia Luis",
+   "Mueller Anna"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 32,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S196",
+  "title": "Nasicon electrolyte: study S196 in 2016",
+  "year": 2016,
+  "authors": [
+   "Novak Petr",
+   "Chen Wei"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 27,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon electrolyte"
+  ],
+  "abstract": "This work studies nasicon electrolyte for solid-state batteries. The nasicon electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S197",
+  "title": "Nasicon electrolyte: study S197 in 2016",
+  "year": 2016,
+  "authors": [
+   "Kim Joon",
+   "Tanaka Yuki"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 25,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon electrolyte"
+  ],
+  "abstract": "This work studies nasicon electrolyte for solid-state batteries. The nasicon electrolyte route is evaluated for ionic transport and cycling stability.  The cell function under stack pressure is discussed; cellular degradation pathways are reviewed without new ion transport data.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S198",
+  "title": "Nasicon electrolyte: study S198 in 2016",
+  "year": 2016,
+  "authors": [
+   "Chen Wei",
+   "Wang Fang"
+  ],
+  "venue": "Chem Mater",
+  "citations": 23,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon electrolyte"
+  ],
+  "abstract": "This work studies nasicon electrolyte for solid-state batteries. The nasicon electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S033",
+  "title": "Sulfide electrolyte: study S033 in 2017",
+  "year": 2017,
+  "authors": [
+   "Mueller Anna",
+   "Kim Joon"
+  ],
+  "venue": "Nature Energy",
+  "citations": 24,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. However, moisture stability remains a challenge: the sulfide surface degrades in humid air and no reliable moisture barrier has been demonstrated.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S034",
+  "title": "Sulfide electrolyte: study S034 in 2017",
+  "year": 2017,
+  "authors": [
+   "Mueller Anna",
+   "Wang Fang"
+  ],
+  "venue": "Nature Energy",
+  "citations": 30,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S035",
+  "title": "Sulfide electrolyte: study S035 in 2017",
+  "year": 2017,
+  "authors": [
+   "Wang Fang",
+   "Novak Petr"
+  ],
+  "venue": "Chem Mater",
+  "citations": 29,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S036",
+  "title": "Sulfide electrolyte: study S036 in 2017",
+  "year": 2017,
+  "authors": [
+   "Singh Priya",
+   "Mueller Anna"
+  ],
+  "venue": "Chem Mater",
+  "citations": 30,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S093",
+  "title": "Garnet electrolyte: study S093 in 2017",
+  "year": 2017,
+  "authors": [
+   "Novak Petr",
+   "Kim Joon"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 44,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S094",
+  "title": "Garnet electrolyte: study S094 in 2017",
+  "year": 2017,
+  "authors": [
+   "Mueller Anna",
+   "Garcia Luis"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 43,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S095",
+  "title": "Garnet electrolyte: study S095 in 2017",
+  "year": 2017,
+  "authors": [
+   "Singh Priya",
+   "Garcia Luis"
+  ],
+  "venue": "Chem Mater",
+  "citations": 39,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S096",
+  "title": "Garnet electrolyte: study S096 in 2017",
+  "year": 2017,
+  "authors": [
+   "Garcia Luis",
+   "Kim Joon"
+  ],
+  "venue": "Joule",
+  "citations": 33,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S097",
+  "title": "Garnet electrolyte: study S097 in 2017",
+  "year": 2017,
+  "authors": [
+   "Novak Petr",
+   "Garcia Luis"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 42,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S098",
+  "title": "Garnet electrolyte: study S098 in 2017",
+  "year": 2017,
+  "authors": [
+   "Singh Priya",
+   "Garcia Luis"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 30,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S124",
+  "title": "Polymer electrolyte: study S124 in 2017",
+  "year": 2017,
+  "authors": [
+   "Singh Priya",
+   "Novak Petr"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 22,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S125",
+  "title": "Polymer electrolyte: study S125 in 2017",
+  "year": 2017,
+  "authors": [
+   "Tanaka Yuki",
+   "Mueller Anna"
+  ],
+  "venue": "Nature Energy",
+  "citations": 21,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S126",
+  "title": "Polymer electrolyte: study S126 in 2017",
+  "year": 2017,
+  "authors": [
+   "Wang Fang",
+   "Singh Priya"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 11,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S152",
+  "title": "Dendrite suppression: study S152 in 2017",
+  "year": 2017,
+  "authors": [
+   "Chen Wei",
+   "Novak Petr"
+  ],
+  "venue": "Nature Energy",
+  "citations": 29,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S153",
+  "title": "Dendrite suppression: study S153 in 2017",
+  "year": 2017,
+  "authors": [
+   "Tanaka Yuki",
+   "Wang Fang"
+  ],
+  "venue": "Joule",
+  "citations": 18,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S199",
+  "title": "Nasicon electrolyte: study S199 in 2017",
+  "year": 2017,
+  "authors": [
+   "Wang Fang",
+   "Tanaka Yuki"
+  ],
+  "venue": "Joule",
+  "citations": 14,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon electrolyte"
+  ],
+  "abstract": "This work studies nasicon electrolyte for solid-state batteries. The nasicon electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S200",
+  "title": "Nasicon electrolyte: study S200 in 2017",
+  "year": 2017,
+  "authors": [
+   "Garcia Luis",
+   "Novak Petr"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 21,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon electrolyte"
+  ],
+  "abstract": "This work studies nasicon electrolyte for solid-state batteries. The nasicon electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S201",
+  "title": "Nasicon electrolyte: study S201 in 2017",
+  "year": 2017,
+  "authors": [
+   "Garcia Luis",
+   "Tanaka Yuki"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 26,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon electrolyte"
+  ],
+  "abstract": "This work studies nasicon electrolyte for solid-state batteries. The nasicon electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S037",
+  "title": "Sulfide electrolyte: study S037 in 2018",
+  "year": 2018,
+  "authors": [
+   "Wang Fang",
+   "Garcia Luis"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 30,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. However, moisture stability remains a challenge: the sulfide surface degrades in humid air and no reliable moisture barrier has been demonstrated.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S038",
+  "title": "Sulfide electrolyte: study S038 in 2018",
+  "year": 2018,
+  "authors": [
+   "Kim Joon",
+   "Singh Priya"
+  ],
+  "venue": "Nature Energy",
+  "citations": 31,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S039",
+  "title": "Sulfide electrolyte: study S039 in 2018",
+  "year": 2018,
+  "authors": [
+   "Kim Joon",
+   "Garcia Luis"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 32,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S040",
+  "title": "Sulfide electrolyte: study S040 in 2018",
+  "year": 2018,
+  "authors": [
+   "Tanaka Yuki",
+   "Kim Joon"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 34,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S041",
+  "title": "Sulfide electrolyte: study S041 in 2018",
+  "year": 2018,
+  "authors": [
+   "Singh Priya",
+   "Mueller Anna"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 24,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S099",
+  "title": "Garnet electrolyte: study S099 in 2018",
+  "year": 2018,
+  "authors": [
+   "Mueller Anna",
+   "Chen Wei"
+  ],
+  "venue": "Chem Mater",
+  "citations": 39,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S100",
+  "title": "Garnet electrolyte: study S100 in 2018",
+  "year": 2018,
+  "authors": [
+   "Wang Fang",
+   "Novak Petr"
+  ],
+  "venue": "Joule",
+  "citations": 30,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S101",
+  "title": "Garnet electrolyte: study S101 in 2018",
+  "year": 2018,
+  "authors": [
+   "Wang Fang",
+   "Tanaka Yuki"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 33,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S102",
+  "title": "Garnet electrolyte: study S102 in 2018",
+  "year": 2018,
+  "authors": [
+   "Garcia Luis",
+   "Chen Wei"
+  ],
+  "venue": "Joule",
+  "citations": 45,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S103",
+  "title": "Garnet electrolyte: study S103 in 2018",
+  "year": 2018,
+  "authors": [
+   "Garcia Luis",
+   "Tanaka Yuki"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 29,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S127",
+  "title": "Polymer electrolyte: study S127 in 2018",
+  "year": 2018,
+  "authors": [
+   "Mueller Anna",
+   "Chen Wei"
+  ],
+  "venue": "Chem Mater",
+  "citations": 26,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S128",
+  "title": "Polymer electrolyte: study S128 in 2018",
+  "year": 2018,
+  "authors": [
+   "Chen Wei",
+   "Singh Priya"
+  ],
+  "venue": "Joule",
+  "citations": 9,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S129",
+  "title": "Polymer electrolyte: study S129 in 2018",
+  "year": 2018,
+  "authors": [
+   "Singh Priya",
+   "Chen Wei"
+  ],
+  "venue": "Joule",
+  "citations": 13,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S154",
+  "title": "Dendrite suppression: study S154 in 2018",
+  "year": 2018,
+  "authors": [
+   "Wang Fang",
+   "Kim Joon"
+  ],
+  "venue": "Joule",
+  "citations": 20,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S155",
+  "title": "Dendrite suppression: study S155 in 2018",
+  "year": 2018,
+  "authors": [
+   "Kim Joon",
+   "Mueller Anna"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 25,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S202",
+  "title": "Nasicon electrolyte: study S202 in 2018",
+  "year": 2018,
+  "authors": [
+   "Wang Fang",
+   "Garcia Luis"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 14,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon electrolyte"
+  ],
+  "abstract": "This work studies nasicon electrolyte for solid-state batteries. The nasicon electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S203",
+  "title": "Nasicon electrolyte: study S203 in 2018",
+  "year": 2018,
+  "authors": [
+   "Chen Wei",
+   "Tanaka Yuki"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 19,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon electrolyte"
+  ],
+  "abstract": "This work studies nasicon electrolyte for solid-state batteries. The nasicon electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S042",
+  "title": "Sulfide electrolyte: study S042 in 2019",
+  "year": 2019,
+  "authors": [
+   "Novak Petr",
+   "Wang Fang"
+  ],
+  "venue": "Joule",
+  "citations": 26,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. However, moisture stability remains a challenge: the sulfide surface degrades in humid air and no reliable moisture barrier has been demonstrated.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S043",
+  "title": "Sulfide electrolyte: study S043 in 2019",
+  "year": 2019,
+  "authors": [
+   "Wang Fang",
+   "Chen Wei"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 36,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability.  The cell function under stack pressure is discussed; cellular degradation pathways are reviewed without new ion transport data.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S044",
+  "title": "Sulfide electrolyte: study S044 in 2019",
+  "year": 2019,
+  "authors": [
+   "Singh Priya",
+   "Garcia Luis"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 34,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S045",
+  "title": "Sulfide electrolyte: study S045 in 2019",
+  "year": 2019,
+  "authors": [
+   "Chen Wei",
+   "Garcia Luis"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 35,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S046",
+  "title": "Sulfide electrolyte: study S046 in 2019",
+  "year": 2019,
+  "authors": [
+   "Garcia Luis",
+   "Singh Priya"
+  ],
+  "venue": "Chem Mater",
+  "citations": 23,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S047",
+  "title": "Sulfide electrolyte: study S047 in 2019",
+  "year": 2019,
+  "authors": [
+   "Kim Joon",
+   "Singh Priya"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 38,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S104",
+  "title": "Garnet electrolyte: study S104 in 2019",
+  "year": 2019,
+  "authors": [
+   "Garcia Luis",
+   "Chen Wei"
+  ],
+  "venue": "Chem Mater",
+  "citations": 30,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S105",
+  "title": "Garnet electrolyte: study S105 in 2019",
+  "year": 2019,
+  "authors": [
+   "Tanaka Yuki",
+   "Kim Joon"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 27,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability.  The cell function under stack pressure is discussed; cellular degradation pathways are reviewed without new ion transport data.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S106",
+  "title": "Garnet electrolyte: study S106 in 2019",
+  "year": 2019,
+  "authors": [
+   "Mueller Anna",
+   "Singh Priya"
+  ],
+  "venue": "Joule",
+  "citations": 32,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S107",
+  "title": "Garnet electrolyte: study S107 in 2019",
+  "year": 2019,
+  "authors": [
+   "Mueller Anna",
+   "Kim Joon"
+  ],
+  "venue": "Chem Mater",
+  "citations": 35,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S108",
+  "title": "Garnet electrolyte: study S108 in 2019",
+  "year": 2019,
+  "authors": [
+   "Novak Petr",
+   "Singh Priya"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 28,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S130",
+  "title": "Polymer electrolyte: study S130 in 2019",
+  "year": 2019,
+  "authors": [
+   "Mueller Anna",
+   "Tanaka Yuki"
+  ],
+  "venue": "Joule",
+  "citations": 27,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S131",
+  "title": "Polymer electrolyte: study S131 in 2019",
+  "year": 2019,
+  "authors": [
+   "Chen Wei",
+   "Novak Petr"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 21,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability.  The cell function under stack pressure is discussed; cellular degradation pathways are reviewed without new ion transport data.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S132",
+  "title": "Polymer electrolyte: study S132 in 2019",
+  "year": 2019,
+  "authors": [
+   "Garcia Luis",
+   "Chen Wei"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 27,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S156",
+  "title": "Dendrite suppression: study S156 in 2019",
+  "year": 2019,
+  "authors": [
+   "Novak Petr",
+   "Garcia Luis"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 19,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S157",
+  "title": "Dendrite suppression: study S157 in 2019",
+  "year": 2019,
+  "authors": [
+   "Singh Priya",
+   "Mueller Anna"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 29,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability.  The cell function under stack pressure is discussed; cellular degradation pathways are reviewed without new ion transport data.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S158",
+  "title": "Dendrite suppression: study S158 in 2019",
+  "year": 2019,
+  "authors": [
+   "Garcia Luis",
+   "Novak Petr"
+  ],
+  "venue": "Joule",
+  "citations": 34,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S204",
+  "title": "Nasicon electrolyte: study S204 in 2019",
+  "year": 2019,
+  "authors": [
+   "Chen Wei",
+   "Wang Fang"
+  ],
+  "venue": "Nature Energy",
+  "citations": 29,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon electrolyte"
+  ],
+  "abstract": "This work studies nasicon electrolyte for solid-state batteries. The nasicon electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S205",
+  "title": "Nasicon electrolyte: study S205 in 2019",
+  "year": 2019,
+  "authors": [
+   "Tanaka Yuki",
+   "Novak Petr"
+  ],
+  "venue": "Joule",
+  "citations": 18,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon electrolyte"
+  ],
+  "abstract": "This work studies nasicon electrolyte for solid-state batteries. The nasicon electrolyte route is evaluated for ionic transport and cycling stability.  The cell function under stack pressure is discussed; cellular degradation pathways are reviewed without new ion transport data.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S048",
+  "title": "Sulfide electrolyte: study S048 in 2020",
+  "year": 2020,
+  "authors": [
+   "Chen Wei",
+   "Tanaka Yuki"
+  ],
+  "venue": "Joule",
+  "citations": 31,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. However, moisture stability remains a challenge: the sulfide surface degrades in humid air and no reliable moisture barrier has been demonstrated.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S049",
+  "title": "Sulfide electrolyte: study S049 in 2020",
+  "year": 2020,
+  "authors": [
+   "Garcia Luis",
+   "Singh Priya"
+  ],
+  "venue": "Joule",
+  "citations": 38,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S050",
+  "title": "Sulfide electrolyte: study S050 in 2020",
+  "year": 2020,
+  "authors": [
+   "Singh Priya",
+   "Chen Wei"
+  ],
+  "venue": "Chem Mater",
+  "citations": 25,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S051",
+  "title": "Sulfide electrolyte: study S051 in 2020",
+  "year": 2020,
+  "authors": [
+   "Chen Wei",
+   "Mueller Anna"
+  ],
+  "venue": "Nature Energy",
+  "citations": 33,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S052",
+  "title": "Sulfide electrolyte: study S052 in 2020",
+  "year": 2020,
+  "authors": [
+   "Garcia Luis",
+   "Kim Joon"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 38,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S053",
+  "title": "Sulfide electrolyte: study S053 in 2020",
+  "year": 2020,
+  "authors": [
+   "Garcia Luis",
+   "Wang Fang"
+  ],
+  "venue": "Joule",
+  "citations": 31,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S054",
+  "title": "Sulfide electrolyte: study S054 in 2020",
+  "year": 2020,
+  "authors": [
+   "Chen Wei",
+   "Wang Fang"
+  ],
+  "venue": "Chem Mater",
+  "citations": 34,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S109",
+  "title": "Garnet electrolyte: study S109 in 2020",
+  "year": 2020,
+  "authors": [
+   "Wang Fang",
+   "Tanaka Yuki"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 39,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S110",
+  "title": "Garnet electrolyte: study S110 in 2020",
+  "year": 2020,
+  "authors": [
+   "Garcia Luis",
+   "Chen Wei"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 35,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S111",
+  "title": "Garnet electrolyte: study S111 in 2020",
+  "year": 2020,
+  "authors": [
+   "Mueller Anna",
+   "Wang Fang"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 39,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S112",
+  "title": "Garnet electrolyte: study S112 in 2020",
+  "year": 2020,
+  "authors": [
+   "Garcia Luis",
+   "Wang Fang"
+  ],
+  "venue": "Chem Mater",
+  "citations": 35,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S133",
+  "title": "Polymer electrolyte: study S133 in 2020",
+  "year": 2020,
+  "authors": [
+   "Wang Fang",
+   "Novak Petr"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 9,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S134",
+  "title": "Polymer electrolyte: study S134 in 2020",
+  "year": 2020,
+  "authors": [
+   "Mueller Anna",
+   "Wang Fang"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 13,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S135",
+  "title": "Polymer electrolyte: study S135 in 2020",
+  "year": 2020,
+  "authors": [
+   "Kim Joon",
+   "Wang Fang"
+  ],
+  "venue": "Nature Energy",
+  "citations": 22,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S159",
+  "title": "Dendrite suppression: study S159 in 2020",
+  "year": 2020,
+  "authors": [
+   "Novak Petr",
+   "Mueller Anna"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 20,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S160",
+  "title": "Dendrite suppression: study S160 in 2020",
+  "year": 2020,
+  "authors": [
+   "Kim Joon",
+   "Garcia Luis"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 34,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S161",
+  "title": "Dendrite suppression: study S161 in 2020",
+  "year": 2020,
+  "authors": [
+   "Kim Joon",
+   "Chen Wei"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 28,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S162",
+  "title": "Dendrite suppression: study S162 in 2020",
+  "year": 2020,
+  "authors": [
+   "Mueller Anna",
+   "Novak Petr"
+  ],
+  "venue": "Chem Mater",
+  "citations": 17,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S206",
+  "title": "Nasicon electrolyte: study S206 in 2020",
+  "year": 2020,
+  "authors": [
+   "Mueller Anna",
+   "Singh Priya"
+  ],
+  "venue": "Nature Energy",
+  "citations": 28,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon electrolyte"
+  ],
+  "abstract": "This work studies nasicon electrolyte for solid-state batteries. The nasicon electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S207",
+  "title": "Nasicon electrolyte: study S207 in 2020",
+  "year": 2020,
+  "authors": [
+   "Novak Petr",
+   "Garcia Luis"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 26,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon electrolyte"
+  ],
+  "abstract": "This work studies nasicon electrolyte for solid-state batteries. The nasicon electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S001",
+  "title": "Halide electrolyte: study S001 in 2021",
+  "year": 2021,
+  "authors": [
+   "Garcia Luis",
+   "Wang Fang"
+  ],
+  "venue": "Chem Mater",
+  "citations": 28,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. However, moisture stability remains a challenge: the sulfide surface degrades in humid air and no reliable moisture barrier has been demonstrated.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S002",
+  "title": "Halide electrolyte: study S002 in 2021",
+  "year": 2021,
+  "authors": [
+   "Kim Joon",
+   "Wang Fang"
+  ],
+  "venue": "Joule",
+  "citations": 22,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S055",
+  "title": "Sulfide electrolyte: study S055 in 2021",
+  "year": 2021,
+  "authors": [
+   "Mueller Anna",
+   "Singh Priya"
+  ],
+  "venue": "Nature Energy",
+  "citations": 39,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. However, moisture stability remains a challenge: the sulfide surface degrades in humid air and no reliable moisture barrier has been demonstrated.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S056",
+  "title": "Sulfide electrolyte: study S056 in 2021",
+  "year": 2021,
+  "authors": [
+   "Garcia Luis",
+   "Tanaka Yuki"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 23,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S057",
+  "title": "Sulfide electrolyte: study S057 in 2021",
+  "year": 2021,
+  "authors": [
+   "Chen Wei",
+   "Kim Joon"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 28,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S058",
+  "title": "Sulfide electrolyte: study S058 in 2021",
+  "year": 2021,
+  "authors": [
+   "Chen Wei",
+   "Mueller Anna"
+  ],
+  "venue": "Chem Mater",
+  "citations": 34,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S059",
+  "title": "Sulfide electrolyte: study S059 in 2021",
+  "year": 2021,
+  "authors": [
+   "Garcia Luis",
+   "Novak Petr"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 31,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S060",
+  "title": "Sulfide electrolyte: study S060 in 2021",
+  "year": 2021,
+  "authors": [
+   "Wang Fang",
+   "Mueller Anna"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 40,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S061",
+  "title": "Sulfide electrolyte: study S061 in 2021",
+  "year": 2021,
+  "authors": [
+   "Mueller Anna",
+   "Singh Priya"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 26,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S113",
+  "title": "Garnet electrolyte: study S113 in 2021",
+  "year": 2021,
+  "authors": [
+   "Mueller Anna",
+   "Kim Joon"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 40,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S114",
+  "title": "Garnet electrolyte: study S114 in 2021",
+  "year": 2021,
+  "authors": [
+   "Tanaka Yuki",
+   "Singh Priya"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 28,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S115",
+  "title": "Garnet electrolyte: study S115 in 2021",
+  "year": 2021,
+  "authors": [
+   "Mueller Anna",
+   "Chen Wei"
+  ],
+  "venue": "Chem Mater",
+  "citations": 36,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S136",
+  "title": "Polymer electrolyte: study S136 in 2021",
+  "year": 2021,
+  "authors": [
+   "Tanaka Yuki",
+   "Wang Fang"
+  ],
+  "venue": "Joule",
+  "citations": 13,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S137",
+  "title": "Polymer electrolyte: study S137 in 2021",
+  "year": 2021,
+  "authors": [
+   "Chen Wei",
+   "Singh Priya"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 25,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S138",
+  "title": "Polymer electrolyte: study S138 in 2021",
+  "year": 2021,
+  "authors": [
+   "Novak Petr",
+   "Tanaka Yuki"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 23,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S163",
+  "title": "Dendrite suppression: study S163 in 2021",
+  "year": 2021,
+  "authors": [
+   "Mueller Anna",
+   "Garcia Luis"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 35,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S164",
+  "title": "Dendrite suppression: study S164 in 2021",
+  "year": 2021,
+  "authors": [
+   "Wang Fang",
+   "Novak Petr"
+  ],
+  "venue": "Chem Mater",
+  "citations": 33,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S165",
+  "title": "Dendrite suppression: study S165 in 2021",
+  "year": 2021,
+  "authors": [
+   "Novak Petr",
+   "Kim Joon"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 20,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S166",
+  "title": "Dendrite suppression: study S166 in 2021",
+  "year": 2021,
+  "authors": [
+   "Novak Petr",
+   "Kim Joon"
+  ],
+  "venue": "Nature Energy",
+  "citations": 35,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S167",
+  "title": "Dendrite suppression: study S167 in 2021",
+  "year": 2021,
+  "authors": [
+   "Tanaka Yuki",
+   "Singh Priya"
+  ],
+  "venue": "Joule",
+  "citations": 26,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S208",
+  "title": "Nasicon solid electrolyte: study S208 in 2021",
+  "year": 2021,
+  "authors": [
+   "Novak Petr",
+   "Wang Fang"
+  ],
+  "venue": "Chem Mater",
+  "citations": 23,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon solid electrolyte"
+  ],
+  "abstract": "This work studies nasicon solid electrolyte for solid-state batteries. The nasicon solid electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S209",
+  "title": "Nasicon solid electrolyte: study S209 in 2021",
+  "year": 2021,
+  "authors": [
+   "Singh Priya",
+   "Mueller Anna"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 25,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon solid electrolyte"
+  ],
+  "abstract": "This work studies nasicon solid electrolyte for solid-state batteries. The nasicon solid electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S210",
+  "title": "Nasicon solid electrolyte: study S210 in 2021",
+  "year": 2021,
+  "authors": [
+   "Novak Petr",
+   "Garcia Luis"
+  ],
+  "venue": "Joule",
+  "citations": 22,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon solid electrolyte"
+  ],
+  "abstract": "This work studies nasicon solid electrolyte for solid-state batteries. The nasicon solid electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S221",
+  "title": "Nasicon electrolyte revisited as nasicon solid electrolyte: study S221 in 2021",
+  "year": 2021,
+  "authors": [
+   "Singh Priya",
+   "Garcia Luis"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 22,
+  "terms": [
+   "nasicon electrolyte",
+   "nasicon solid electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies nasicon electrolyte revisited as nasicon solid electrolyte for solid-state batteries. The nasicon electrolyte revisited as nasicon solid electrolyte route is evaluated for ionic transport and cycling stability. We use nasicon electrolyte and nasicon solid electrolyte interchangeably for the same framework.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S003",
+  "title": "Halide electrolyte: study S003 in 2022",
+  "year": 2022,
+  "authors": [
+   "Garcia Luis",
+   "Tanaka Yuki"
+  ],
+  "venue": "Chem Mater",
+  "citations": 20,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. However, moisture stability remains a challenge: the sulfide surface degrades in humid air and no reliable moisture barrier has been demonstrated.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S004",
+  "title": "Halide electrolyte: study S004 in 2022",
+  "year": 2022,
+  "authors": [
+   "Novak Petr",
+   "Kim Joon"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 23,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability.  The cell function under stack pressure is discussed; cellular degradation pathways are reviewed without new ion transport data.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S005",
+  "title": "Halide electrolyte: study S005 in 2022",
+  "year": 2022,
+  "authors": [
+   "Novak Petr",
+   "Singh Priya"
+  ],
+  "venue": "Chem Mater",
+  "citations": 22,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S006",
+  "title": "Halide electrolyte: study S006 in 2022",
+  "year": 2022,
+  "authors": [
+   "Tanaka Yuki",
+   "Chen Wei"
+  ],
+  "venue": "Joule",
+  "citations": 33,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S062",
+  "title": "Sulfide electrolyte: study S062 in 2022",
+  "year": 2022,
+  "authors": [
+   "Tanaka Yuki",
+   "Wang Fang"
+  ],
+  "venue": "Chem Mater",
+  "citations": 33,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. However, moisture stability remains a challenge: the sulfide surface degrades in humid air and no reliable moisture barrier has been demonstrated.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S063",
+  "title": "Sulfide electrolyte: study S063 in 2022",
+  "year": 2022,
+  "authors": [
+   "Tanaka Yuki",
+   "Mueller Anna"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 33,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability.  The cell function under stack pressure is discussed; cellular degradation pathways are reviewed without new ion transport data.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S064",
+  "title": "Sulfide electrolyte: study S064 in 2022",
+  "year": 2022,
+  "authors": [
+   "Chen Wei",
+   "Wang Fang"
+  ],
+  "venue": "Joule",
+  "citations": 40,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S065",
+  "title": "Sulfide electrolyte: study S065 in 2022",
+  "year": 2022,
+  "authors": [
+   "Mueller Anna",
+   "Chen Wei"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 39,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S066",
+  "title": "Sulfide electrolyte: study S066 in 2022",
+  "year": 2022,
+  "authors": [
+   "Wang Fang",
+   "Chen Wei"
+  ],
+  "venue": "Nature Energy",
+  "citations": 39,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S067",
+  "title": "Sulfide electrolyte: study S067 in 2022",
+  "year": 2022,
+  "authors": [
+   "Mueller Anna",
+   "Tanaka Yuki"
+  ],
+  "venue": "Nature Energy",
+  "citations": 37,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S068",
+  "title": "Sulfide electrolyte: study S068 in 2022",
+  "year": 2022,
+  "authors": [
+   "Wang Fang",
+   "Kim Joon"
+  ],
+  "venue": "Nature Energy",
+  "citations": 27,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S116",
+  "title": "Garnet electrolyte: study S116 in 2022",
+  "year": 2022,
+  "authors": [
+   "Chen Wei",
+   "Garcia Luis"
+  ],
+  "venue": "Joule",
+  "citations": 45,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S117",
+  "title": "Garnet electrolyte: study S117 in 2022",
+  "year": 2022,
+  "authors": [
+   "Mueller Anna",
+   "Wang Fang"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 45,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability.  The cell function under stack pressure is discussed; cellular degradation pathways are reviewed without new ion transport data.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S139",
+  "title": "Polymer electrolyte: study S139 in 2022",
+  "year": 2022,
+  "authors": [
+   "Chen Wei",
+   "Garcia Luis"
+  ],
+  "venue": "Nature Energy",
+  "citations": 20,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S140",
+  "title": "Polymer electrolyte: study S140 in 2022",
+  "year": 2022,
+  "authors": [
+   "Garcia Luis",
+   "Kim Joon"
+  ],
+  "venue": "Nature Energy",
+  "citations": 16,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability.  The cell function under stack pressure is discussed; cellular degradation pathways are reviewed without new ion transport data.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S141",
+  "title": "Polymer electrolyte: study S141 in 2022",
+  "year": 2022,
+  "authors": [
+   "Chen Wei",
+   "Novak Petr"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 20,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S168",
+  "title": "Dendrite suppression: study S168 in 2022",
+  "year": 2022,
+  "authors": [
+   "Kim Joon",
+   "Chen Wei"
+  ],
+  "venue": "Chem Mater",
+  "citations": 22,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S169",
+  "title": "Dendrite suppression: study S169 in 2022",
+  "year": 2022,
+  "authors": [
+   "Garcia Luis",
+   "Mueller Anna"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 33,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability.  The cell function under stack pressure is discussed; cellular degradation pathways are reviewed without new ion transport data.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S170",
+  "title": "Dendrite suppression: study S170 in 2022",
+  "year": 2022,
+  "authors": [
+   "Tanaka Yuki",
+   "Kim Joon"
+  ],
+  "venue": "Joule",
+  "citations": 29,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S171",
+  "title": "Dendrite suppression: study S171 in 2022",
+  "year": 2022,
+  "authors": [
+   "Chen Wei",
+   "Mueller Anna"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 22,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S172",
+  "title": "Dendrite suppression: study S172 in 2022",
+  "year": 2022,
+  "authors": [
+   "Garcia Luis",
+   "Kim Joon"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 30,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S173",
+  "title": "Dendrite suppression: study S173 in 2022",
+  "year": 2022,
+  "authors": [
+   "Garcia Luis",
+   "Novak Petr"
+  ],
+  "venue": "Chem Mater",
+  "citations": 27,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S211",
+  "title": "Nasicon solid electrolyte: study S211 in 2022",
+  "year": 2022,
+  "authors": [
+   "Garcia Luis",
+   "Mueller Anna"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 25,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon solid electrolyte"
+  ],
+  "abstract": "This work studies nasicon solid electrolyte for solid-state batteries. The nasicon solid electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S212",
+  "title": "Nasicon solid electrolyte: study S212 in 2022",
+  "year": 2022,
+  "authors": [
+   "Singh Priya",
+   "Wang Fang"
+  ],
+  "venue": "Joule",
+  "citations": 30,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon solid electrolyte"
+  ],
+  "abstract": "This work studies nasicon solid electrolyte for solid-state batteries. The nasicon solid electrolyte route is evaluated for ionic transport and cycling stability.  The cell function under stack pressure is discussed; cellular degradation pathways are reviewed without new ion transport data.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S213",
+  "title": "Nasicon solid electrolyte: study S213 in 2022",
+  "year": 2022,
+  "authors": [
+   "Mueller Anna",
+   "Singh Priya"
+  ],
+  "venue": "Nature Energy",
+  "citations": 18,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon solid electrolyte"
+  ],
+  "abstract": "This work studies nasicon solid electrolyte for solid-state batteries. The nasicon solid electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S222",
+  "title": "Nasicon solid electrolyte (formerly nasicon electrolyte): study S222 in 2022",
+  "year": 2022,
+  "authors": [
+   "Novak Petr",
+   "Kim Joon"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 19,
+  "terms": [
+   "nasicon electrolyte",
+   "nasicon solid electrolyte",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies nasicon solid electrolyte (formerly nasicon electrolyte) for solid-state batteries. The nasicon solid electrolyte (formerly nasicon electrolyte) route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S007",
+  "title": "Halide electrolyte: study S007 in 2023",
+  "year": 2023,
+  "authors": [
+   "Chen Wei",
+   "Garcia Luis"
+  ],
+  "venue": "Joule",
+  "citations": 16,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. However, moisture stability remains a challenge: the sulfide surface degrades in humid air and no reliable moisture barrier has been demonstrated.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S008",
+  "title": "Halide electrolyte: study S008 in 2023",
+  "year": 2023,
+  "authors": [
+   "Kim Joon",
+   "Garcia Luis"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 33,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S009",
+  "title": "Halide electrolyte: study S009 in 2023",
+  "year": 2023,
+  "authors": [
+   "Tanaka Yuki",
+   "Mueller Anna"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 33,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S010",
+  "title": "Halide electrolyte: study S010 in 2023",
+  "year": 2023,
+  "authors": [
+   "Singh Priya",
+   "Mueller Anna"
+  ],
+  "venue": "Chem Mater",
+  "citations": 20,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S011",
+  "title": "Halide electrolyte: study S011 in 2023",
+  "year": 2023,
+  "authors": [
+   "Novak Petr",
+   "Tanaka Yuki"
+  ],
+  "venue": "Chem Mater",
+  "citations": 23,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S012",
+  "title": "Halide electrolyte: study S012 in 2023",
+  "year": 2023,
+  "authors": [
+   "Wang Fang",
+   "Garcia Luis"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 26,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S069",
+  "title": "Sulfide electrolyte: study S069 in 2023",
+  "year": 2023,
+  "authors": [
+   "Novak Petr",
+   "Mueller Anna"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 28,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. However, moisture stability remains a challenge: the sulfide surface degrades in humid air and no reliable moisture barrier has been demonstrated.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S070",
+  "title": "Sulfide electrolyte: study S070 in 2023",
+  "year": 2023,
+  "authors": [
+   "Wang Fang",
+   "Novak Petr"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 31,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S071",
+  "title": "Sulfide electrolyte: study S071 in 2023",
+  "year": 2023,
+  "authors": [
+   "Chen Wei",
+   "Singh Priya"
+  ],
+  "venue": "Chem Mater",
+  "citations": 25,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S072",
+  "title": "Sulfide electrolyte: study S072 in 2023",
+  "year": 2023,
+  "authors": [
+   "Garcia Luis",
+   "Singh Priya"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 23,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S073",
+  "title": "Sulfide electrolyte: study S073 in 2023",
+  "year": 2023,
+  "authors": [
+   "Mueller Anna",
+   "Novak Petr"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 29,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S074",
+  "title": "Sulfide electrolyte: study S074 in 2023",
+  "year": 2023,
+  "authors": [
+   "Tanaka Yuki",
+   "Mueller Anna"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 32,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S118",
+  "title": "Garnet electrolyte: study S118 in 2023",
+  "year": 2023,
+  "authors": [
+   "Singh Priya",
+   "Mueller Anna"
+  ],
+  "venue": "Joule",
+  "citations": 36,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S142",
+  "title": "Polymer electrolyte: study S142 in 2023",
+  "year": 2023,
+  "authors": [
+   "Singh Priya",
+   "Mueller Anna"
+  ],
+  "venue": "Chem Mater",
+  "citations": 10,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S143",
+  "title": "Polymer electrolyte: study S143 in 2023",
+  "year": 2023,
+  "authors": [
+   "Chen Wei",
+   "Novak Petr"
+  ],
+  "venue": "Chem Mater",
+  "citations": 27,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S144",
+  "title": "Polymer electrolyte: study S144 in 2023",
+  "year": 2023,
+  "authors": [
+   "Singh Priya",
+   "Chen Wei"
+  ],
+  "venue": "Chem Mater",
+  "citations": 16,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S174",
+  "title": "Dendrite suppression: study S174 in 2023",
+  "year": 2023,
+  "authors": [
+   "Wang Fang",
+   "Mueller Anna"
+  ],
+  "venue": "Chem Mater",
+  "citations": 17,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S175",
+  "title": "Dendrite suppression: study S175 in 2023",
+  "year": 2023,
+  "authors": [
+   "Garcia Luis",
+   "Wang Fang"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 21,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S176",
+  "title": "Dendrite suppression: study S176 in 2023",
+  "year": 2023,
+  "authors": [
+   "Mueller Anna",
+   "Novak Petr"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 27,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S177",
+  "title": "Dendrite suppression: study S177 in 2023",
+  "year": 2023,
+  "authors": [
+   "Chen Wei",
+   "Wang Fang"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 18,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S178",
+  "title": "Dendrite suppression: study S178 in 2023",
+  "year": 2023,
+  "authors": [
+   "Singh Priya",
+   "Chen Wei"
+  ],
+  "venue": "Chem Mater",
+  "citations": 28,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S179",
+  "title": "Dendrite suppression: study S179 in 2023",
+  "year": 2023,
+  "authors": [
+   "Kim Joon",
+   "Garcia Luis"
+  ],
+  "venue": "Nature Energy",
+  "citations": 32,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S180",
+  "title": "Dendrite suppression: study S180 in 2023",
+  "year": 2023,
+  "authors": [
+   "Mueller Anna",
+   "Kim Joon"
+  ],
+  "venue": "Chem Mater",
+  "citations": 19,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S214",
+  "title": "Nasicon solid electrolyte: study S214 in 2023",
+  "year": 2023,
+  "authors": [
+   "Novak Petr",
+   "Tanaka Yuki"
+  ],
+  "venue": "Joule",
+  "citations": 26,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon solid electrolyte"
+  ],
+  "abstract": "This work studies nasicon solid electrolyte for solid-state batteries. The nasicon solid electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S215",
+  "title": "Nasicon solid electrolyte: study S215 in 2023",
+  "year": 2023,
+  "authors": [
+   "Novak Petr",
+   "Mueller Anna"
+  ],
+  "venue": "Nature Energy",
+  "citations": 25,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon solid electrolyte"
+  ],
+  "abstract": "This work studies nasicon solid electrolyte for solid-state batteries. The nasicon solid electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S216",
+  "title": "Nasicon solid electrolyte: study S216 in 2023",
+  "year": 2023,
+  "authors": [
+   "Singh Priya",
+   "Kim Joon"
+  ],
+  "venue": "Chem Mater",
+  "citations": 16,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon solid electrolyte"
+  ],
+  "abstract": "This work studies nasicon solid electrolyte for solid-state batteries. The nasicon solid electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S013",
+  "title": "Halide electrolyte: study S013 in 2024",
+  "year": 2024,
+  "authors": [
+   "Kim Joon",
+   "Mueller Anna"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 32,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. However, moisture stability remains a challenge: the sulfide surface degrades in humid air and no reliable moisture barrier has been demonstrated.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S014",
+  "title": "Halide electrolyte: study S014 in 2024",
+  "year": 2024,
+  "authors": [
+   "Chen Wei",
+   "Mueller Anna"
+  ],
+  "venue": "Nature Energy",
+  "citations": 25,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S015",
+  "title": "Halide electrolyte: study S015 in 2024",
+  "year": 2024,
+  "authors": [
+   "Kim Joon",
+   "Tanaka Yuki"
+  ],
+  "venue": "Joule",
+  "citations": 20,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S016",
+  "title": "Halide electrolyte: study S016 in 2024",
+  "year": 2024,
+  "authors": [
+   "Novak Petr",
+   "Chen Wei"
+  ],
+  "venue": "Chem Mater",
+  "citations": 21,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S017",
+  "title": "Halide electrolyte: study S017 in 2024",
+  "year": 2024,
+  "authors": [
+   "Tanaka Yuki",
+   "Mueller Anna"
+  ],
+  "venue": "Joule",
+  "citations": 21,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S018",
+  "title": "Halide electrolyte: study S018 in 2024",
+  "year": 2024,
+  "authors": [
+   "Wang Fang",
+   "Mueller Anna"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 15,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S019",
+  "title": "Halide electrolyte: study S019 in 2024",
+  "year": 2024,
+  "authors": [
+   "Kim Joon",
+   "Chen Wei"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 31,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S020",
+  "title": "Halide electrolyte: study S020 in 2024",
+  "year": 2024,
+  "authors": [
+   "Tanaka Yuki",
+   "Wang Fang"
+  ],
+  "venue": "Chem Mater",
+  "citations": 25,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S075",
+  "title": "Sulfide electrolyte: study S075 in 2024",
+  "year": 2024,
+  "authors": [
+   "Singh Priya",
+   "Kim Joon"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 26,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. However, moisture stability remains a challenge: the sulfide surface degrades in humid air and no reliable moisture barrier has been demonstrated.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S076",
+  "title": "Sulfide electrolyte: study S076 in 2024",
+  "year": 2024,
+  "authors": [
+   "Wang Fang",
+   "Kim Joon"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 36,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S077",
+  "title": "Sulfide electrolyte: study S077 in 2024",
+  "year": 2024,
+  "authors": [
+   "Novak Petr",
+   "Garcia Luis"
+  ],
+  "venue": "Joule",
+  "citations": 28,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S078",
+  "title": "Sulfide electrolyte: study S078 in 2024",
+  "year": 2024,
+  "authors": [
+   "Singh Priya",
+   "Chen Wei"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 31,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S079",
+  "title": "Sulfide electrolyte: study S079 in 2024",
+  "year": 2024,
+  "authors": [
+   "Garcia Luis",
+   "Tanaka Yuki"
+  ],
+  "venue": "Chem Mater",
+  "citations": 38,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S080",
+  "title": "Sulfide electrolyte: study S080 in 2024",
+  "year": 2024,
+  "authors": [
+   "Mueller Anna",
+   "Singh Priya"
+  ],
+  "venue": "Chem Mater",
+  "citations": 36,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S119",
+  "title": "Garnet electrolyte: study S119 in 2024",
+  "year": 2024,
+  "authors": [
+   "Novak Petr",
+   "Garcia Luis"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 28,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S145",
+  "title": "Polymer electrolyte: study S145 in 2024",
+  "year": 2024,
+  "authors": [
+   "Tanaka Yuki",
+   "Kim Joon"
+  ],
+  "venue": "Joule",
+  "citations": 17,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S146",
+  "title": "Polymer electrolyte: study S146 in 2024",
+  "year": 2024,
+  "authors": [
+   "Novak Petr",
+   "Garcia Luis"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 26,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S147",
+  "title": "Polymer electrolyte: study S147 in 2024",
+  "year": 2024,
+  "authors": [
+   "Chen Wei",
+   "Novak Petr"
+  ],
+  "venue": "Nature Energy",
+  "citations": 27,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S181",
+  "title": "Dendrite suppression: study S181 in 2024",
+  "year": 2024,
+  "authors": [
+   "Kim Joon",
+   "Garcia Luis"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 32,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S182",
+  "title": "Dendrite suppression: study S182 in 2024",
+  "year": 2024,
+  "authors": [
+   "Tanaka Yuki",
+   "Singh Priya"
+  ],
+  "venue": "Chem Mater",
+  "citations": 21,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S183",
+  "title": "Dendrite suppression: study S183 in 2024",
+  "year": 2024,
+  "authors": [
+   "Wang Fang",
+   "Tanaka Yuki"
+  ],
+  "venue": "Joule",
+  "citations": 28,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S184",
+  "title": "Dendrite suppression: study S184 in 2024",
+  "year": 2024,
+  "authors": [
+   "Tanaka Yuki",
+   "Novak Petr"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 21,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S185",
+  "title": "Dendrite suppression: study S185 in 2024",
+  "year": 2024,
+  "authors": [
+   "Wang Fang",
+   "Kim Joon"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 31,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S186",
+  "title": "Dendrite suppression: study S186 in 2024",
+  "year": 2024,
+  "authors": [
+   "Chen Wei",
+   "Novak Petr"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 17,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S187",
+  "title": "Dendrite suppression: study S187 in 2024",
+  "year": 2024,
+  "authors": [
+   "Chen Wei",
+   "Kim Joon"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 29,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S217",
+  "title": "Nasicon solid electrolyte: study S217 in 2024",
+  "year": 2024,
+  "authors": [
+   "Chen Wei",
+   "Garcia Luis"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 14,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon solid electrolyte"
+  ],
+  "abstract": "This work studies nasicon solid electrolyte for solid-state batteries. The nasicon solid electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S218",
+  "title": "Nasicon solid electrolyte: study S218 in 2024",
+  "year": 2024,
+  "authors": [
+   "Singh Priya",
+   "Novak Petr"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 23,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon solid electrolyte"
+  ],
+  "abstract": "This work studies nasicon solid electrolyte for solid-state batteries. The nasicon solid electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S900",
+  "title": "åºæçµæ± çµè§£è´¨ç ç©¶è¿å±",
+  "year": 2024,
+  "authors": [
+   "Wang Fang"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 5,
+  "terms": [
+   "halide electrolyte"
+  ],
+  "abstract": "Review of halide electrolyte progress for solid-state batteries.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S021",
+  "title": "Halide electrolyte: study S021 in 2025",
+  "year": 2025,
+  "authors": [
+   "Novak Petr",
+   "Mueller Anna"
+  ],
+  "venue": "Nature Energy",
+  "citations": 32,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. However, moisture stability remains a challenge: the sulfide surface degrades in humid air and no reliable moisture barrier has been demonstrated.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S022",
+  "title": "Halide electrolyte: study S022 in 2025",
+  "year": 2025,
+  "authors": [
+   "Tanaka Yuki",
+   "Singh Priya"
+  ],
+  "venue": "Joule",
+  "citations": 18,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability.  The cell function under stack pressure is discussed; cellular degradation pathways are reviewed without new ion transport data.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S023",
+  "title": "Halide electrolyte: study S023 in 2025",
+  "year": 2025,
+  "authors": [
+   "Kim Joon",
+   "Wang Fang"
+  ],
+  "venue": "Nature Energy",
+  "citations": 20,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S024",
+  "title": "Halide electrolyte: study S024 in 2025",
+  "year": 2025,
+  "authors": [
+   "Chen Wei",
+   "Novak Petr"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 29,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S025",
+  "title": "Halide electrolyte: study S025 in 2025",
+  "year": 2025,
+  "authors": [
+   "Singh Priya",
+   "Kim Joon"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 18,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S026",
+  "title": "Halide electrolyte: study S026 in 2025",
+  "year": 2025,
+  "authors": [
+   "Wang Fang",
+   "Mueller Anna"
+  ],
+  "venue": "Nature Energy",
+  "citations": 21,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S027",
+  "title": "Halide electrolyte: study S027 in 2025",
+  "year": 2025,
+  "authors": [
+   "Mueller Anna",
+   "Chen Wei"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 22,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S028",
+  "title": "Halide electrolyte: study S028 in 2025",
+  "year": 2025,
+  "authors": [
+   "Novak Petr",
+   "Garcia Luis"
+  ],
+  "venue": "Chem Mater",
+  "citations": 17,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S029",
+  "title": "Halide electrolyte: study S029 in 2025",
+  "year": 2025,
+  "authors": [
+   "Novak Petr",
+   "Chen Wei"
+  ],
+  "venue": "Nature Energy",
+  "citations": 31,
+  "terms": [
+   "halide electrolyte",
+   "interface engineering",
+   "ionic conductivity"
+  ],
+  "abstract": "This work studies halide electrolyte for solid-state batteries. The halide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S081",
+  "title": "Sulfide electrolyte: study S081 in 2025",
+  "year": 2025,
+  "authors": [
+   "Wang Fang",
+   "Novak Petr"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 24,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. However, moisture stability remains a challenge: the sulfide surface degrades in humid air and no reliable moisture barrier has been demonstrated.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S082",
+  "title": "Sulfide electrolyte: study S082 in 2025",
+  "year": 2025,
+  "authors": [
+   "Singh Priya",
+   "Mueller Anna"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 25,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability.  The cell function under stack pressure is discussed; cellular degradation pathways are reviewed without new ion transport data.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S083",
+  "title": "Sulfide electrolyte: study S083 in 2025",
+  "year": 2025,
+  "authors": [
+   "Mueller Anna",
+   "Tanaka Yuki"
+  ],
+  "venue": "Nature Energy",
+  "citations": 22,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S084",
+  "title": "Sulfide electrolyte: study S084 in 2025",
+  "year": 2025,
+  "authors": [
+   "Singh Priya",
+   "Novak Petr"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 23,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S085",
+  "title": "Sulfide electrolyte: study S085 in 2025",
+  "year": 2025,
+  "authors": [
+   "Mueller Anna",
+   "Wang Fang"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 36,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S086",
+  "title": "Sulfide electrolyte: study S086 in 2025",
+  "year": 2025,
+  "authors": [
+   "Singh Priya",
+   "Chen Wei"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 40,
+  "terms": [
+   "interface engineering",
+   "moisture stability",
+   "sulfide electrolyte"
+  ],
+  "abstract": "This work studies sulfide electrolyte for solid-state batteries. The sulfide electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S120",
+  "title": "Garnet electrolyte: study S120 in 2025",
+  "year": 2025,
+  "authors": [
+   "Novak Petr",
+   "Wang Fang"
+  ],
+  "venue": "Chem Mater",
+  "citations": 39,
+  "terms": [
+   "cycling stability",
+   "garnet electrolyte",
+   "interface engineering"
+  ],
+  "abstract": "This work studies garnet electrolyte for solid-state batteries. The garnet electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S148",
+  "title": "Polymer electrolyte: study S148 in 2025",
+  "year": 2025,
+  "authors": [
+   "Kim Joon",
+   "Garcia Luis"
+  ],
+  "venue": "Joule",
+  "citations": 18,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S149",
+  "title": "Polymer electrolyte: study S149 in 2025",
+  "year": 2025,
+  "authors": [
+   "Mueller Anna",
+   "Kim Joon"
+  ],
+  "venue": "Nature Energy",
+  "citations": 18,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability.  The cell function under stack pressure is discussed; cellular degradation pathways are reviewed without new ion transport data.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S150",
+  "title": "Polymer electrolyte: study S150 in 2025",
+  "year": 2025,
+  "authors": [
+   "Novak Petr",
+   "Wang Fang"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 18,
+  "terms": [
+   "interface engineering",
+   "polymer electrolyte"
+  ],
+  "abstract": "This work studies polymer electrolyte for solid-state batteries. The polymer electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S188",
+  "title": "Dendrite suppression: study S188 in 2025",
+  "year": 2025,
+  "authors": [
+   "Singh Priya",
+   "Wang Fang"
+  ],
+  "venue": "Joule",
+  "citations": 29,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S189",
+  "title": "Dendrite suppression: study S189 in 2025",
+  "year": 2025,
+  "authors": [
+   "Mueller Anna",
+   "Garcia Luis"
+  ],
+  "venue": "Solid State Ionics",
+  "citations": 34,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability.  The cell function under stack pressure is discussed; cellular degradation pathways are reviewed without new ion transport data.",
+  "date_type": "issue"
+ },
+ {
+  "id": "S190",
+  "title": "Dendrite suppression: study S190 in 2025",
+  "year": 2025,
+  "authors": [
+   "Novak Petr",
+   "Tanaka Yuki"
+  ],
+  "venue": "Chem Mater",
+  "citations": 19,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S191",
+  "title": "Dendrite suppression: study S191 in 2025",
+  "year": 2025,
+  "authors": [
+   "Kim Joon",
+   "Chen Wei"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 32,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S192",
+  "title": "Dendrite suppression: study S192 in 2025",
+  "year": 2025,
+  "authors": [
+   "Chen Wei",
+   "Garcia Luis"
+  ],
+  "venue": "Joule",
+  "citations": 18,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S193",
+  "title": "Dendrite suppression: study S193 in 2025",
+  "year": 2025,
+  "authors": [
+   "Singh Priya",
+   "Garcia Luis"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 17,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S194",
+  "title": "Dendrite suppression: study S194 in 2025",
+  "year": 2025,
+  "authors": [
+   "Tanaka Yuki",
+   "Kim Joon"
+  ],
+  "venue": "ACS Energy Letters",
+  "citations": 18,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S195",
+  "title": "Dendrite suppression: study S195 in 2025",
+  "year": 2025,
+  "authors": [
+   "Singh Priya",
+   "Tanaka Yuki"
+  ],
+  "venue": "Chem Mater",
+  "citations": 22,
+  "terms": [
+   "cycling stability",
+   "dendrite suppression",
+   "interface engineering"
+  ],
+  "abstract": "This work studies dendrite suppression for solid-state batteries. The dendrite suppression route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S219",
+  "title": "Nasicon solid electrolyte: study S219 in 2025",
+  "year": 2025,
+  "authors": [
+   "Novak Petr",
+   "Kim Joon"
+  ],
+  "venue": "Advanced Materials",
+  "citations": 20,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon solid electrolyte"
+  ],
+  "abstract": "This work studies nasicon solid electrolyte for solid-state batteries. The nasicon solid electrolyte route is evaluated for ionic transport and cycling stability. ",
+  "date_type": "issue"
+ },
+ {
+  "id": "S220",
+  "title": "Nasicon solid electrolyte: study S220 in 2025",
+  "year": 2025,
+  "authors": [
+   "Kim Joon",
+   "Chen Wei"
+  ],
+  "venue": "Nature Energy",
+  "citations": 21,
+  "terms": [
+   "interface engineering",
+   "ionic conductivity",
+   "nasicon solid electrolyte"
+  ],
+  "abstract": "This work studies nasicon solid electrolyte for solid-state batteries. The nasicon solid electrolyte route is evaluated for ionic transport and cycling stability.  The cell function under stack pressure is discussed; cellular degradation pathways are reviewed without new ion transport data.",
+  "date_type": "issue"
+ }
+]

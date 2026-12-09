@@ -1,0 +1,15 @@
+{
+ "_note": "Synthetic demo case. journal_submission_id is deliberately unfillable and must stay null with status partial.",
+ "case_id": "SAMPLE-ZHOUXI-TREND-001",
+ "output_contract": [
+  "research_question",
+  "trend_analysis",
+  "topic_evolution",
+  "representative_works",
+  "research_gaps",
+  "evidence_matrix",
+  "uncertainty",
+  "journal_submission_id"
+ ],
+ "research_question": "Synthetic demo: which solid-state battery electrolyte topics are nascent, expanding, plateauing or contracting, who represents each stage, and where are the candidate gaps?"
+}

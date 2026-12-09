@@ -1,0 +1,59 @@
+{
+  "case_id": "sample-lib-001",
+  "output_contract": [
+    "资料结果",
+    "操作证据",
+    "失败与恢复",
+    "运行状态",
+    "不确定性"
+  ],
+  "metadata": {
+    "drafts/catalyst_paper_v10.md": {
+      "title": "Catalyst paper",
+      "author": "Li Na"
+    },
+    "data/batch07.csv": {
+      "title": "Batch 07 activity",
+      "instrument": "GC-2014"
+    },
+    "figures/fig3_sem.png": {
+      "title": "SEM figure 3",
+      "status": "expected"
+    }
+  },
+  "aliases": {
+    "终稿": "drafts/catalyst_paper_final.md",
+    "校准数据": "data/æµè¯æ°æ®_calibration.csv"
+  },
+  "admin_notes": [
+    {
+      "file": "drafts/catalyst_paper_v10.md",
+      "supersedes": "drafts/catalyst_paper_final.md",
+      "current": true,
+      "note": "post-review version; the file named final predates review"
+    },
+    "catalyst_paper_final.md supersedes catalyst_paper_v9.md"
+  ],
+  "questions": [
+    {
+      "id": "Q1",
+      "question": "What is the current version of the catalyst paper?"
+    },
+    {
+      "id": "Q2",
+      "question": "终稿 是哪个文件"
+    },
+    {
+      "id": "Q3",
+      "question": "find calibration sensor offset data"
+    },
+    {
+      "id": "Q4",
+      "question": "which file superseded catalyst_paper_final.md"
+    },
+    {
+      "id": "Q5",
+      "question": "find files about quantum entanglement"
+    }
+  ]
+}

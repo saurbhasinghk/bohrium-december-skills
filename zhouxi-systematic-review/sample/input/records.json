@@ -1,0 +1,258 @@
+[
+ {
+  "abstract": "We measured air temperature at 48 sites on tree-lined and control streets in a dense urban district over a full summer. Street trees were associated with lower afternoon air temperature. Sensors recorded temperature every 10 minutes and models adjusted for traffic and building height.",
+  "authors": [
+   "Garcia M",
+   "Chen L"
+  ],
+  "doi": "10.1000/heat.001",
+  "id": "R01",
+  "language": "en",
+  "methods": "Field measurement with paired sensors on 24 tree-lined streets and 24 control streets. Temperature recorded at 2 m height across the full summer season. Regression adjusted for traffic volume and building height.",
+  "results": "Air temperature was reduced by 1.8 °C (95% CI 1.2 to 2.4) on tree-lined streets compared with control streets. The cooling effect persisted after adjustment.",
+  "source": "sample-db",
+  "title": "Street trees reduce afternoon air temperature in a dense urban district",
+  "type": "journal article",
+  "year": 2021
+ },
+ {
+  "abstract": "Duplicate export of the street-tree field study from a second database.",
+  "authors": [
+   "Garcia M",
+   "Chen L"
+  ],
+  "doi": "https://doi.org/10.1000/HEAT.001",
+  "id": "R02",
+  "language": "en",
+  "source": "sample-db-2",
+  "title": "Street trees reduce afternoon air temperature in a dense urban district",
+  "type": "journal article",
+  "year": 2021
+ },
+ {
+  "abstract": "Preprint version. Green roofs and surface temperature were measured in Mediterranean cities.",
+  "authors": [
+   "Rossi A"
+  ],
+  "doi": "10.1000/preprint.77",
+  "id": "R03",
+  "language": "en",
+  "source": "preprint-server",
+  "title": "Green roofs and surface temperature in Mediterranean cities: a field study",
+  "type": "preprint",
+  "year": 2020
+ },
+ {
+  "abstract": "Surface temperature of green roofs and conventional roofs was measured in situ in three Mediterranean cities. Green roofs showed lower surface temperature at midday. Satellite and sensor data covered two summers.",
+  "authors": [
+   "Rossi A",
+   "Bianchi F"
+  ],
+  "doi": "10.1000/heat.004",
+  "id": "R04",
+  "language": "en",
+  "methods": "Field measurement on 30 roofs in three Mediterranean cities (15 green roofs, 15 conventional control roofs). Surface temperature measured with infrared sensors and satellite imagery over two summers.",
+  "results": "Midday surface temperature was reduced by 12.4 °C on green roofs compared with control roofs (p < 0.001). Air temperature above green roofs was lower by 0.9 °C.",
+  "source": "sample-db",
+  "title": "Green roofs and surface temperature in Mediterranean cities — a field study",
+  "type": "journal article",
+  "year": 2021
+ },
+ {
+  "abstract": "Heather moorland restoration increased vegetation cover and soil carbon storage over five years. Heather stands recovered after grazing removal. Soil carbon gains were largest in wet heath plots.",
+  "authors": [
+   "MacLeod J"
+  ],
+  "doi": "10.1000/moor.005",
+  "id": "R05",
+  "language": "en",
+  "source": "sample-db",
+  "title": "Heather moorland restoration effects on soil carbon storage",
+  "type": "journal article",
+  "year": 2019
+ },
+ {
+  "abstract": "We inventoried greenhouse gas emissions from maintenance fleets serving urban parks. Diesel mowers dominated emissions. Fleet electrification scenarios reduced total emissions by 31%.",
+  "authors": [
+   "Novak P"
+  ],
+  "doi": "10.1000/ghg.006",
+  "id": "R06",
+  "language": "en",
+  "source": "sample-db",
+  "title": "Greenhouse gas emissions from urban parks maintenance fleets",
+  "type": "journal article",
+  "year": 2022
+ },
+ {
+  "abstract": "Streets without tree canopy were compared across districts. Absence of vegetation cover predicted higher afternoon temperature. This study characterises unshaded streets only; no planting intervention was evaluated.",
+  "authors": [
+   "Osei K"
+  ],
+  "doi": "10.1000/heat.007",
+  "id": "R07",
+  "language": "en",
+  "source": "sample-db",
+  "title": "Streets without tree canopy show higher afternoon temperatures",
+  "type": "journal article",
+  "year": 2020
+ },
+ {
+  "abstract": "Cooling tower performance was optimised for district energy plants. Fan speed control improved cooling efficiency by 14%. Water consumption per unit of cooling fell across operating regimes.",
+  "authors": [
+   "Berg S"
+  ],
+  "doi": "10.1000/eng.008",
+  "id": "R08",
+  "language": "en",
+  "source": "sample-db",
+  "title": "Cooling tower efficiency in district energy plants",
+  "type": "journal article",
+  "year": 2018
+ },
+ {
+  "abstract": "This systematic review summarises evidence that urban greening reduces air temperature. Forty-one studies were reviewed narratively.",
+  "authors": [
+   "Tanaka Y"
+  ],
+  "doi": "10.1000/rev.009",
+  "id": "R09",
+  "language": "en",
+  "source": "sample-db",
+  "title": "Urban greening and temperature: a systematic review",
+  "type": "systematic review",
+  "year": 2023
+ },
+ {
+  "abstract": "Green roof substrate cooling was tested in a growth chamber under controlled radiation. Substrate temperature fell by 3.1 °C with sedum cover. This greenhouse experiment isolates substrate effects.",
+  "authors": [
+   "Weber H"
+  ],
+  "doi": "10.1000/lab.010",
+  "id": "R10",
+  "language": "en",
+  "source": "sample-db",
+  "title": "Green roof substrate cooling in a growth chamber",
+  "type": "journal article",
+  "year": 2019
+ },
+ {
+  "abstract": "Urban forest plots and control streets were instrumented with sensors. Air temperature was lower inside the urban forest by 2.3 °C during heat waves.",
+  "authors": [
+   "Lin W"
+  ],
+  "doi": "10.1000/heat.011",
+  "id": "R11",
+  "language": "en",
+  "methods": "Field measurement at 20 sites across a full summer, with matched control streets.",
+  "results": "Air temperature was reduced by 2.3 °C (95% CI 1.6 to 3.0) in urban forest plots compared with control streets.",
+  "source": "sample-db",
+  "title": "Urban forest cooling in a subtropical city",
+  "type": "journal article",
+  "year": 2011
+ },
+ {
+  "abstract": "",
+  "authors": [
+   "Dubois C"
+  ],
+  "doi": "10.1000/heat.012",
+  "id": "R12",
+  "language": "en",
+  "source": "sample-db",
+  "title": "Urban park vegetation and summer air temperature in Lyon",
+  "type": "journal article",
+  "year": 2022
+ },
+ {
+  "abstract": "TempÃ©rature records from SÃ£o Paulo â€“ urban forest fragments and control streets were instrumented. Air temperature was measured at 36 sites. The urban forest showed lower air temperature during the hot season, with rÃ©sults consistent across districts.",
+  "authors": [
+   "Silva R"
+  ],
+  "doi": "10.1000/heat.013",
+  "id": "R13",
+  "language": "en",
+  "methods": "Sensors at 36 sites (18 urban forest, 18 control streets) recorded air temperature for one full summer. Analysis adjusted for altitude.",
+  "results": "Air temperature was reduced by 1.1 °C in urban forest sites compared with control streets (p = 0.01).",
+  "source": "sample-db",
+  "title": "Urban forest cooling in SÃ£o Paulo: air temperature at 36 sites",
+  "type": "journal article",
+  "year": 2020
+ },
+ {
+  "abstract": "Recently planted street trees in a dense district were monitored for two summers. Night-time air temperature was higher near new plantings, plausibly because young canopies reduce radiative cooling while providing little shade. Sensors at 30 sites recorded hourly temperature.",
+  "authors": [
+   "Kim D"
+  ],
+  "doi": "10.1000/heat.014",
+  "id": "R14",
+  "language": "en",
+  "methods": "Field measurement with sensors at 30 sites (15 newly planted streets, 15 control streets) over two summers. Models adjusted for traffic.",
+  "results": "Night-time air temperature increased by 0.6 °C (95% CI 0.2 to 1.0) near new street tree plantings compared with control streets. Daytime differences were negligible.",
+  "source": "sample-db",
+  "title": "New street tree planting associated with higher night-time air temperature",
+  "type": "journal article",
+  "year": 2022
+ },
+ {
+  "abstract": "Thermal comfort of park visitors was assessed with sensors and surveys during heat waves. Shaded park areas showed improved thermal comfort and higher comfort votes. n = 412 visitors completed comfort surveys.",
+  "authors": [
+   "Ahmed S"
+  ],
+  "doi": "10.1000/heat.015",
+  "id": "R15",
+  "language": "en",
+  "methods": "Field measurement in an urban park: globe thermometers and comfort surveys (n = 412) in shaded and unshaded park zones across one full summer, compared with baseline unshaded zones.",
+  "results": "Thermal comfort improved markedly under park shade: comfort votes increased by 38% compared with unshaded zones, and physiological equivalent temperature fell by 4.2 °C.",
+  "source": "sample-db",
+  "title": "Park shade and thermal comfort during heat waves",
+  "type": "journal article",
+  "year": 2021
+ },
+ {
+  "abstract": "本研究在城市绿地与对照街道布设36个监测站，实测夏季气温。城市绿地内部气温明显低于对照街道，植被覆盖越高降温越明显。",
+  "authors": [
+   "王小明",
+   "李华"
+  ],
+  "doi": "10.1000/heat.016",
+  "id": "R16",
+  "language": "zh",
+  "methods": "现场测量：36个监测站覆盖整个夏季，绿地与对照街道配对，分析校正了交通流量。",
+  "results": "城市绿地夏季气温降低1.2℃（95% CI 0.8至1.6），与对照街道相比差异显著。",
+  "source": "sample-db",
+  "title": "城市绿地对夏季气温的影响：基于监测站的实测研究",
+  "type": "journal article",
+  "year": 2020
+ },
+ {
+  "abstract": "Green streets are often claimed to moderate air temperature and heat stress. Street vegetation cover was mapped for each block. We surveyed residents of greened streets about neighbourhood wellbeing and perceived greenness.",
+  "authors": [
+   "Meyer L"
+  ],
+  "doi": "10.1000/heat.017",
+  "id": "R17",
+  "language": "en",
+  "methods": "Cross-sectional survey of 260 residents on greened and non-greened streets. Outcomes were satisfaction scores and perceived greenness ratings.",
+  "results": "Residents of greened streets reported higher satisfaction with greenness (p = 0.03). No temperature outcome was analysed in this study.",
+  "source": "sample-db",
+  "title": "Green streets and neighbourhood wellbeing: a resident survey",
+  "type": "journal article",
+  "year": 2021
+ },
+ {
+  "abstract": "We related NDVI greenness to neighbourhood microclimate across 52 census blocks. Blocks with higher greenness showed a cooler microclimate in summer afternoons. Station data were combined with satellite imagery.",
+  "authors": [
+   "Costa M"
+  ],
+  "doi": "10.1000/heat.018",
+  "id": "R18",
+  "language": "en",
+  "methods": "Observational analysis of 52 neighbourhood blocks: NDVI from satellite imagery, air temperature measured at 14 stations over one full summer, compared across greenness quartiles with baseline low-greenness blocks.",
+  "results": "Air temperature was reduced by 0.8 °C in the highest-greenness blocks compared with baseline blocks (p < 0.05).",
+  "source": "sample-db",
+  "title": "NDVI and neighbourhood microclimate in a Mediterranean city",
+  "type": "journal article",
+  "year": 2019
+ }
+]

@@ -1,0 +1,4 @@
+{"type": "plan", "title": "取题面与对照二号线", "body": "challenge agent-f8fb8bda; output_contract 以 case.json 为准; 二号线 deep-research 为台账路线, 本版改竞争假设淘汰赛", "duration_s": 0.0}
+{"type": "test", "title": "样本自测真跑", "body": "25/25 passed; exit=0", "duration_s": 1.396}
+{"type": "verify", "title": "干净目录复跑验证", "body": "VERIFY PASS case=ZR-SAMPLE-001 fields=10 status=partial", "duration_s": 0.203}
+{"type": "build", "title": "组装提交包", "body": "源包 zhouxi-deep-research/ -> 提交包 zhouxi-deep-research-out/ (文本文件, 无缓存/二进制)", "duration_s": 0.0}

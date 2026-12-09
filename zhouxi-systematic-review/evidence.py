@@ -29,7 +29,7 @@ that every PEO block retrieves at least one included study.
 """
 import re
 
-from eligibility import find_hits, detect_design, _sentence_at
+from eligibility import find_hits, detect_design, _sentence_at, OUTCOME_CONCEPTS
 
 NOT_REPORTED = "not_reported"
 
@@ -67,7 +67,105 @@ _DIRECTION_UP = ["increased", "increase", "raised", "higher", "warmer",
                  "rose", "climbed",
                  "升高", "增加", "上升", "增温", "增高"]
 _DIRECTION_NULL = ["no significant", "no clear", "no effect", "negligible",
-                   "not significant", "无显著", "无明显", "不显著"]
+                   "not significant", "no difference", "did not differ",
+                   "no reduction", "no increase", "failed to",
+                   "无显著", "无明显", "不显著", "无差异", "未见降低", "未见升高"]
+
+# Outcome families beyond temperature: each maps to the direction
+# that counts as favourable, so a mortality decrease or a survival
+# increase is judged instead of lumped into an undifferentiated
+# "other_outcomes" bucket where unrelated outcomes (mortality vs
+# pain) manufactured false conflicts and false consistency.
+_OUTCOME_FAVOURABLE_DIRECTION = {
+    "mortality": "decreases_outcome",
+    "survival": "increases_outcome",
+    "length_of_stay": "decreases_outcome",
+    "readmission": "decreases_outcome",
+    "pain": "decreases_outcome",
+    "adverse_events": "decreases_outcome",
+    "quality_of_life": "increases_outcome",
+    "blood_pressure": "decreases_outcome",
+    "glycemic": "decreases_outcome",
+    "body_weight": "decreases_outcome",
+    "function": "increases_outcome",
+    "recovery": "increases_outcome",
+    "infection": "decreases_outcome",
+    "fever": "decreases_outcome",
+    "satisfaction": "increases_outcome",
+    "cost": "decreases_outcome",
+    "body_temperature": "decreases_outcome",
+    "air_temperature": "decreases_outcome",
+    "surface_temperature": "decreases_outcome",
+    "heat_island_intensity": "decreases_outcome",
+    "thermal_comfort": "increases_outcome",
+}
+
+_BASELINE_MARKERS = ["were female", "were male", "% of participants",
+                     "% of patients", "baseline characteristics",
+                     "mean age", "基线", "女性占", "男性占"]
+
+
+def _sentences(text):
+    parts = re.split(r"(?<=[.。])\s+|\n+", text or "")
+    return [p.strip() for p in parts if p and p.strip()]
+
+
+_RATIO_RE = re.compile(
+    r"\b(RR|OR|HR|SMD|MD|risk ratio|odds ratio|hazard ratio|"
+    r"relative risk|mean difference)\s*[:=]?\s*(-?\d+(?:\.\d+)?)", re.I)
+_CI_RE = re.compile(
+    r"(?:95%\s*CI|confidence interval|置信区间)\s*[:：]?\s*"
+    r"(-?\d+(?:\.\d+)?)\s*(?:to|-|–|—|,|至)\s*(-?\d+(?:\.\d+)?)", re.I)
+_P_RE = re.compile(r"\bp\s*([<=>])\s*(0?\.\d+)", re.I)
+_DIFF_RE = re.compile(
+    r"(-?\d+(?:\.\d+)?)\s*(°\s*C|℃|%|days?|points?|mmHg|mg/dL|mmol/L|kg|cm|"
+    r"天|分|倍)", re.I)
+
+
+def _parse_effect(sentence):
+    """Parse a structured effect estimate from one sentence.
+
+    Returns dict with measure/estimate/CI/p as reported (never
+    computed or pooled), or None when the sentence carries no
+    parseable estimate. ci_crosses_null is judged against 1 for
+    ratio measures and 0 for differences.
+    """
+    if not sentence:
+        return None
+    measure = None
+    estimate = None
+    unit = ""
+    m = _RATIO_RE.search(sentence)
+    if m:
+        measure = m.group(1).upper()
+        measure = {"RISK RATIO": "RR", "RELATIVE RISK": "RR",
+                   "ODDS RATIO": "OR", "HAZARD RATIO": "HR",
+                   "MEAN DIFFERENCE": "MD"}.get(measure, measure)
+        estimate = float(m.group(2))
+    else:
+        m = _DIFF_RE.search(sentence)
+        if m and re.search(r"reduc|decreas|increas|lower|higher|differ|"
+                           r"降低|升高|下降|上升|减少|增加|差异", sentence, re.I):
+            measure = "difference"
+            estimate = float(m.group(1))
+            unit = m.group(2).replace("℃", "°C").replace(" ", "")
+    if estimate is None:
+        return None
+    ci_low = ci_high = None
+    mc = _CI_RE.search(sentence)
+    if mc:
+        ci_low, ci_high = float(mc.group(1)), float(mc.group(2))
+    p_value = None
+    mp = _P_RE.search(sentence)
+    if mp:
+        p_value = float(mp.group(2))
+    crosses = None
+    if ci_low is not None:
+        null = 1.0 if measure in ("RR", "OR", "HR") else 0.0
+        crosses = ci_low <= null <= ci_high
+    return {"measure": measure, "estimate": estimate, "unit": unit,
+            "ci_low": ci_low, "ci_high": ci_high, "p_value": p_value,
+            "ci_crosses_null": crosses}
 
 # For these outcome families a decrease is the favourable direction;
 # for comfort/wellbeing families an increase is favourable.
@@ -116,42 +214,141 @@ def extract_study(rec, protocol):
             break
     row["sample_size"] = sample
     row["sample_anchor"] = sample_anchor
-    # effect text + direction
-    effects = []
-    for pat in _EFFECT_PATTERNS:
-        for m in pat.finditer(body):
-            frag = m.group(0).strip()
-            if frag and frag not in effects:
-                effects.append(frag[:240])
-            if len(effects) >= 3:
-                break
-    # keep only maximal fragments (drop near-duplicates that are
-    # substrings of a longer fragment from another pattern)
-    effects = [e for e in effects
-               if not any(e != o and e in o for o in effects)]
+    nums = re.findall(r"\d[\d,]*", sample) if sample != NOT_REPORTED else []
+    row["sample_n"] = int(nums[0].replace(",", "")) if nums else None
+    # population characteristic (for the included-studies table)
+    pop_anchor = _first_sentence_with(
+        body, ["adult", "adults", "children", "patients", "participants",
+               "residents", "sites", "成人", "儿童", "患者", "参与者", "居民"])
+    row["population"] = pop_anchor if pop_anchor else NOT_REPORTED
+
+    # --- effect sentences: direction and magnitude are read from the
+    # sentence that reports the study's OUTCOME effect, not from any
+    # sentence containing a direction word. Scanning the whole body
+    # DOWN-before-UP let a secondary outcome ("length of stay was
+    # reduced") override the primary one ("mortality increased"),
+    # and let baseline percentages ("45% were female") pose as
+    # effects. Candidate sentences are scored on outcome-term
+    # presence + effect signals; results text outranks abstract.
+    outcome_terms = (protocol["facets"]["outcome"]["core_terms"]
+                     + protocol["facets"]["outcome"]["expanded_terms"])
+    if not outcome_terms:
+        outcome_terms = [t for _n, ts in OUTCOME_CONCEPTS for t in ts]
+    scored = []
+    for source_rank, text in ((0, rec.get("results", "")),
+                              (1, rec.get("abstract", "")),
+                              (2, rec.get("full_text", "")),
+                              (3, rec.get("methods", ""))):
+        for s in _sentences(text):
+            if not re.search(r"\d", s):
+                continue
+            low_s = s.lower()
+            if any(b in low_s for b in _BASELINE_MARKERS) and not re.search(
+                    r"versus|compared|rr|or|hr|相比|对照", low_s):
+                continue
+            score = 0
+            has_outcome = bool(find_hits(s, outcome_terms))
+            if has_outcome:
+                score += 3
+            has_effect_sig = bool(_RATIO_RE.search(s) or _CI_RE.search(s)
+                                  or _P_RE.search(s))
+            if has_effect_sig:
+                score += 2
+            has_direction = bool(find_hits(s, _DIRECTION_DOWN + _DIRECTION_UP))
+            if has_direction:
+                score += 1
+            has_comparative = bool(re.search(
+                r"compared|versus|vs\.|对照|相比", low_s))
+            if has_comparative:
+                score += 1
+            # an outcome mention with a stray number (methods text:
+            # "recorded mortality, follow-up 12 months"; "52 blocks,
+            # 14 stations") is not an effect report: require an
+            # effect-bearing numeric (ratio/CI/p or number+unit)
+            has_effect_numeric = has_effect_sig or bool(_DIFF_RE.search(s))
+            if score >= 3 and has_effect_numeric and (
+                    has_effect_sig or has_direction or has_comparative):
+                scored.append((source_rank, -score, s))
+    scored.sort(key=lambda x: (x[0], x[1]))
+    effect_sentences = [s for _r, _s, s in scored]
+    # effect fragments: the scored sentences themselves, deduplicated
+    # by numeric signature so the abstract and results restatements
+    # of one estimate are quoted once (longest form kept).
+    by_sig = {}
+    for s in effect_sentences:
+        p = _parse_effect(s)
+        if p:
+            sig = (p["measure"], p["estimate"], p.get("unit", ""))
+        else:
+            sig = tuple(re.findall(r"-?\d+(?:\.\d+)?", s)[:4])
+        if sig not in by_sig or len(s) > len(by_sig[sig]):
+            by_sig[sig] = s[:240]
+    effects = list(by_sig.values())[:3]
+    if not effects:  # fall back to pattern fragments, baseline-free
+        for pat in _EFFECT_PATTERNS:
+            for m in pat.finditer(body):
+                frag = m.group(0).strip()
+                if frag and not any(b in frag.lower() for b in _BASELINE_MARKERS):
+                    effects.append(frag[:240])
+                if len(effects) >= 3:
+                    break
+        effects = [e for e in effects
+                   if not any(e != o and e in o for o in effects)]
     row["effect_as_reported"] = effects if effects else [NOT_REPORTED]
-    low = body.lower()
-    # Direction is read from effect-bearing sentences first (a stray
-    # "negligible" about a secondary contrast must not override the
-    # primary reported effect), then the whole body; a null verdict
-    # requires the absence of any directional signal.
-    effect_sentences = " ".join(
-        s for s in re.split(r"(?<=[.。])\s+", body)
-        if re.search(r"\d", s))
+    # structured estimate from the best effect sentence
+    parsed = None
+    for s in effect_sentences:
+        parsed = _parse_effect(s)
+        if parsed:
+            break
+    row["effect_estimate"] = parsed
+
+    # --- direction from the best outcome-effect sentence. A negated
+    # direction ("mortality was not reduced", "no reduction was
+    # observed") is a measured NULL, not a missing direction; when
+    # both directions appear in one sentence, the one nearest the
+    # numeric estimate wins.
     direction = "not_reported"
     direction_anchor = ""
-    for scope in (effect_sentences, body):
-        if not scope:
-            continue
-        for label, terms in (("decreases_outcome", _DIRECTION_DOWN),
-                             ("increases_outcome", _DIRECTION_UP)):
-            hits = find_hits(scope, terms)
-            good = [h for h in hits if not h["negated"]]
-            if good:
-                direction = label
-                direction_anchor = good[0]["sentence"]
-                break
-        if direction != "not_reported":
+    for s in effect_sentences:
+        down_hits = find_hits(s, _DIRECTION_DOWN)
+        up_hits = find_hits(s, _DIRECTION_UP)
+        live_down = [h for h in down_hits if not h["negated"]]
+        live_up = [h for h in up_hits if not h["negated"]]
+        low_s = s.lower()
+        negated_dir = bool(down_hits or up_hits) and not (live_down or live_up)
+        if live_down and live_up:
+            mnum = re.search(r"-?\d+(?:\.\d+)?", s)
+            pos = mnum.start() if mnum else 0
+            def _dist(h):
+                i = low_s.find(h["term"])
+                return abs(i - pos) if i >= 0 else 10 ** 6
+            best_down = min(live_down, key=_dist)
+            best_up = min(live_up, key=_dist)
+            direction = ("decreases_outcome" if _dist(best_down) <= _dist(best_up)
+                         else "increases_outcome")
+            direction_anchor = s
+            break
+        if live_down or live_up:
+            # a live direction word inside explicit null language
+            # ("no significant reduction") is still a null result
+            if any(t in low_s for t in ("no significant", "not significant",
+                                        "no clear", "无显著", "不显著")):
+                direction = "no_clear_effect"
+            else:
+                direction = ("decreases_outcome" if live_down
+                             else "increases_outcome")
+            direction_anchor = s
+            break
+        if negated_dir or find_hits(s, _DIRECTION_NULL):
+            direction = "no_clear_effect"
+            direction_anchor = s
+            break
+        p = _parse_effect(s)
+        if p and p["ci_crosses_null"] and (p["p_value"] is None or p["p_value"] >= 0.05) \
+                and not (live_down or live_up):
+            direction = "no_clear_effect"
+            direction_anchor = s
             break
     if direction == "not_reported":
         hits = find_hits(body, _DIRECTION_NULL)
@@ -160,8 +357,9 @@ def extract_study(rec, protocol):
             direction = "no_clear_effect"
             direction_anchor = good[0]["sentence"]
     row["effect_direction"] = direction
-    row["direction_anchor"] = direction_anchor
-    row["favourable"] = _favourable(direction, row["outcome"], low)
+    row["direction_anchor"] = direction_anchor[:280]
+    row["favourable"] = _favourable(direction, row["outcome"] + " " + direction_anchor,
+                                    body.lower())
     return row
 
 
@@ -172,11 +370,9 @@ def _favourable(direction, outcome_text, body_low):
     if direction in ("not_reported", "no_clear_effect"):
         return "indeterminate"
     group = _outcome_group({"outcome": outcome_text, "title": ""})
-    if group == "thermal_comfort":
-        return "favourable" if direction == "increases_outcome" else "unfavourable"
-    if group in ("air_temperature", "surface_temperature",
-                 "heat_island_intensity", "body_temperature"):
-        return "favourable" if direction == "decreases_outcome" else "unfavourable"
+    fav_dir = _OUTCOME_FAVOURABLE_DIRECTION.get(group)
+    if fav_dir:
+        return "favourable" if direction == fav_dir else "unfavourable"
     down_fav = any(t in body_low for t in _DOWN_FAVOURABLE)
     up_fav = any(t in body_low for t in _UP_FAVOURABLE)
     if direction == "decreases_outcome":
@@ -278,23 +474,59 @@ def appraise_study(rec, extraction_row):
 # ---------------------------------------------------------------- synthesis
 
 def _outcome_group(row):
-    text = (row["outcome"] + " " + row["title"]).lower()
-    if any(t in text for t in ["body temperature", "fever", "体温", "发热", "发烧"]):
+    """Group by the outcome the study actually reports (outcome
+    anchor + direction anchor + title). Distinct clinical outcomes
+    get distinct groups — lumping mortality, pain and length of
+    stay into one bucket manufactured cross-outcome 'conflicts'
+    and hid real ones."""
+    text = (row["outcome"] + " " + row.get("direction_anchor", "")
+            + " " + row["title"]).lower()
+    if any(t in text for t in ["body temperature", "体温"]):
         return "body_temperature"
     if any(t in text for t in ["surface temperature", "地表温度", "land surface"]):
         return "surface_temperature"
-    if any(t in text for t in ["thermal comfort", "comfort", "热舒适", "舒适"]):
+    if any(t in text for t in ["thermal comfort", "热舒适", "comfort", "舒适"]):
         return "thermal_comfort"
     if any(t in text for t in ["heat island", "热岛"]):
         return "heat_island_intensity"
+    for name, terms in OUTCOME_CONCEPTS:
+        if name == "temperature":
+            continue
+        if any(_pat_ok(t, text) for t in terms):
+            return name
     if any(t in text for t in ["temperature", "气温", "温度", "heat", "热"]):
         return "air_temperature"
     return "other_outcomes"
 
 
+def _pat_ok(term, text):
+    if re.search(r"[一-鿿]", term):
+        return term in text
+    return re.search(r"(?<![a-z0-9])" + re.escape(term) + r"s?(?![a-z0-9])",
+                     text) is not None
+
+
+def _effect_range_sentence(het):
+    parts = []
+    for key, r in het["effect_ranges_by_measure"].items():
+        if r["n"] >= 2:
+            parts.append(f"{key} estimates ranged {r['min']} to {r['max']} "
+                         f"(median {r['median']}, {r['n']} studies)")
+        elif r["n"] == 1:
+            parts.append(f"single {key} estimate {r['min']}")
+    if not parts:
+        return ""
+    total = het["total_sample_size"]
+    tail = f"; total sample size {total}" if total != NOT_REPORTED else ""
+    return (" Effects as reported: " + "; ".join(parts) + tail
+            + f". Heterogeneity: {het['level']} ({het['level_reason']}); "
+            + het["direction_consistency"] + ".")
+
+
 def synthesize(extractions, appraisals):
     """SWiM synthesis: group by outcome, harvest directions by tier."""
     tier_of = {a["record_id"]: a["tier"] for a in appraisals}
+    appraisals_by_id = {a["record_id"]: a for a in appraisals}
     groups = {}
     for row in extractions:
         groups.setdefault(_outcome_group(row), []).append(row)
@@ -354,6 +586,9 @@ def synthesize(extractions, appraisals):
                        else "indeterminate")
                 dir_tally[key][h["tier"]] += 1
             certainty, reasons = _certainty(rows, dir_tally, conflict)
+            het = _heterogeneity(rows, harvest, appraisals_by_id)
+            certainty, reasons = _apply_heterogeneity_certainty(
+                certainty, reasons, het)
             reasons = [r.replace("support the direction",
                                  "report a clear direction") for r in reasons]
             if conflict:
@@ -373,6 +608,7 @@ def synthesize(extractions, appraisals):
             else:
                 statement = (f"Evidence for {outcome} is indeterminate: no tier "
                              f"A/B study reports a clear effect direction.")
+            statement += _effect_range_sentence(het)
             outcome_syntheses.append({
                 "outcome": outcome,
                 "n_studies": n,
@@ -381,6 +617,8 @@ def synthesize(extractions, appraisals):
                 "conflict": conflict,
                 "certainty": certainty,
                 "certainty_reasons": reasons,
+                "heterogeneity": {k: v for k, v in het.items()
+                                  if not k.startswith("_")},
                 "statement": statement,
                 "method_note": ("SWiM direction harvest by quality tier; "
                                 "descriptive tally only — significance "
@@ -408,6 +646,9 @@ def synthesize(extractions, appraisals):
                 "status": "unexplained until the agent checks the anchors",
             })
         certainty, reasons = _certainty(rows, tally, conflict)
+        het = _heterogeneity(rows, harvest, appraisals_by_id)
+        certainty, reasons = _apply_heterogeneity_certainty(
+            certainty, reasons, het)
         if fav_ab > unfav_ab and not conflict:
             statement = (f"Included evidence consistently points in the "
                          f"favourable direction for {outcome} "
@@ -425,6 +666,7 @@ def synthesize(extractions, appraisals):
             statement = (f"Evidence for {outcome} is indeterminate: no tier "
                          f"A/B study reports a clear favourable or "
                          f"unfavourable direction.")
+        statement += _effect_range_sentence(het)
         outcome_syntheses.append({
             "outcome": outcome,
             "n_studies": n,
@@ -433,6 +675,8 @@ def synthesize(extractions, appraisals):
             "conflict": conflict,
             "certainty": certainty,
             "certainty_reasons": reasons,
+            "heterogeneity": {k: v for k, v in het.items()
+                              if not k.startswith("_")},
             "statement": statement,
             "method_note": ("SWiM direction harvest by quality tier; "
                             "descriptive tally only — significance "
@@ -446,6 +690,127 @@ def synthesize(extractions, appraisals):
             "certainty": certainty,
         })
     return outcome_syntheses, conflicts, claims
+
+
+def _heterogeneity(rows, harvest, appraisals_by_id):
+    """Quantified heterogeneity + imprecision + bias summary.
+
+    Certainty used to rest on tier mix and direction conflict alone:
+    five studies all pointing one way with effects from -0.2 to
+    -3.5 °C and CIs crossing the null graded the same as five
+    precise, consistent effects. This derives, from the parsed
+    estimates themselves: direction consistency, estimate range per
+    measure family, CI-crossing-null count among tier A/B, total
+    sample size, clinical heterogeneity (design/setting spread),
+    and the rubric items most often scored 0 (bias concerns).
+    No pooling: ranges and medians describe the reported effects,
+    they are not a meta-analytic estimate.
+    """
+    dirs = [h["direction"] for h in harvest
+            if h["direction"] in ("decreases_outcome", "increases_outcome")]
+    same = 0
+    if dirs:
+        same = max(dirs.count("decreases_outcome"),
+                   dirs.count("increases_outcome"))
+    consistency = (f"{same}/{len(dirs)} studies with a clear direction "
+                   f"agree" if dirs else "no study reports a clear direction")
+    families = {}
+    for r in rows:
+        p = r.get("effect_estimate")
+        if p:
+            key = p["measure"] + (f" ({p['unit']})" if p.get("unit") else "")
+            families.setdefault(key, []).append(p["estimate"])
+    ranges = {}
+    spread_flag = False
+    for key, vals in families.items():
+        vals_sorted = sorted(vals)
+        med = vals_sorted[len(vals_sorted) // 2] if len(vals_sorted) % 2 \
+            else (vals_sorted[len(vals_sorted) // 2 - 1]
+                  + vals_sorted[len(vals_sorted) // 2]) / 2
+        ranges[key] = {"n": len(vals), "min": vals_sorted[0],
+                       "max": vals_sorted[-1], "median": round(med, 4)}
+        if len(vals) >= 2:
+            if key.split(" ")[0] in ("RR", "OR", "HR"):
+                if vals_sorted[0] > 0 and vals_sorted[-1] / vals_sorted[0] > 2:
+                    spread_flag = True
+            elif vals_sorted[-1] - vals_sorted[0] > max(abs(med), 1.0) * 2:
+                spread_flag = True
+    ab_cross = ab_total = 0
+    for r in rows:
+        tier = appraisals_by_id.get(r["record_id"], {}).get("tier", "C")
+        p = r.get("effect_estimate")
+        if tier in ("A", "B") and p and p["ci_crosses_null"] is not None:
+            ab_total += 1
+            if p["ci_crosses_null"]:
+                ab_cross += 1
+    total_n = sum(r["sample_n"] for r in rows if r.get("sample_n"))
+    designs = sorted({r["design"] for r in rows})
+    settings = sorted({(r.get("setting") or "")[:40] for r in rows
+                       if r.get("setting") not in (None, "", NOT_REPORTED)})
+    zero_items = {}
+    for r in rows:
+        ap = appraisals_by_id.get(r["record_id"], {})
+        for item, v in (ap.get("items") or {}).items():
+            if v.get("score") == 0:
+                zero_items[item] = zero_items.get(item, 0) + 1
+    bias_concerns = [f"{k} scored 0 in {v}/{len(rows)} studies"
+                     for k, v in sorted(zero_items.items(),
+                                        key=lambda kv: -kv[1])
+                     if rows and v * 2 >= len(rows)]
+    opposite = ("decreases_outcome" in dirs and "increases_outcome" in dirs)
+    if opposite:
+        level = "high"
+        level_reason = "studies report opposite effect directions"
+    elif spread_flag:
+        level = "moderate"
+        level_reason = "effect magnitudes vary widely within a measure family"
+    elif dirs:
+        level = "low"
+        level_reason = "directions agree and magnitudes are comparable"
+    else:
+        level = "not assessable"
+        level_reason = "no parseable directional effects"
+    return {
+        "direction_consistency": consistency,
+        "effect_ranges_by_measure": ranges,
+        "ci_crossing_null_tier_ab": f"{ab_cross}/{ab_total}",
+        "total_sample_size": total_n if total_n else NOT_REPORTED,
+        "clinical_heterogeneity": {
+            "designs": designs,
+            "n_distinct_settings": len(settings),
+        },
+        "bias_concerns": bias_concerns,
+        "level": level,
+        "level_reason": level_reason,
+        "_spread_flag": spread_flag,
+        "_ab_cross": ab_cross,
+        "_ab_total": ab_total,
+        "_total_n": total_n,
+    }
+
+
+def _apply_heterogeneity_certainty(certainty, reasons, het):
+    """Downgrade certainty for quantified imprecision/inconsistency."""
+    labels = ["very_low", "low", "moderate", "high"]
+    score = labels.index(certainty)
+    if het["_ab_total"] and het["_ab_cross"] * 2 >= het["_ab_total"]:
+        score -= 1
+        reasons.append(
+            f"imprecision: {het['_ab_cross']} of {het['_ab_total']} tier A/B "
+            "confidence intervals cross the null")
+    if het["_spread_flag"]:
+        score -= 1
+        reasons.append("inconsistency in effect magnitude "
+                       "(wide estimate range within a measure family)")
+    if het["_total_n"] and het["_total_n"] < 100:
+        score -= 1
+        reasons.append(f"imprecision: total sample size is only "
+                       f"{het['_total_n']}")
+    if het["bias_concerns"]:
+        reasons.append("risk-of-bias concerns: "
+                       + "; ".join(het["bias_concerns"][:3]))
+    score = max(0, min(3, score))
+    return labels[score], reasons
 
 
 def _certainty(rows, tally, conflict):
@@ -487,6 +852,11 @@ def research_gaps(protocol, extractions, ledger):
                           ("air_temperature", ["temperature", "气温"])):
         if any(p in outcome_terms for p in probes) and group not in covered_outcomes:
             gaps.append(f"protocol outcome '{group}' has no included study")
+    for name, terms in OUTCOME_CONCEPTS:
+        if name == "temperature":
+            continue
+        if any(t in outcome_terms for t in terms) and name not in covered_outcomes:
+            gaps.append(f"protocol outcome '{name}' has no included study")
     designs = {r["design"] for r in extractions}
     if extractions and "randomized" not in designs and "quasi_experimental" not in designs:
         gaps.append("no randomized or quasi-experimental evidence in the included set")

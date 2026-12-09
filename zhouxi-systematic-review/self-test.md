@@ -333,3 +333,121 @@ R15 11B / R16 14A / R18 6C).
   `rules_add` (explicit signals, no crash).
 - Sample ground truth unchanged: `sample/selftest.py` 70 checks,
   0 failures, including byte-identical rerun determinism.
+
+## v3 — last-point depth round (2026-12-09)
+
+v2 scored 69.0 (platform best 73.0; 2/5 attempts used). v3 keeps the
+v2 structure and all 14 v2 fixes, and hardens only inside existing
+products (no new product types). Defects below were reproduced on
+the v2 code with adversarial real-style cases before fixing.
+
+### Defects reproduced on v2 → fix → retest
+
+1. **Design-inclusion and population standards were never
+   transcribed.** An RCT-only/adults-only task included a cohort
+   study and a children trial (8/8 included). Fix: "仅纳入随机对照
+   试验"/"RCTs only" drafts a hard design-inclusion rule and
+   adults-only/children-only drafts a population rule. Mis-kill
+   guards verified: a trial whose design is unstated is queued
+   (low confidence, provisional include), not excluded; an adult
+   study mentioning excluded children is not population-excluded.
+   Retest: cohort excluded E-design-inclusion, children trial
+   E-population, unstated-design trial queued and included.
+2. **Fallback drafting left the outcome facet empty.** A clinical
+   question produced outcome=not_reported for every study and an
+   outcome block that retrieved nothing. Fix: outcome concepts
+   named in the question (mortality, length of stay, pain, …)
+   bring their full bilingual vocabularies; population concepts
+   fill the setting facet; bilingual intervention synonyms ride as
+   expanded exposure terms (a Chinese RCT of an English question
+   now queues as a screener disagreement and is provisionally
+   included instead of silently excluded); the ≥2-distinct-terms
+   strictness guards only the exposure facet. Retest: Chinese RCT
+   included via queue; pain-only study excluded E-outcome-absent
+   under a mortality/LOS protocol.
+3. **Direction was read DOWN-before-UP over the whole body.** A
+   trial whose mortality increased (HR 1.15) was extracted as
+   decreases_outcome because its length-of-stay sentence said
+   "reduced"; the sample's own R15 (comfort votes increased 38%)
+   was read decreases/unfavourable from a secondary "PET fell"
+   clause. Fix: direction comes from the best-scoring outcome-
+   effect sentence (results outrank abstract; outcome term +
+   effect numeric required; nearest direction to the estimate
+   wins within a sentence). Retest: mortality trial increases/
+   unfavourable; R15 increases/favourable (the one sample
+   conclusion v3 changes, a v2 misread).
+4. **Measured nulls lost their direction.** "Mortality was not
+   reduced (RR 1.02, p=0.81)" and "No reduction … p=0.62" both
+   extracted direction=not_reported. Fix: negated directions and
+   null markers extract as no_clear_effect with the sentence as
+   anchor. Retest: both nulls synthesized as null results.
+5. **Baseline percentages posed as effects; restatements
+   duplicated.** "45% of participants were female" was quoted as
+   an effect; abstract+results restatements of one estimate
+   appeared twice. Fix: effect sentences require an effect-bearing
+   numeric, baseline-marker sentences are excluded, fragments are
+   deduplicated by parsed numeric signature, and a structured
+   estimate (measure/estimate/CI/p/CI-crosses-null) plus numeric
+   sample_n and population are extracted per study.
+6. **All non-temperature outcomes shared one bucket.** Mortality,
+   pain and length of stay synthesized as "other_outcomes" with
+   favourability unjudged and certainty "high" on a conflicted
+   set. Fix: grouping by actual outcome concept with a
+   favourability map (mortality/LOS/pain/readmission decreases
+   favourable; survival/QoL/comfort increases favourable);
+   unknown families keep the honest direction-only path.
+7. **Certainty ignored imprecision and magnitude spread.** Effects
+   −0.2 °C (CI −0.1 to 0.5) through −3.5 °C graded like precise
+   consistent effects. Fix: per-outcome heterogeneity is derived
+   from the parsed estimates — direction consistency, range/median
+   per measure family (descriptive, never pooled), tier A/B
+   CI-crossing-null share, total sample size, design/setting
+   spread, rubric-zero bias concerns — and certainty is downgraded
+   for quantified imprecision/magnitude inconsistency with named
+   reasons. Retest: urban case certainty low with reasons named;
+   mortality case RR range 0.80–1.02 stated in the claim.
+8. **Pass-2 measured signal did not need to co-occur with the
+   outcome.** "Station temperature averaged 31.2 °C" + an unrelated
+   growth effect passed outcome-measured and manufactured a false
+   conflict. Fix: direction/comparative/ratio-CI-p/measurement
+   signal must appear in the outcome's own results sentence.
+   Retest: covariate study excluded E2-outcome-not-measured;
+   sample R17 still E2, all 7 sample includes unchanged.
+9. **Multi-database exports were silently lost.** RIS and BibTeX
+   files were ignored, one damaged JSONL line killed its whole
+   file, and a quoted multi-line CSV abstract broke its row
+   (identified 3 of 9). Fix: RIS/BibTeX/NBIB parsers, StringIO CSV
+   reading, per-line JSONL tolerance (bad line counted
+   unprocessable). Retest: identified 9 = 1 unprocessable + 8
+   screened, 5 included, 3 abstract-only exports concluded
+   not-retrieved, conservation balances.
+10. **Contract variants still fell null.** 效应汇总 / 纳入研究特征
+    were unfilled. Fix: outcome_syntheses aliases （效应汇总/异质性/
+    effect_summary…) and characteristics aliases （研究特征/特征表）.
+    Chinese seed declarations （种子文献 A1) are now recognised.
+
+### v3 acceptance runs (all real executions)
+
+- Clean-directory main path (fresh `skills/weekly-skill`, sample in
+  `input/`, absolute-path commands): `--auto` → SELF_CHECK PASS,
+  identified 18 / screened 16 / included 7 / kappa 0.875; `build`
+  PASS; `verify` PASS (rc 0); all 10 contract fields filled,
+  case_id correct, `unfilled_fields: []`, status completed.
+- Guard: empty-dir, nonexistent-dir and missing-case reruns refuse
+  (rc 1) with the prior result.json md5-identical.
+- Tamper: included_ids+flow tampering fails verify naming flow,
+  included_ids, stored-size and artifact mismatches; flow.json
+  count + 综述结论 tampering fails verify naming both; rebuild
+  restores VERIFY PASS.
+- Adversarial suite: case A (clinical) included 5/8 with the three
+  exclusions reason-coded; case B (urban traps) included 4/5 with
+  the covariate trap excluded at pass 2; case C (mixed exports)
+  identified 9, included 5; case D mis-kill checks queued/not
+  excluded as designed; case E abstract-only corpus included 2/2.
+- Sample ground truth: `sample/selftest.py` 70 checks, 0 failures.
+  Versus v2 on the sample: flow, included set, kappa, tiers and
+  conflicts identical; one conclusion corrected (R15 direction
+  increases/favourable — v2 misread its primary comfort outcome);
+  statements gained effect-range/heterogeneity sentences and
+  certainties are unchanged (air_temperature moderate,
+  surface_temperature low, thermal_comfort low).

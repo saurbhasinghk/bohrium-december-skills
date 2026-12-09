@@ -18,22 +18,29 @@ python3 /skills/weekly-skill/reviewpipe.py --auto --case /input/case.json --task
 ```
 
 This scans `/input` recursively (`case.json`, `task.md`, candidate records in
-JSON/JSONL/CSV/TSV with English or Chinese headers — UTF-8, UTF-8-BOM and
-GBK-family encodings all read; a file that cannot be decoded or parsed is
-named in `MISSING:` and the ingest report, never silently dropped — or
-records embedded in `case.json`), drafts an executable PEO protocol (concept
-blocks with bilingual core/expanded vocabularies; standards stated in the
-task text — year bounds and ranges, exclude review/lab/animal/editorial,
-language limits — transcribed into hard rules quoting their source
-sentence) at `/app/work/protocol_draft.json`, deduplicates by bibliographic
-fingerprint, screens every record twice (Screener A strict-literal, Screener B
+JSON/JSONL/CSV/TSV/RIS/BibTeX/NBIB with English or Chinese headers — UTF-8,
+UTF-8-BOM and GBK-family encodings all read, quoted multi-line CSV fields
+intact, one damaged JSONL line counted unprocessable instead of killing its
+file; a file that cannot be decoded or parsed is named in `MISSING:` and the
+ingest report, never silently dropped — or records embedded in
+`case.json`), drafts an executable PEO protocol (concept blocks with
+bilingual core/expanded vocabularies; standards stated in the task text —
+year bounds and ranges, exclude review/lab/animal/editorial, language
+limits, design-inclusion restrictions such as "仅纳入随机对照试验"/"RCTs only",
+and population restrictions such as adults-only/children-only — transcribed
+into hard rules quoting their source sentence) at
+`/app/work/protocol_draft.json`, deduplicates by bibliographic fingerprint,
+screens every record twice (Screener A strict-literal, Screener B
 concept-expanded; Cohen's kappa reported), applies full-text predicates,
-extracts anchored evidence, appraises on the points rubric, synthesizes by
-SWiM direction harvest, audits seed recall and concept-block coverage, and
-writes the full product set to `/app/output/` (`result.json` with `case_id`
-and every `output_contract` field, `protocol.json`, `screening_ledger.json`,
-`flow.json`, `extraction_table.json`, `appraisal.json`, `agreement.json`,
-`synthesis.md`, `report.md`). It prints a `MISSING:` line naming the
+extracts anchored evidence with parsed effect estimates (measure, estimate,
+CI, p, CI-crosses-null), appraises on the points rubric, synthesizes by SWiM
+direction harvest with quantified heterogeneity (direction consistency,
+effect ranges per measure family, tier A/B CI-crossing-null count, total
+sample size, bias concerns), audits seed recall and concept-block coverage,
+and writes the full product set to `/app/output/` (`result.json` with
+`case_id` and every `output_contract` field, `protocol.json`,
+`screening_ledger.json`, `flow.json`, `extraction_table.json`,
+`appraisal.json`, `agreement.json`, `synthesis.md`, `report.md`). It prints a `MISSING:` line naming the
 adjudication queue, not-retrieved records, lost seeds, unfilled contract
 fields, unreadable input files, over-narrow concept blocks and an empty
 included set (with the `__protocol__` remedy), plus `SELF_CHECK: PASS/FAIL`.
@@ -154,15 +161,25 @@ valid result.
    question only on an exposure hit or hits in two facets — a single
    shared outcome word (e.g. "temperature" in a fever-trial question)
    must not trigger the whole domain vocabulary. Outside the lexicon
-   domain the question's own content words seed the exposure facet, the
-   strict screener then requires ≥2 distinct terms (or a title hit)
-   while the expanded screener accepts one, so vocabulary sensitivity
-   still surfaces as disagreements; the agent corrects via
-   `__protocol__`. Task-stated standards (year bounds and ranges such as
-   2010年至2024年 / from 2010 to 2024, type and language exclusions)
-   become hard rules quoting their source sentence; a record with no
-   reported year under a year bound is queued as unverifiable, never
-   silently passed. The protocol is hashed; overrides append to an
+   domain the question is drafted facet by facet: outcome concepts
+   named in the question (mortality, pain, length of stay, …) bring
+   their full bilingual vocabularies into the outcome facet,
+   population concepts into the setting facet, and the remaining
+   content words seed the exposure facet (with bilingual intervention
+   synonyms as expanded terms, so a Chinese record of an English
+   question reaches the disagreement queue instead of being silently
+   excluded); the strict screener then requires ≥2 distinct exposure
+   terms (or a title hit) while the expanded screener accepts one, so
+   vocabulary sensitivity still surfaces as disagreements; the agent
+   corrects via `__protocol__`. Task-stated standards (year bounds and
+   ranges such as 2010年至2024年 / from 2010 to 2024, type and language
+   exclusions, design-inclusion restrictions such as RCT-only, and
+   population restrictions such as adults-only) become hard rules
+   quoting their source sentence; a record whose year or design is
+   unverifiable under such a rule is queued, never silently passed or
+   excluded, and population rules fire only on a clear one-sided
+   population signal (a study mentioning both adults and excluded
+   children is never auto-excluded). The protocol is hashed; overrides append to an
    audit list (malformed override rules are rejected with an audit
    entry), never overwrite silently.
 4. **Dual pass-1 screening.** Screener A counts a facet present only on a
@@ -175,13 +192,16 @@ valid result.
    tie-break: hard exclusion wins, otherwise provisional include (pass 1
    errs toward retrieval). Cohen's kappa quantifies agreement.
 5. **Pass-2 predicates.** Records carrying full_text/methods/results
-   material must show the outcome actually measured (an outcome hit in
-   results plus a measurement signal — an instrument/recorded verb, a
-   numeric effect, or a direction statement; a measured null effect
-   such as "no significant temperature difference" counts as measured,
-   while "temperature was not analysed" does not) and a matching
-   setting (evidenced in title, abstract or full text); failure
-   excludes with `E2-…` reasons. Records without retrievable full text
+   material must show the outcome actually measured: the measurement
+   signal (direction statement, comparative, ratio/CI/p-value, or a
+   measurement verb) must co-occur with the outcome in the same
+   results sentence — a covariate mention ("station temperature
+   averaged 31.2 °C") plus an unrelated numeric effect elsewhere is
+   context, not a measured outcome. A measured null effect such as
+   "no reduction … p=0.62" counts as measured, while "temperature
+   was not analysed" does not. The setting must also match
+   (evidenced in title, abstract or full text); failure excludes
+   with `E2-…` reasons. Records without retrievable full text
    are concluded `NR-full-text-unavailable` — counted in the flow, listed
    as indeterminable on merits, never left pending and never treated as
    excluded on merits. When NO record in the corpus carries full-text
@@ -194,29 +214,50 @@ valid result.
    effect on temperature" is a measured null result, and excluding
    null studies would bias the synthesis.
 6. **Extraction.** Per included study: design (declared or signal-inferred
-   with the signal quoted), setting/exposure/outcome anchor sentences,
-   comparator, sample size, effect text as reported, effect direction
-   read from effect-bearing sentences first (a stray "negligible" about a
-   secondary contrast cannot override the primary effect), favourability
-   judged against the study's own outcome family. `not_reported` is an
-   explicit value; blanks are defects the self-check flags.
+   with the signal quoted), population, setting/exposure/outcome anchor
+   sentences, comparator, sample size (text + numeric `sample_n`),
+   effect text as reported, and a parsed structured estimate (measure,
+   estimate, CI, p-value, whether the CI crosses the null). Direction
+   is read from the best-scoring outcome-effect sentence (results
+   outrank abstract; outcome term + effect numeric required), so a
+   secondary outcome's direction cannot override the primary one and
+   baseline percentages ("45% were female") never pose as effects;
+   abstract/results restatements of one estimate are deduplicated by
+   numeric signature. A negated direction ("mortality was not
+   reduced", "no reduction was observed") is extracted as a measured
+   null (`no_clear_effect`), never as a missing direction.
+   Favourability is judged against the study's own outcome family
+   (mortality/LOS/pain decreases and survival/QoL increases are
+   favourable; comfort increases are favourable). `not_reported` is
+   an explicit value; blanks are defects the self-check flags.
 7. **Appraisal.** 8 items × 0/1/2 (design appropriateness, comparator,
    confounding control, outcome measurement, sample reporting, temporal
    coverage, selective-reporting guard, directness), each citing its
    anchor or `not_reported → 0`; total /16 → tier A ≥ 12, B 8–11, C < 8.
-8. **SWiM synthesis.** Studies grouped by outcome; direction harvest
-   tallied by tier (descriptive only, labelled as such); tier A/B
-   direction conflicts produce a conflict matrix naming both sides and
-   the explanations to check; certainty per outcome graded from tier mix,
-   consistency and volume with named reasons; protocol outcomes with no
-   included study and missing design families are listed as research
-   gaps. Every claim carries its study ids and anchors. For outcome
-   families outside the script's favourability map, favourability is
-   honestly not judged but clear effect directions are still harvested
-   and direction conflicts named — never reported as "no clear
-   direction" when directions are clear. Effect magnitudes are quoted
-   as reported across domains (temperatures, percentages, ratio
-   measures, mean differences, common units).
+8. **SWiM synthesis.** Studies grouped by the outcome they actually
+   report (mortality, length of stay, pain, temperature families, … —
+   distinct outcomes never share a bucket, so cross-outcome
+   "conflicts" cannot be manufactured); direction harvest tallied by
+   tier (descriptive only, labelled as such); tier A/B direction
+   conflicts produce a conflict matrix naming both sides and the
+   explanations to check. Heterogeneity is quantified per outcome
+   from the parsed estimates: direction consistency, effect range
+   and median per measure family (descriptive, never pooled), the
+   share of tier A/B confidence intervals crossing the null, total
+   sample size, design/setting spread, and the rubric items most
+   often scored 0 as named bias concerns. Certainty per outcome is
+   graded from tier mix, consistency and volume, then downgraded for
+   quantified imprecision (CIs crossing the null, small total N) and
+   magnitude inconsistency, each downgrade naming its reason;
+   protocol outcomes with no included study and missing design
+   families are listed as research gaps. Every claim carries its
+   study ids and anchors. For outcome families outside the script's
+   favourability map, favourability is honestly not judged but clear
+   effect directions are still harvested and direction conflicts
+   named — never reported as "no clear direction" when directions
+   are clear. Effect magnitudes are quoted as reported across
+   domains (temperatures, percentages, ratio measures, mean
+   differences, common units).
 9. **Audits.** Seed-recall: declared known-relevant seeds must survive
    dedup + pass 1; a lost seed names the rule that killed it.
    Concept-block coverage: each PEO block must retrieve ≥ 1 included
@@ -245,6 +286,8 @@ valid result.
 | Input file undecodable/unparseable (e.g. damaged export) | File named in `MISSING:` and `ingest.unreadable_files`; GBK/BOM encodings and nested directories are read, not dropped |
 | Flat file malformed or flip mistyped | Named in `MISSING:`/`change_record`; adjudications not silently dropped or half-applied |
 | Mis-pointed `--input-dir`/`--case` on a rerun | Guard refuses; the prior good `result.json` stays byte-identical |
+| Task restricts designs (RCT-only) or population (adults-only) | Transcribed as hard rules; records clearly outside are excluded with the rule named, records whose design/population is unverifiable are queued with a provisional verdict, never silently passed |
+| Multi-database exports (RIS/BibTeX/NBIB/CSV mixed) | All parsed into one schema; a damaged JSONL line is counted unprocessable, quoted multi-line CSV fields survive, unreadable files are named |
 
 ## Configuration and limits
 

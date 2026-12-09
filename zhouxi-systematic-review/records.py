@@ -18,6 +18,7 @@ Conservation contract (checked again by contract.verify):
     identified == unprocessable + duplicates_removed + screened
 """
 import csv
+import io
 import json
 import os
 import re
@@ -151,8 +152,15 @@ def _rows_from_jsonl(text):
     rows = []
     for line in text.splitlines():
         line = line.strip()
-        if line:
+        if not line:
+            continue
+        try:
             rows.append(json.loads(line))
+        except json.JSONDecodeError:
+            # one damaged line must not kill the whole export: keep
+            # it as a non-object row so ingest counts it
+            # unprocessable and names it, other lines survive
+            rows.append(line)
     return rows
 
 
@@ -160,8 +168,101 @@ def _rows_from_delimited(text, delimiter=None):
     if delimiter is None:
         first = text.splitlines()[0] if text.splitlines() else ""
         delimiter = max((",", ";", "\t"), key=first.count)
-    reader = csv.DictReader(text.splitlines(), delimiter=delimiter)
+    # StringIO, not splitlines(): quoted abstracts legitimately
+    # contain embedded newlines, which splitlines() destroys
+    reader = csv.DictReader(io.StringIO(text), delimiter=delimiter)
     return [dict(r) for r in reader]
+
+
+# Tagged bibliographic exports (RIS from EndNote/Zotero, NBIB from
+# PubMed) are how multi-database searches actually arrive. Ignoring
+# them silently shrank a mixed-database corpus to whichever source
+# happened to export JSON/CSV.
+_TAG_MAP = {
+    "TI": "title", "T1": "title", "AB": "abstract", "N2": "abstract",
+    "AU": "authors", "A1": "authors", "PY": "year", "Y1": "year",
+    "DP": "year", "DO": "doi", "DI": "doi", "ID": "id", "PMID": "id",
+    "TY": "type", "PT": "type", "LA": "language", "JO": "source",
+    "JF": "source", "TA": "source", "KW": "keywords",
+}
+_TAG_RE = re.compile(r"^([A-Z][A-Z0-9]{1,3})\s*-\s?(.*)$")
+
+
+def _rows_from_tagged(text):
+    rows = []
+    cur = None
+    last_key = None
+    for line in text.splitlines():
+        m = _TAG_RE.match(line)
+        if m and (m.group(1) in _TAG_MAP or m.group(1) in ("ER", "TY")):
+            tag, val = m.group(1), m.group(2).strip()
+            if tag == "TY" and cur is not None and cur.get("title"):
+                rows.append(cur)
+                cur = None
+            if cur is None:
+                cur = {}
+            if tag == "ER":
+                if cur.get("title"):
+                    rows.append(cur)
+                cur = None
+                last_key = None
+                continue
+            key = _TAG_MAP.get(tag)
+            if key:
+                if key == "authors":
+                    cur.setdefault("authors", []).append(val)
+                elif key == "doi":
+                    cur[key] = re.sub(r"\s*\[doi\]\s*$", "", val, flags=re.I)
+                elif key == "year":
+                    ym = re.search(r"(?:19|20)\d{2}", val)
+                    cur[key] = ym.group(0) if ym else val
+                elif cur.get(key):
+                    cur[key] = cur[key] + " " + val
+                else:
+                    cur[key] = val
+                last_key = key
+            else:
+                last_key = None
+        elif cur is not None and last_key and line.strip():
+            # continuation line of a wrapped abstract/title
+            if last_key == "authors":
+                cur["authors"][-1] += " " + line.strip()
+            else:
+                cur[last_key] = (cur.get(last_key, "") + " "
+                                 + line.strip()).strip()
+    if cur is not None and cur.get("title"):
+        rows.append(cur)
+    return rows
+
+
+def _rows_from_bibtex(text):
+    rows = []
+    for m in re.finditer(r"@(\w+)\s*\{\s*([^,]+),", text):
+        start = m.end()
+        depth = 1
+        i = start
+        while i < len(text) and depth:
+            if text[i] == "{":
+                depth += 1
+            elif text[i] == "}":
+                depth -= 1
+            i += 1
+        body = text[start:i - 1]
+        row = {"id": m.group(2).strip(), "type": m.group(1)}
+        for fm in re.finditer(r"(\w+)\s*=\s*(\{[^{}]*\}|\"[^\"]*\"|[^,]+)",
+                              body, re.S):
+            key = fm.group(1).lower()
+            val = fm.group(2).strip().strip("{}").strip('"').strip()
+            val = re.sub(r"\s+", " ", val)
+            if key == "author":
+                row["authors"] = [a.strip() for a in
+                                  re.split(r"\s+and\s+", val) if a.strip()]
+            elif key in ("title", "abstract", "year", "doi", "journal",
+                         "language"):
+                row[{"journal": "source"}.get(key, key)] = val
+        if row.get("title"):
+            rows.append(row)
+    return rows
 
 
 def _read_text(path):
@@ -219,7 +320,8 @@ def discover_record_files(input_dir, case):
             if name in skip:
                 continue
             low = name.lower()
-            if not low.endswith((".jsonl", ".ndjson", ".json", ".csv", ".tsv")):
+            if not low.endswith((".jsonl", ".ndjson", ".json", ".csv", ".tsv",
+                                 ".ris", ".bib", ".nbib", ".txt")):
                 continue
             label = os.path.relpath(path, input_dir)
             text = _read_text(path)
@@ -231,6 +333,21 @@ def discover_record_files(input_dir, case):
                     rows = _rows_from_jsonl(text)
                 elif low.endswith(".json"):
                     rows = _rows_from_json_text(text)
+                elif low.endswith(".bib"):
+                    rows = _rows_from_bibtex(text)
+                elif low.endswith((".ris", ".nbib")):
+                    rows = _rows_from_tagged(text)
+                elif low.endswith(".txt"):
+                    # a .txt counts as a record source only when it
+                    # carries tagged-export or BibTeX structure;
+                    # free-text notes stay out of the corpus
+                    if re.search(r"^TY\s*-", text, re.M) or \
+                            re.search(r"^PMID\s*-", text, re.M):
+                        rows = _rows_from_tagged(text)
+                    elif re.search(r"@\w+\s*\{", text):
+                        rows = _rows_from_bibtex(text)
+                    else:
+                        continue
                 else:
                     rows = _rows_from_delimited(text)
             except (json.JSONDecodeError, csv.Error):

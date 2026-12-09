@@ -95,6 +95,11 @@ def extract_seeds(case, task_text, flat):
     m = re.search(r"seeds?\s*[:：]\s*([A-Za-z0-9_\-,，\s]+)", task_text or "")
     if m:
         seeds += [s.strip() for s in re.split(r"[,，\s]+", m.group(1)) if s.strip()]
+    m = re.search(r"(?:种子文献|已知相关文献|种子)\s*[:：]?\s*"
+                  r"([A-Za-z][A-Za-z0-9_\-]*(?:\s*[,，、]\s*[A-Za-z][A-Za-z0-9_\-]*)*)",
+                  task_text or "")
+    if m:
+        seeds += [s.strip() for s in re.split(r"[,，、\s]+", m.group(1)) if s.strip()]
     seeds += [str(x) for x in (flat.get("__seeds__") or [])]
     return sorted(set(seeds))
 
@@ -229,6 +234,21 @@ def compose_synthesis_text(question, flow, outcome_syntheses, conflicts,
                      f"certainty: {o['certainty']})")
         lines.append(o["statement"])
         lines.append(f"Certainty reasons: {'; '.join(o['certainty_reasons']) or 'none'}.")
+        het = o.get("heterogeneity") or {}
+        if het:
+            lines.append(
+                f"Heterogeneity: {het.get('level')} ({het.get('level_reason')}); "
+                f"{het.get('direction_consistency')}; tier A/B CIs crossing "
+                f"the null: {het.get('ci_crossing_null_tier_ab')}; total "
+                f"sample size: {het.get('total_sample_size')}.")
+            for key, r in (het.get("effect_ranges_by_measure") or {}).items():
+                lines.append(
+                    f"Effect range ({key}): {r['min']} to {r['max']} "
+                    f"(median {r['median']}, n={r['n']}) — descriptive "
+                    f"range of reported effects, not a pooled estimate.")
+            if het.get("bias_concerns"):
+                lines.append("Risk-of-bias concerns: "
+                             + "; ".join(het["bias_concerns"]) + ".")
         for h in o["harvest"]:
             lines.append(
                 f"- {h['record_id']} [{h['design']}, tier {h['tier']}]: "

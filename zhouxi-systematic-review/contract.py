@@ -24,7 +24,9 @@ ALIASES = {
                   "证据综合", "综合分析", "综述结果"],
     "evidence_matrix": ["evidence_matrix", "evidence", "evidence_table",
                         "extraction_table", "included_studies", "studies",
-                        "证据矩阵", "证据表", "证据", "纳入研究", "纳入文献"],
+                        "characteristics", "study_characteristics",
+                        "证据矩阵", "证据表", "证据", "纳入研究", "纳入文献",
+                        "研究特征", "特征表", "纳入研究特征", "文献特征"],
     "uncertainty": ["uncertainty", "uncertainties", "limitations", "gaps",
                     "不确定性", "局限", "研究空白", "空白"],
     "screening_ledger": ["screening_ledger", "screening", "screening_record",
@@ -51,6 +53,11 @@ ALIASES = {
     "status": ["status", "状态"],
     "sources": ["sources", "来源", "数据来源"],
     "change_record": ["change_record", "changes", "audit_trail", "变更记录", "审计"],
+    "outcome_syntheses": ["outcome_syntheses", "effect_summary",
+                          "effects_summary", "effect_synthesis",
+                          "outcome_synthesis", "heterogeneity",
+                          "效应汇总", "效应量汇总", "效应综合", "结局汇总",
+                          "异质性", "异质性分析", "效应量", "合并效应"],
 }
 
 

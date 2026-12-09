@@ -76,6 +76,66 @@ LEXICON = {
 
 FACETS = ["setting", "exposure", "outcome"]
 
+# Generic outcome concepts used to draft the outcome facet outside
+# the built-in lexicon domain. Without them a clinical question fell
+# back to an EMPTY outcome facet: screening never tested the outcome
+# and extraction reported outcome=not_reported for every study even
+# when the outcome (mortality, pain, ...) was stated throughout.
+OUTCOME_CONCEPTS = [
+    ("mortality", ["mortality", "death", "deaths", "fatal", "死亡率", "死亡", "病死率"]),
+    ("survival", ["survival", "survived", "存活", "生存率", "生存"]),
+    ("length_of_stay", ["length of stay", "hospital stay", "icu stay",
+                        "住院时间", "住院天数", "住院时长"]),
+    ("readmission", ["readmission", "rehospitalization", "再入院", "再住院"]),
+    ("pain", ["pain", "疼痛", "痛感"]),
+    ("adverse_events", ["adverse event", "adverse events", "complication",
+                        "complications", "不良事件", "并发症", "不良反应"]),
+    ("quality_of_life", ["quality of life", "生活质量", "生命质量"]),
+    ("blood_pressure", ["blood pressure", "systolic", "diastolic", "血压", "收缩压"]),
+    ("glycemic", ["hba1c", "glycemic", "glycaemic", "blood glucose", "血糖", "糖化血红蛋白"]),
+    ("body_weight", ["body weight", "weight loss", "bmi", "体重"]),
+    ("function", ["functional", "function", "mobility", "功能", "活动能力"]),
+    ("recovery", ["recovery", "recovered", "康复", "恢复"]),
+    ("infection", ["infection", "infections", "感染"]),
+    ("fever", ["fever", "febrile", "发热", "发烧", "退热"]),
+    ("satisfaction", ["satisfaction", "满意度"]),
+    ("cost", ["cost", "costs", "费用", "成本"]),
+    ("temperature", ["temperature", "气温", "温度"]),
+]
+
+# Population/setting concepts for fallback drafting (setting facet).
+POPULATION_CONCEPTS = [
+    "adult", "adults", "children", "child", "paediatric", "pediatric",
+    "adolescent", "elderly", "older adults", "patients", "icu",
+    "intensive care", "hospital", "clinic", "school", "students",
+    "成人", "儿童", "老年", "患者", "医院", "重症", "学生", "社区",
+]
+
+_CHILD_SIGNALS = ["children", "child", "paediatric", "pediatric",
+                  "adolescent", "adolescents", "infant", "infants",
+                  "儿童", "小儿", "青少年", "患儿", "婴儿"]
+_ADULT_SIGNALS = ["adult", "adults", "elderly", "older adults",
+                  "成人", "成年", "老年"]
+
+
+def _population_side(record):
+    """'child' / 'adult' / 'mixed' / 'unstated' from title+abstract.
+
+    Conservative: a side counts only when its signals appear; an
+    adult study that merely mentions excluded children carries both
+    sides and is 'mixed', never auto-excluded by a population rule.
+    """
+    text = (record["title"] + " " + record["abstract"]).lower()
+    child = any(_pat(t).search(text) for t in _CHILD_SIGNALS)
+    adult = any(_pat(t).search(text) for t in _ADULT_SIGNALS)
+    if child and adult:
+        return "mixed"
+    if child:
+        return "child"
+    if adult:
+        return "adult"
+    return "unstated"
+
 # Generic fallback concepts when the question is outside the lexicon
 # domain: content words of the question become exposure concepts.
 _STOPWORDS = set(
@@ -334,16 +394,63 @@ def draft_protocol(question, task_text, records, overrides=None):
     fallback_vocabulary = False
     if not lexicon_covered and qterms:
         fallback_vocabulary = True
-        # Outside the built-in lexicon domain: the question's own
-        # content words become the exposure facet; setting/outcome
-        # fall back to question bigrams split by position. The agent
-        # is expected to correct this via __protocol__.
-        facets["exposure"] = {"core_terms": qterms, "expanded_terms": [],
-                              "corroborated_core_terms": qterms}
-        facets["setting"] = {"core_terms": [], "expanded_terms": [],
-                             "corroborated_core_terms": []}
-        facets["outcome"] = {"core_terms": [], "expanded_terms": [],
-                             "corroborated_core_terms": []}
+        # Outside the built-in lexicon domain: draft each facet from
+        # the question itself. Outcome concepts and population
+        # concepts named in the question become the outcome/setting
+        # facets (an empty outcome facet would leave the outcome
+        # untested at screening and unextractable afterwards); the
+        # remaining content words become the exposure facet. The
+        # agent can still correct any of this via __protocol__.
+        qlow = question.lower()
+        outcome_terms = []
+        for _name, terms in OUTCOME_CONCEPTS:
+            # a concept named in the question in either language
+            # brings its full bilingual vocabulary: an English
+            # "mortality" question must still retrieve 死亡率
+            if any(_pat(t).search(qlow) for t in terms):
+                outcome_terms.extend(terms)
+        _SETTING_SYN = {"adult": ["成人", "成年"], "adults": ["成人", "成年"],
+                        "children": ["儿童"], "child": ["儿童"],
+                        "elderly": ["老年"], "patients": ["患者"],
+                        "hospital": ["医院"], "students": ["学生"],
+                        "成人": ["adult", "adults"], "儿童": ["children", "child"],
+                        "老年": ["elderly"], "患者": ["patients"],
+                        "医院": ["hospital"], "学生": ["students"]}
+        setting_terms = [t for t in POPULATION_CONCEPTS
+                         if _pat(t).search(qlow)]
+        setting_terms += [s for t in list(setting_terms)
+                          for s in _SETTING_SYN.get(t, [])]
+        reserved = set(outcome_terms) | set(setting_terms)
+        exposure_terms = [t for t in qterms
+                          if t not in reserved
+                          and not any(t in r or r in t for r in reserved)]
+        if not exposure_terms:
+            exposure_terms = qterms
+        # bilingual intervention synonyms as EXPANDED terms: a
+        # Chinese record of an English-question review (早期活动 for
+        # early mobilization) must at least reach the disagreement
+        # queue via screener B instead of being silently excluded
+        _SYN = {"mobilization": ["早期活动", "活动"], "mobilisation": ["早期活动"],
+                "exercise": ["运动", "锻炼"], "rehabilitation": ["康复"],
+                "training": ["训练"], "therapy": ["治疗", "疗法"],
+                "intervention": ["干预"], "nursing": ["护理"],
+                "ventilation": ["通气"], "education": ["教育"],
+                "counselling": ["咨询"], "counseling": ["咨询"],
+                "diet": ["饮食"], "vaccination": ["疫苗", "接种"],
+                "screening": ["筛查"], "surgery": ["手术"],
+                "活动": ["mobilization", "activity"], "运动": ["exercise"],
+                "康复": ["rehabilitation"], "干预": ["intervention"],
+                "护理": ["nursing"], "治疗": ["therapy", "treatment"],
+                "疫苗": ["vaccination", "vaccine"], "筛查": ["screening"]}
+        expanded_syn = sorted({s for t in exposure_terms
+                               for s in _SYN.get(t, [])})
+        facets["exposure"] = {"core_terms": exposure_terms,
+                              "expanded_terms": expanded_syn,
+                              "corroborated_core_terms": exposure_terms}
+        facets["setting"] = {"core_terms": setting_terms, "expanded_terms": [],
+                             "corroborated_core_terms": setting_terms}
+        facets["outcome"] = {"core_terms": outcome_terms, "expanded_terms": [],
+                             "corroborated_core_terms": outcome_terms}
 
     rules = []
     text = task_text or ""
@@ -424,6 +531,39 @@ def draft_protocol(question, task_text, records, overrides=None):
         rules.append({"id": "E-language", "kind": "exclude", "hard": True,
                       "check": "language", "value": "zh",
                       "source": "task text states Chinese-only"})
+    # design-INCLUSION restrictions ("仅纳入随机对照试验" / "RCTs only"):
+    # without this rule a cohort study passed an RCT-only review.
+    design_inclusions = [
+        ("randomized", ["仅纳入随机对照", "只纳入随机对照", "仅纳入随机",
+                        "只纳入随机", "纳入随机对照试验", "仅随机对照",
+                        "randomized controlled trials only",
+                        "randomised controlled trials only",
+                        "rcts only", "only randomized", "only randomised",
+                        "only rcts", "randomized trials only"]),
+        ("quasi_experimental", ["仅纳入准实验", "只纳入准实验"]),
+    ]
+    for design_value, phrases in design_inclusions:
+        for p in phrases:
+            if p.lower() in low:
+                rules.append({"id": "E-design-inclusion", "kind": "exclude",
+                              "hard": True, "check": "design_inclusion",
+                              "value": design_value,
+                              "source": _sentence_at(text, low.find(p.lower()))[:200]})
+                break
+    # population restrictions ("仅纳入成人" / "排除儿童研究" / adults only)
+    if re.search(r"仅纳入成人|只纳入成人|仅成人|排除儿童|不纳入儿童|"
+                 r"儿童研究不纳入|adults only|adult patients only|"
+                 r"exclude children|children excluded|exclude paediatric|"
+                 r"exclude pediatric", low):
+        rules.append({"id": "E-population", "kind": "exclude", "hard": True,
+                      "check": "population", "value": "adults_only",
+                      "source": "task text restricts the population to adults"})
+    elif re.search(r"仅纳入儿童|只纳入儿童|仅儿童|排除成人|不纳入成人|"
+                   r"children only|paediatric only|pediatric only|"
+                   r"exclude adults", low):
+        rules.append({"id": "E-population", "kind": "exclude", "hard": True,
+                      "check": "population", "value": "children_only",
+                      "source": "task text restricts the population to children"})
 
     # facet-presence inclusion rules (the PEO core)
     for facet in FACETS:
@@ -485,6 +625,7 @@ def apply_protocol_overrides(protocol, overrides):
         if (isinstance(r, dict) and r.get("id")
                 and r.get("kind") in ("exclude", "include")
                 and r.get("check") in ("year_min", "year_max", "design",
+                                       "design_inclusion", "population",
                                        "language", "facet_present")
                 and r.get("value") is not None):
             protocol["rules"].append(r)
@@ -532,6 +673,26 @@ def _hard_exclusion(record, protocol, design):
             return rule["id"], f"published {record['year']} after {value} bound"
         if check == "design" and design == value:
             return rule["id"], f"design '{design}' excluded by {rule['id']}"
+        if check == "design_inclusion":
+            if design == "not_stated":
+                # design unverifiable from provided material: queue
+                # for adjudication, never silently pass or exclude
+                unknown = ("__unknown__",
+                           f"study design not stated; the {value}-only "
+                           "restriction is unverifiable from provided "
+                           "material")
+                continue
+            if design != value:
+                return rule["id"], (f"design '{design}' is outside the "
+                                    f"{value}-only inclusion restriction")
+        if check == "population":
+            side = _population_side(record)
+            if value == "adults_only" and side == "child":
+                return rule["id"], ("child-population study outside the "
+                                    "adults-only population restriction")
+            if value == "children_only" and side == "adult":
+                return rule["id"], ("adult-population study outside the "
+                                    "children-only population restriction")
         if check == "language":
             lang = (record["language"] or "").lower()
             if not lang:
@@ -554,6 +715,7 @@ def _screener_decision(record, protocol, expanded):
     design, design_basis = detect_design(record)
     hard = _hard_exclusion(record, protocol, design)
     year_unknown = bool(hard and hard[0] == "__unknown__")
+    unknown_reason = hard[1] if year_unknown else ""
     if year_unknown:
         hard = None
     evidence = {}
@@ -562,8 +724,6 @@ def _screener_decision(record, protocol, expanded):
     # adjudication prompt). The strict screener then requires >=2
     # distinct question terms (or a title hit); the expanded screener
     # accepts any single term — disagreements queue for the agent.
-    min_distinct = 2 if (protocol.get("fallback_vocabulary")
-                         and not expanded) else 1
     for facet in FACETS:
         terms = list(protocol["facets"][facet]["core_terms"])
         if expanded:
@@ -572,6 +732,12 @@ def _screener_decision(record, protocol, expanded):
             evidence[facet] = {"polarity": "not_applicable", "strength": 0.0,
                                "hits": [], "anchor": ""}
             continue
+        # the >=2-distinct-terms strictness guards the EXPOSURE facet
+        # (a single shared question word is weak exposure evidence);
+        # outcome/setting concepts are specific terms, so one clear
+        # hit (e.g. "mortality") is sufficient there
+        min_distinct = 2 if (protocol.get("fallback_vocabulary")
+                             and not expanded and facet == "exposure") else 1
         evidence[facet] = facet_evidence(record, terms,
                                          min_distinct=min_distinct)
     if hard:
@@ -607,9 +773,8 @@ def _screener_decision(record, protocol, expanded):
               "evidence": evidence, "design": design, "design_basis": design_basis}
     if year_unknown:
         result["low_confidence"] = True
-        result["reason_text"] += ("; publication year not reported, so the "
-                                  "year bound is unverifiable — queued for "
-                                  "adjudication")
+        result["reason_text"] += ("; " + unknown_reason
+                                  + " — queued for adjudication")
     return result
 
 
@@ -730,20 +895,38 @@ _DIRECTION_SIGNAL_TERMS = ["reduced", "increased", "decreased", "lowered",
                            "下降", "上升", "减少", "增加", "改善"]
 
 
+_COMPARATIVE_TERMS = ["compared", "versus", "vs", "difference", "differed",
+                      "relative to", "than", "对照", "相比", "差异", "高于", "低于"]
+
+
 def _outcome_measured(outcome_hits, evidence_text):
-    """Outcome counts as measured when a non-negated (or null-effect
-    rescued) outcome hit co-occurs with a measurement signal: an
-    instrument/recorded verb, a numeric effect, or a direction
-    statement. Requiring the literal word "measured" excluded
-    results sections that report numeric effects directly."""
+    """Outcome counts as measured only when the measurement signal
+    CO-OCCURS with the outcome in the same sentence: a direction
+    statement, a comparative, a ratio/CI/p-value, or a measurement
+    verb attached to the outcome. Searching the whole evidence text
+    for any numeric signal anywhere let a covariate mention pass
+    ("station temperature averaged 31.2 °C" + an unrelated growth
+    effect elsewhere in the results). A bare absolute value with no
+    direction/comparison is context, not a measured outcome; a
+    measured null ("no reduction ... p=0.62") still qualifies via
+    its comparative/p-value signal."""
     live = [h for h in outcome_hits
             if not h["negated"] or _is_null_effect_sentence(h["sentence"])]
     if not live:
         return False, ""
-    signal = (bool(find_hits(evidence_text, _MEASURED_TERMS))
-              or bool(_EFFECT_SIGNAL_RE.search(evidence_text or ""))
-              or bool(find_hits(evidence_text, _DIRECTION_SIGNAL_TERMS)))
-    return signal, live[0]["sentence"]
+    for h in live:
+        s = h["sentence"]
+        if any(m in s.lower() for m in _MEASUREMENT_NEGATION_MARKERS):
+            continue
+        signal = (bool(find_hits(s, _DIRECTION_SIGNAL_TERMS))
+                  or bool(find_hits(s, _COMPARATIVE_TERMS))
+                  or bool(find_hits(s, _MEASURED_TERMS))
+                  or bool(re.search(r"95%\s*ci|confidence interval|置信区间|"
+                                    r"p\s*[<=>]\s*0?\.\d+|\b(?:or|hr|rr|smd)\s*[:=]?\s*\d",
+                                    s, re.I)))
+        if signal:
+            return True, s
+    return False, live[0]["sentence"]
 
 
 def pass2_screen(records_by_id, ledger, protocol, corpus_has_fulltext=True):

@@ -1,0 +1,6 @@
+{"type": "thought", "title": "叙事编译路线定型", "body": "二号线为 spec 校验不生成 pptx；zhouxi 版改走扁平叙事脚本→OOXML 真生成→重读 XML 审计，方法、代码结构、示例数据三处不同。", "duration_s": 20}
+{"type": "tool_call", "title": "读取题面与二号线包", "body": "取 ppt-710fbc72 题面 output_contract，读 slide-templates 的 SKILL.md 与 self-test.md 确认差异面。", "duration_s": 15}
+{"type": "tool_call", "title": "编写 deckforge.py 编译器与审计器", "body": "stdlib 手写 OOXML（presentation/master/layout/theme/slides/notes/media）、PNG 生成、扁平脚本解析、XML 审计与误指目录 guard。", "duration_s": 40}
+{"type": "tool_call", "title": "auto 全流程自测", "body": "干净目录跑 auto：slides=7 audit_checks=55 fails=0 status=completed，deck.pptx 39 部件 zipfile 校验通过。", "duration_s": 12}
+{"type": "tool_call", "title": "埋违规与 guard 测试", "body": "篡改第4页字号18→9pt与图注格式，审计抓出 body_floor 与 caption_format 两条 fail；误指目录 guard 保留好产物。", "duration_s": 14}
+{"type": "artifact", "title": "提交包组装", "body": "SKILL.md、scripts/deckforge.py、sample、self-test.md、SUBMISSION.md、GITHUB_URL.txt 与 trace，文件数与 trace validate 见汇报。", "duration_s": 8}

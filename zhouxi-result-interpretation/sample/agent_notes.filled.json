@@ -1,0 +1,65 @@
+{
+  "control_condition": "vehicle",
+  "design_randomized": "no",
+  "design_blinded": "unknown",
+  "sesoi": 1.0,
+  "trend_order": [
+    "vehicle",
+    "low",
+    "mid",
+    "high"
+  ],
+  "reported": [
+    {
+      "condition": "vehicle",
+      "stat": "mean",
+      "value": 6.1,
+      "decimals": 1,
+      "source": "实验报告汇总表"
+    },
+    {
+      "condition": "mid",
+      "stat": "mean",
+      "value": 10.8,
+      "decimals": 1,
+      "source": "实验报告汇总表"
+    },
+    {
+      "condition": "low",
+      "stat": "p_value",
+      "value": 0.032,
+      "decimals": 3,
+      "source": "实验报告正文"
+    }
+  ],
+  "claims": [
+    "高剂量药物导致抑菌圈显著增大，证明该药具有强效抗菌作用。",
+    "低剂量组与对照之间未见有意义差异。"
+  ],
+  "anomaly_causes": {
+    "A1": {
+      "cause": "high 组单孔污染或读数误读（18.5 mm 远超同组 9.6–10.1）",
+      "evidence_for": "同板 P1 其余 high 孔位 9.6–9.9 正常，排除整板偏移",
+      "evidence_against": "无污染记录；不能排除真实极端值",
+      "recheck": "回查 plate_log:P1-D4 原图/原始读数并核对菌落形态记录：若原图直径与 18.5 不符则为误读，若相符则查污染记录。",
+      "conclusion": "保留并量化敏感性；因 HL 估计稳健，该点不改变 high 组主结论。"
+    },
+    "A2": {
+      "cause": "单位录入错误：9.8 mm 被以 cm 记为 0.98",
+      "evidence_for": "0.98×10=9.8 恰落同组中位附近，ratio≈0.1 触发单位因子判据",
+      "evidence_against": "原始导出未核对前不能确证",
+      "recheck": "回查 plate_log:P2-D3 原始导出单位字段：若源值为 0.98 cm 则确证单位错误并以 9.8 mm 恢复该点重跑。",
+      "conclusion": "按单位因子嫌疑剔除出主分析，敏感性已报告；确证后恢复重算。"
+    },
+    "A3": {
+      "cause": "combo 组单孔加样量偏高或孔位边缘效应（单点事件）",
+      "evidence_for": "仅 c6=11.0 孤立升高，同组其余 6.2–6.9 紧密分布；P2 板其余孔位正常",
+      "evidence_against": "无加样记录可直接证实；combo 配方本身可能产生协同效应，但单点形态不支持组水平效应",
+      "recheck": "回查 plate_log P2-E3 原始读数与加样记录，并核对相邻孔 E2/E4 是否同步偏移：同步偏移指向通道/边缘原因，孤立则支持单点事件。",
+      "conclusion": "单点事件为首要候选；该点保留并报告敏感性，combo 结论标注依赖单点。"
+    }
+  },
+  "next_steps": [
+    "下一轮孔位随机化排布并设盲法读数，以解除剂量-孔位混杂，使设计门控可升至因果级。"
+  ]
+}

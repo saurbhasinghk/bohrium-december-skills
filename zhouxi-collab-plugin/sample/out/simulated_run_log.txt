@@ -1,0 +1,16 @@
+SIMULATED two-role self-test run (author-simulated; NOT a real collaborator trial)
+initialized workspace at /tmp/z57/work/demo-workspace (owner=lin)
+added zhou as reviewer
+added guest as viewer
+registered source sliceA: 64x48 sha256=44f40693e856...
+registered source sliceB: 64x48 sha256=e6c9088d817b...
+registered source ctrl: 48x48 sha256=24537bb8c6dc...
+panel Fig1A registered (crop sha256=bcd00d2b3531...)
+panel Fig2B registered (crop sha256=8a9fc9b7f061...)
+panel Fig2C registered (crop sha256=b343f79a468e...)
+panel Fig3A registered (crop sha256=71c657323477...) WARNING: overlaps Fig2B by 252 px
+annotation A23710f5b opened on Fig2B [concern]
+annotation A508ac78c opened on Fig2C [blocking]
+response recorded on A23710f5b
+annotation A23710f5b closed (confirmed_ok)
+exported 4 panels to /tmp/z57/work/demo-out

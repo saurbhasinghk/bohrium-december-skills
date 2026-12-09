@@ -1,0 +1,16 @@
+{
+ "changes": [
+  "delete_slide 7: removed '缺陷态密度下降（备查）'",
+  "retitle 3: '平均效率由 21.6% 提升至 24.8%' -> '钝化后平均效率 24.8%，最高 25.3%'",
+  "add_slide after 4: inserted '稳定性差距来自缺陷抑制' at position 5"
+ ],
+ "diff": [
+  "slides: 7 -> 7",
+  "removed title: 平均效率由 21.6% 提升至 24.8%",
+  "removed title: 缺陷态密度下降（备查）",
+  "added title: 钝化后平均效率 24.8%，最高 25.3%",
+  "added title: 稳定性差距来自缺陷抑制"
+ ],
+ "before_slides": 7,
+ "after_slides": 7
+}

@@ -1,0 +1,23 @@
+slide,question,claim,evidence_id,kind,source,locator,verbatim,verdict,figure_ref
+1,这项研究一句话讲了什么？,12 周运动干预让 HbA1c 额外下降 0.54%,E003,quantity,materials/paper.md,方法,本研究为单中心随机对照试验，共纳入 248 例 2 型糖尿病患者，随机分为运动组 124 例与对照组 124 例。,reported quantity,
+1,这项研究一句话讲了什么？,12 周运动干预让 HbA1c 额外下降 0.54%,E008,quantity,materials/paper.md,结果,运动组 HbA1c 下降 0.62%，对照组下降 0.08%，组间差异为 0.54%，95% CI 0.31–0.93，p=0.003。,primary endpoint quantity,
+1,这项研究一句话讲了什么？,12 周运动干预让 HbA1c 额外下降 0.54%,E011,negative,materials/paper.md,结果,空腹血糖组间差异为 0.21 mmol/L，p=0.41，无统计学意义。,"negative result — must be presented, never dropped",
+2,为什么这个问题值得做？,血糖控制普遍不达标，运动组合方式缺高质量随机对照证据,E001,quantity,materials/paper.md,背景,2 型糖尿病患者的血糖控制仍普遍不达标，运动干预的剂量与组合方式缺乏高质量随机对照证据。,reported quantity,
+2,为什么这个问题值得做？,血糖控制普遍不达标，运动组合方式缺高质量随机对照证据,E002,quantity,materials/paper.md,背景,本研究旨在评估 12 周有氧运动联合抗阻训练对糖化血红蛋白（HbA1c）的影响。,reported quantity,
+3,他们是怎么做的？可信吗？,单中心随机对照，248 例，12 周干预,E003,quantity,materials/paper.md,方法,本研究为单中心随机对照试验，共纳入 248 例 2 型糖尿病患者，随机分为运动组 124 例与对照组 124 例。,reported quantity,Fig. 1
+3,他们是怎么做的？可信吗？,单中心随机对照，248 例，12 周干预,E004,quantity,materials/paper.md,方法,运动组接受 12 周有氧运动联合抗阻训练，对照组维持常规照护。,reported quantity,Fig. 1
+3,他们是怎么做的？可信吗？,单中心随机对照，248 例，12 周干预,E005,quantity,materials/paper.md,方法,研究流程见图 1。,reported quantity,Fig. 1
+3,他们是怎么做的？可信吗？,单中心随机对照，248 例，12 周干预,E006,quantity,materials/paper.md,方法,两组基线特征见表 1，基线 HbA1c 为 8.4%。,reported quantity,Fig. 1
+4,主要发现是什么？,HbA1c 组间差异 0.54%，p=0.003,E007,quantity,materials/paper.md,结果,主要终点为 12 周时 HbA1c 变化。,primary endpoint quantity,Fig. 2
+4,主要发现是什么？,HbA1c 组间差异 0.54%，p=0.003,E008,quantity,materials/paper.md,结果,运动组 HbA1c 下降 0.62%，对照组下降 0.08%，组间差异为 0.54%，95% CI 0.31–0.93，p=0.003。,primary endpoint quantity,Fig. 2
+4,主要发现是什么？,HbA1c 组间差异 0.54%，p=0.003,E009,quantity,materials/paper.md,结果,HbA1c 变化趋势见图 2。,reported quantity,Fig. 2
+5,还有哪些支持性结果？,体重下降 1.8 kg，安全性未见严重不良事件,E010,quantity,materials/paper.md,结果,次要结局中，运动组体重下降 1.8 kg，p=0.012。,reported quantity,Table 2
+5,还有哪些支持性结果？,体重下降 1.8 kg，安全性未见严重不良事件,E012,quantity,materials/paper.md,结果,完整结局数据见表 2。,reported quantity,Table 2
+5,还有哪些支持性结果？,体重下降 1.8 kg，安全性未见严重不良事件,E013,quantity,materials/paper.md,结果,安全性方面，运动组 3 例报告肌肉酸痛，未发生严重不良事件。,reported quantity,Table 2
+6,什么没有起作用？（阴性结果）,空腹血糖差异 0.21 mmol/L，p=0.41，无统计学意义,E011,negative,materials/paper.md,结果,空腹血糖组间差异为 0.21 mmol/L，p=0.41，无统计学意义。,"negative result — must be presented, never dropped",
+6,什么没有起作用？（阴性结果）,空腹血糖差异 0.21 mmol/L，p=0.41，无统计学意义,E015,negative,materials/paper.md,结论,12 周有氧运动联合抗阻训练可降低 2 型糖尿病患者 HbA1c，但对空腹血糖未见显著改善，长期效果仍需多中心研究验证。,"negative result — must be presented, never dropped",
+7,结论的边界在哪里？,单中心、12 周、未设盲法，结论外推需谨慎,E014,limitation,materials/paper.md,局限,本研究为单中心设计，随访时间仅 12 周，未设盲法，样本量有限，结论外推需谨慎。,stated limitation — bounds every claim,
+7,结论的边界在哪里？,单中心、12 周、未设盲法，结论外推需谨慎,E015,negative,materials/paper.md,结论,12 周有氧运动联合抗阻训练可降低 2 型糖尿病患者 HbA1c，但对空腹血糖未见显著改善，长期效果仍需多中心研究验证。,"negative result — must be presented, never dropped",
+8,所以听众应该带走什么？,HbA1c 获益成立，空腹血糖无显著改善，长期效果待验证,E008,quantity,materials/paper.md,结果,运动组 HbA1c 下降 0.62%，对照组下降 0.08%，组间差异为 0.54%，95% CI 0.31–0.93，p=0.003。,primary endpoint quantity,
+8,所以听众应该带走什么？,HbA1c 获益成立，空腹血糖无显著改善，长期效果待验证,E011,negative,materials/paper.md,结果,空腹血糖组间差异为 0.21 mmol/L，p=0.41，无统计学意义。,"negative result — must be presented, never dropped",
+8,所以听众应该带走什么？,HbA1c 获益成立，空腹血糖无显著改善，长期效果待验证,E014,limitation,materials/paper.md,局限,本研究为单中心设计，随访时间仅 12 周，未设盲法，样本量有限，结论外推需谨慎。,stated limitation — bounds every claim,

@@ -1,0 +1,5 @@
+panel,label,source,crop_x,crop_y,crop_w,crop_h,crop_sha256,maker,version,conclusion
+Fig1A,control overview,ctrl,4,4,16,16,bcd00d2b3531a1e98050688db5b7f7d87fad1a48fd0e7a873c4d9dab9fb075bb,lin,1,VERIFIED
+Fig2B,"treated field, upper-left",sliceA,12,8,20,16,8a9fc9b7f061acbeeaeb9c4d0b0dc24fc8df4dabfaaa1fb76af850c160e6cd9f,lin,1,VERIFIED
+Fig2C,"treated field, lower-right",sliceB,30,20,20,16,b343f79a468e423f663a92a99359de30de519af34e90d638cf428cf0766bab2e,lin,1,BLOCKED_BY_REVIEW
+Fig3A,overlap demo panel,sliceA,14,10,20,16,71c657323477cdf43f7d205f433b98958aa35d82412f6d87e6a6dc127881ebce,lin,1,VERIFIED

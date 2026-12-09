@@ -1,0 +1,25 @@
+{
+  "not_reproducible": {
+    "n": 6,
+    "mean": 11.466667,
+    "min": 8.3,
+    "max": 15.8
+  },
+  "reproducible": {
+    "n": 4,
+    "mean": 12.425,
+    "min": 12.1,
+    "max": 12.7
+  },
+  "reproducible_with_deviations": {
+    "n": 4,
+    "mean": 12.3,
+    "min": 10.8,
+    "max": 13.9
+  },
+  "headline": {
+    "mean_all_runs": 11.978571,
+    "mean_reproducible_only": 12.3625,
+    "n_excluded_not_reproducible": 6
+  }
+}

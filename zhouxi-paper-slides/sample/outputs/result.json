@@ -1,0 +1,65 @@
+{
+ "case_id": "sample-rct-001",
+ "status": "completed",
+ "uncertainties": [],
+ "sources": [
+  "materials/paper.md"
+ ],
+ "files": [
+  "deck.pptx",
+  "evidence_map.json",
+  "evidence_map.csv",
+  "outline.md",
+  "speaker_notes.md",
+  "build_report.json",
+  "reconcile_report.json",
+  "previews/"
+ ],
+ "reconcile": {
+  "pass": 10,
+  "fail": 0,
+  "checks_total": 10
+ },
+ "ledger_counts": {
+  "entries": 15,
+  "quantities": 12,
+  "negatives": 2,
+  "limitations": 1,
+  "figures": 2,
+  "tables": 2
+ },
+ "editable_presentation": {
+  "file": "deck.pptx",
+  "slides": 8,
+  "editable": true,
+  "format": "OOXML .pptx (16:9)"
+ },
+ "evidence_mapping": {
+  "file": "evidence_map.json",
+  "rows": 22,
+  "also": "evidence_map.csv"
+ },
+ "render_record": {
+  "file": "build_report.json",
+  "render": "rendered PDF via LibreOffice (deck.pdf)",
+  "pptx_sha256": "a5e09dc405e5212254917ee2677b09d02a8e87edefe5b59b5636d01104aed118"
+ },
+ "output_contract": {
+  "editable_presentation": {
+   "file": "deck.pptx",
+   "slides": 8,
+   "editable": true,
+   "format": "OOXML .pptx (16:9)"
+  },
+  "evidence_mapping": {
+   "file": "evidence_map.json",
+   "rows": 22,
+   "also": "evidence_map.csv"
+  },
+  "render_record": {
+   "file": "build_report.json",
+   "render": "rendered PDF via LibreOffice (deck.pdf)",
+   "pptx_sha256": "a5e09dc405e5212254917ee2677b09d02a8e87edefe5b59b5636d01104aed118"
+  }
+ }
+}

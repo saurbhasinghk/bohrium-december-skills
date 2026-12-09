@@ -1,0 +1,1 @@
+{"case_id":"zhouxi-enzyme-sample","output_contract":["plugin_summary","protocol","run_ledger","deviation_report","comparability_groups","reproducibility_audit","result_statistics","report","quality_checks","methods","conclusions","limitations","task_coverage","trial_kit","evidence_gaps"],"protocol_file":"protocol_enzyme.json","runs_file":"runs_enzyme.csv"}

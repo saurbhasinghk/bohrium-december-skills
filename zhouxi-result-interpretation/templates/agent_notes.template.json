@@ -1,0 +1,12 @@
+{
+  "_说明": "Agent 只填这一个扁平文件。设计事实以材料为准，未声明填 unknown；reported 填材料中报告的统计量以便脚本对账；claims 填结论草稿句以便措辞审查；anomaly_causes 按台账异常 ID 逐点填原因候选。",
+  "control_condition": "",
+  "design_randomized": "unknown",
+  "design_blinded": "unknown",
+  "sesoi": null,
+  "trend_order": [],
+  "reported": [{"condition": "", "stat": "mean|median|sd|n|p_value|effect", "value": 0, "decimals": 1, "source": ""}],
+  "claims": [""],
+  "anomaly_causes": {"A1": {"cause": "", "evidence_for": "", "evidence_against": "", "recheck": "", "conclusion": ""}},
+  "next_steps": [""]
+}

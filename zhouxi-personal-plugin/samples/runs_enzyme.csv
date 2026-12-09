@@ -1,0 +1,15 @@
+run_id,operator,started_at,param_temperature_c,param_ph,param_incubation_min,param_substrate_mg_ml,steps_done,artifacts_present,duration_min,activity_u_ml
+R01,lin,2026-11-03,37.2,7.0,30,5.1,prepare_buffer;calibrate;incubate;measure;record_raw;blank_control,raw_readings.csv;calibration_curve.csv,42,12.4
+R02,lin,2026-11-03,36.5,7.1,31,4.9,prepare_buffer;calibrate;incubate;measure;record_raw,raw_readings.csv;calibration_curve.csv,44,12.1
+R03,chen,2026-11-04,39.5,7.0,30,5.0,prepare_buffer;calibrate;incubate;measure;record_raw,raw_readings.csv;calibration_curve.csv,45,15.8
+R04,chen,2026-11-04,37.1,6.2,30,5.0,prepare_buffer;calibrate;incubate;measure;record_raw,raw_readings.csv;calibration_curve.csv,43,8.3
+R05,lin,2026-11-05,37.0,7.0,30,5.0,prepare_buffer;incubate;measure;record_raw,raw_readings.csv;calibration_curve.csv,42,11.0
+R06,chen,2026-11-05,36.9,7.0,30,5.1,prepare_buffer;calibrate;incubate;measure;record_raw,raw_readings.csv,44,12.6
+R07,lin,2026-11-06,37.3,7.0,36,5.0,prepare_buffer;calibrate;incubate;measure;record_raw,raw_readings.csv;calibration_curve.csv,46,13.9
+R08,chen,2026-11-06,37.0,7.1,30,5.0,prepare_buffer;calibrate;incubate;measure;record_raw;freeze_thaw,raw_readings.csv;calibration_curve.csv,43,12.2
+R09,lin,2026-11-07,37.0,7.0,30,5.0,prepare_buffer;calibrate;incubate;measure;record_raw;blank_control,raw_readings.csv;calibration_curve.csv,43,12.5
+R10,chen,2026-11-07,,7.0,30,5.0,prepare_buffer;calibrate;incubate;measure;record_raw,raw_readings.csv;calibration_curve.csv,44,12.0
+R11,lin,2026-11-08,37.1,7.0,30,5.0,prepare_buffer;calibrate;incubate;measure;record_raw,raw_readings.csv;calibration_curve.csv,95,12.3
+R12,chen,2026-11-08,37.0,7.0,25,6.2,prepare_buffer;calibrate;incubate;measure;record_raw,raw_readings.csv;calibration_curve.csv,42,10.8
+R13,lin,2026-11-09,36.8,6.9,29,5.2,prepare_buffer;calibrate;incubate;measure;record_raw,raw_readings.csv;calibration_curve.csv,45,12.7
+R14,chen,2026-11-09,35.0,7.0,30,5.0,prepare_buffer;calibrate;incubate;measure;record_raw,raw_readings.csv;calibration_curve.csv,43,9.1

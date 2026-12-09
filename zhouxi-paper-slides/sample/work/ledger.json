@@ -1,0 +1,501 @@
+{
+ "sources": [
+  "materials/paper.md"
+ ],
+ "unreadable_sources": [],
+ "sections": [
+  "有氧运动联合抗阻训练对 2 型糖尿病患者糖化血红蛋白的影响：一项随机对照试验",
+  "背景",
+  "方法",
+  "结果",
+  "局限",
+  "结论"
+ ],
+ "entries": [
+  {
+   "id": "E001",
+   "kind": "quantity",
+   "text": "2 型糖尿病患者的血糖控制仍普遍不达标，运动干预的剂量与组合方式缺乏高质量随机对照证据。",
+   "source": "materials/paper.md",
+   "locator": "背景",
+   "numbers": [
+    {
+     "value": "2",
+     "unit": "",
+     "raw": "2",
+     "pos": 0
+    }
+   ],
+   "must_include": false,
+   "verdict": "reported quantity"
+  },
+  {
+   "id": "E002",
+   "kind": "quantity",
+   "text": "本研究旨在评估 12 周有氧运动联合抗阻训练对糖化血红蛋白（HbA1c）的影响。",
+   "source": "materials/paper.md",
+   "locator": "背景",
+   "numbers": [
+    {
+     "value": "12",
+     "unit": "周",
+     "raw": "12 周",
+     "pos": 8
+    }
+   ],
+   "must_include": false,
+   "verdict": "reported quantity"
+  },
+  {
+   "id": "E003",
+   "kind": "quantity",
+   "text": "本研究为单中心随机对照试验，共纳入 248 例 2 型糖尿病患者，随机分为运动组 124 例与对照组 124 例。",
+   "source": "materials/paper.md",
+   "locator": "方法",
+   "numbers": [
+    {
+     "value": "248",
+     "unit": "例",
+     "raw": "248 例",
+     "pos": 18
+    },
+    {
+     "value": "2",
+     "unit": "",
+     "raw": "2",
+     "pos": 24
+    },
+    {
+     "value": "124",
+     "unit": "例",
+     "raw": "124 例",
+     "pos": 41
+    },
+    {
+     "value": "124",
+     "unit": "例",
+     "raw": "124 例",
+     "pos": 51
+    }
+   ],
+   "must_include": false,
+   "verdict": "reported quantity"
+  },
+  {
+   "id": "E004",
+   "kind": "quantity",
+   "text": "运动组接受 12 周有氧运动联合抗阻训练，对照组维持常规照护。",
+   "source": "materials/paper.md",
+   "locator": "方法",
+   "numbers": [
+    {
+     "value": "12",
+     "unit": "周",
+     "raw": "12 周",
+     "pos": 6
+    }
+   ],
+   "must_include": false,
+   "verdict": "reported quantity"
+  },
+  {
+   "id": "E005",
+   "kind": "quantity",
+   "text": "研究流程见图 1。",
+   "source": "materials/paper.md",
+   "locator": "方法",
+   "numbers": [
+    {
+     "value": "1",
+     "unit": "",
+     "raw": "1",
+     "pos": 7
+    }
+   ],
+   "must_include": false,
+   "verdict": "reported quantity"
+  },
+  {
+   "id": "E006",
+   "kind": "quantity",
+   "text": "两组基线特征见表 1，基线 HbA1c 为 8.4%。",
+   "source": "materials/paper.md",
+   "locator": "方法",
+   "numbers": [
+    {
+     "value": "1",
+     "unit": "",
+     "raw": "1",
+     "pos": 9
+    },
+    {
+     "value": "8.4",
+     "unit": "%",
+     "raw": "8.4%",
+     "pos": 22
+    }
+   ],
+   "must_include": false,
+   "verdict": "reported quantity"
+  },
+  {
+   "id": "E007",
+   "kind": "quantity",
+   "text": "主要终点为 12 周时 HbA1c 变化。",
+   "source": "materials/paper.md",
+   "locator": "结果",
+   "numbers": [
+    {
+     "value": "12",
+     "unit": "周",
+     "raw": "12 周",
+     "pos": 6
+    }
+   ],
+   "must_include": true,
+   "verdict": "primary endpoint quantity"
+  },
+  {
+   "id": "E008",
+   "kind": "quantity",
+   "text": "运动组 HbA1c 下降 0.62%，对照组下降 0.08%，组间差异为 0.54%，95% CI 0.31–0.93，p=0.003。",
+   "source": "materials/paper.md",
+   "locator": "结果",
+   "numbers": [
+    {
+     "value": "0.62",
+     "unit": "%",
+     "raw": "0.62%",
+     "pos": 13
+    },
+    {
+     "value": "0.08",
+     "unit": "%",
+     "raw": "0.08%",
+     "pos": 25
+    },
+    {
+     "value": "0.54",
+     "unit": "%",
+     "raw": "0.54%",
+     "pos": 37
+    },
+    {
+     "value": "95",
+     "unit": "%",
+     "raw": "95%",
+     "pos": 43
+    },
+    {
+     "value": "0.31",
+     "unit": "",
+     "raw": "0.31",
+     "pos": 50
+    },
+    {
+     "value": "0.93",
+     "unit": "",
+     "raw": "0.93",
+     "pos": 55
+    },
+    {
+     "value": "0.003",
+     "unit": "",
+     "raw": "0.003",
+     "pos": 62
+    }
+   ],
+   "must_include": true,
+   "verdict": "primary endpoint quantity"
+  },
+  {
+   "id": "E009",
+   "kind": "quantity",
+   "text": "HbA1c 变化趋势见图 2。",
+   "source": "materials/paper.md",
+   "locator": "结果",
+   "numbers": [
+    {
+     "value": "2",
+     "unit": "",
+     "raw": "2",
+     "pos": 13
+    }
+   ],
+   "must_include": false,
+   "verdict": "reported quantity"
+  },
+  {
+   "id": "E010",
+   "kind": "quantity",
+   "text": "次要结局中，运动组体重下降 1.8 kg，p=0.012。",
+   "source": "materials/paper.md",
+   "locator": "结果",
+   "numbers": [
+    {
+     "value": "1.8",
+     "unit": "kg",
+     "raw": "1.8 kg",
+     "pos": 14
+    },
+    {
+     "value": "0.012",
+     "unit": "",
+     "raw": "0.012",
+     "pos": 23
+    }
+   ],
+   "must_include": false,
+   "verdict": "reported quantity"
+  },
+  {
+   "id": "E011",
+   "kind": "negative",
+   "text": "空腹血糖组间差异为 0.21 mmol/L，p=0.41，无统计学意义。",
+   "source": "materials/paper.md",
+   "locator": "结果",
+   "numbers": [
+    {
+     "value": "0.21",
+     "unit": "mmol/L",
+     "raw": "0.21 mmol/L",
+     "pos": 10
+    },
+    {
+     "value": "0.41",
+     "unit": "",
+     "raw": "0.41",
+     "pos": 24
+    }
+   ],
+   "must_include": true,
+   "verdict": "negative result — must be presented, never dropped"
+  },
+  {
+   "id": "E012",
+   "kind": "quantity",
+   "text": "完整结局数据见表 2。",
+   "source": "materials/paper.md",
+   "locator": "结果",
+   "numbers": [
+    {
+     "value": "2",
+     "unit": "",
+     "raw": "2",
+     "pos": 9
+    }
+   ],
+   "must_include": false,
+   "verdict": "reported quantity"
+  },
+  {
+   "id": "E013",
+   "kind": "quantity",
+   "text": "安全性方面，运动组 3 例报告肌肉酸痛，未发生严重不良事件。",
+   "source": "materials/paper.md",
+   "locator": "结果",
+   "numbers": [
+    {
+     "value": "3",
+     "unit": "例",
+     "raw": "3 例",
+     "pos": 10
+    }
+   ],
+   "must_include": false,
+   "verdict": "reported quantity"
+  },
+  {
+   "id": "E014",
+   "kind": "limitation",
+   "text": "本研究为单中心设计，随访时间仅 12 周，未设盲法，样本量有限，结论外推需谨慎。",
+   "source": "materials/paper.md",
+   "locator": "局限",
+   "numbers": [
+    {
+     "value": "12",
+     "unit": "周",
+     "raw": "12 周",
+     "pos": 16
+    }
+   ],
+   "must_include": true,
+   "verdict": "stated limitation — bounds every claim"
+  },
+  {
+   "id": "E015",
+   "kind": "negative",
+   "text": "12 周有氧运动联合抗阻训练可降低 2 型糖尿病患者 HbA1c，但对空腹血糖未见显著改善，长期效果仍需多中心研究验证。",
+   "source": "materials/paper.md",
+   "locator": "结论",
+   "numbers": [
+    {
+     "value": "12",
+     "unit": "周",
+     "raw": "12 周",
+     "pos": 0
+    },
+    {
+     "value": "2",
+     "unit": "",
+     "raw": "2",
+     "pos": 18
+    }
+   ],
+   "must_include": true,
+   "verdict": "negative result — must be presented, never dropped"
+  }
+ ],
+ "figures": [
+  {
+   "id": "Fig. 1",
+   "caption": "研究流程见图 1。",
+   "source": "materials/paper.md",
+   "locator": "方法"
+  },
+  {
+   "id": "Fig. 2",
+   "caption": "HbA1c 变化趋势见图 2。",
+   "source": "materials/paper.md",
+   "locator": "结果"
+  }
+ ],
+ "tables": [
+  {
+   "id": "Table 1",
+   "caption": "两组基线特征见表 1，基线 HbA1c 为 8.4%。",
+   "source": "materials/paper.md",
+   "locator": "方法"
+  },
+  {
+   "id": "Table 2",
+   "caption": "完整结局数据见表 2。",
+   "source": "materials/paper.md",
+   "locator": "结果"
+  }
+ ],
+ "numbers_index": {
+  "2|": [
+   "E001",
+   "E001",
+   "E003",
+   "E003",
+   "E009",
+   "E009",
+   "E012",
+   "E012",
+   "E015",
+   "E015"
+  ],
+  "12|周": [
+   "E002",
+   "E004",
+   "E007",
+   "E014",
+   "E015"
+  ],
+  "12|": [
+   "E002",
+   "E004",
+   "E007",
+   "E014",
+   "E015"
+  ],
+  "248|例": [
+   "E003"
+  ],
+  "248|": [
+   "E003"
+  ],
+  "124|例": [
+   "E003",
+   "E003"
+  ],
+  "124|": [
+   "E003",
+   "E003"
+  ],
+  "1|": [
+   "E005",
+   "E005",
+   "E006",
+   "E006"
+  ],
+  "8.4|%": [
+   "E006"
+  ],
+  "8.4|": [
+   "E006"
+  ],
+  "0.62|%": [
+   "E008"
+  ],
+  "0.62|": [
+   "E008"
+  ],
+  "0.08|%": [
+   "E008"
+  ],
+  "0.08|": [
+   "E008"
+  ],
+  "0.54|%": [
+   "E008"
+  ],
+  "0.54|": [
+   "E008"
+  ],
+  "95|%": [
+   "E008"
+  ],
+  "95|": [
+   "E008"
+  ],
+  "0.31|": [
+   "E008",
+   "E008"
+  ],
+  "0.93|": [
+   "E008",
+   "E008"
+  ],
+  "0.003|": [
+   "E008",
+   "E008"
+  ],
+  "1.8|kg": [
+   "E010"
+  ],
+  "1.8|": [
+   "E010"
+  ],
+  "0.012|": [
+   "E010",
+   "E010"
+  ],
+  "0.21|mmol/L": [
+   "E011"
+  ],
+  "0.21|": [
+   "E011"
+  ],
+  "0.41|": [
+   "E011",
+   "E011"
+  ],
+  "3|例": [
+   "E013"
+  ],
+  "3|": [
+   "E013"
+  ]
+ },
+ "counts": {
+  "entries": 15,
+  "quantities": 12,
+  "negatives": 2,
+  "limitations": 1,
+  "figures": 2,
+  "tables": 2
+ }
+}

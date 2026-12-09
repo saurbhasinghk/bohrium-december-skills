@@ -1,0 +1,1 @@
+{"_note":"Synthetic demo case: double-column CMYK TIFF at 600 dpi. Mechanics only; not a real journal submission.","case_id":"SAMPLE-ZHOUXI-SPEC-EXPORT-001","figure_script":"dose_heatmap_figure.py","output_contract":["exported_file","preflight_file","all_pass","failed_checks","checks","notes"],"requirements_file":"requirements_tiff.json"}

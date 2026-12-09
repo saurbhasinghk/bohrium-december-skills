@@ -1,0 +1,53 @@
+{
+  "comparability_keys": [
+    "temperature_c",
+    "ph"
+  ],
+  "duration_field": "duration_min",
+  "name": "Amylase activity assay (sample protocol)",
+  "optional_steps": [
+    "blank_control"
+  ],
+  "parameters": [
+    {
+      "critical": true,
+      "name": "temperature_c",
+      "target": 37.0,
+      "tolerance": 1.0,
+      "unit": "C"
+    },
+    {
+      "critical": true,
+      "max": 7.2,
+      "min": 6.8,
+      "name": "ph"
+    },
+    {
+      "critical": false,
+      "name": "incubation_min",
+      "target": 30.0,
+      "tolerance": 2.0,
+      "unit": "min"
+    },
+    {
+      "critical": false,
+      "name": "substrate_mg_ml",
+      "target": 5.0,
+      "tolerance": 0.5,
+      "unit": "mg/mL"
+    }
+  ],
+  "protocol_id": "amylase-assay-v2",
+  "required_artifacts": [
+    "raw_readings.csv",
+    "calibration_curve.csv"
+  ],
+  "required_steps": [
+    "prepare_buffer",
+    "calibrate",
+    "incubate",
+    "measure",
+    "record_raw"
+  ],
+  "result_field": "activity_u_ml"
+}

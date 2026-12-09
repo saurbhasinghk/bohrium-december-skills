@@ -1,0 +1,8 @@
+{"type": "thought", "title": "读题与对照二号线", "body": "取 challenge-cf1995b5 题面，output_contract 要求实验方案/依据与风险/确认项；读二号线 experiment-design 包，确认其为清单式校验路线且明说不主张功效数字，决定 zhouxi 改走模拟验证 DOE 路线。", "duration_s": 180}
+{"type": "thought", "title": "定三处不同", "body": "核心方法:功效双路验证+析因D效率+随机化均衡诊断+Pareto优化;代码结构:四模块计算管线+auto/build/verify;示例数据:锂电池添加剂2x2析因埋样本量不足与批次混杂。", "duration_s": 120}
+{"type": "tool_call", "title": "写 power_sim.py", "body": "t修正公式、两比例公式、4000次种子Monte Carlo、敏感性网格。", "duration_s": 240}
+{"type": "tool_call", "title": "写 doe_matrix.py 与 randomize.py", "body": "全/分数因子矩阵、det(X'X) D-效率、别名报告、OFAT对比;分层置换区组、SMD与运行顺序相关诊断。", "duration_s": 300}
+{"type": "tool_call", "title": "写 plan.py 编排", "body": "--auto先行完整产物、单扁平fill.json、build打印MISSING、verify复算、误指输入GUARD、混杂逐项裁决、Pareto优化、result.json含case_id与契约字段。", "duration_s": 420}
+{"type": "tool_call", "title": "自测样例运行", "body": "锂电池样例:检出n=8功效0.287不足(需37)、批次与湿度混杂未控;推荐区组设计n=27功效0.827成本23760省8800;verify PASS;GUARD下md5不变。", "duration_s": 300}
+{"type": "artifact", "title": "SKILL.md 与 self-test.md", "body": "主路径置顶一屏内、一条绝对路径命令;self-test记三处不同、真实输出与复算数字。", "duration_s": 180}
+{"type": "artifact", "title": "提交包组装与 trace 校验", "body": "组装 zhouxi-experiment-design-out(SKILL.md、脚本、sample、SUBMISSION.md、GITHUB_URL.txt、trace),干净目录复跑并 trace validate。", "duration_s": 180}

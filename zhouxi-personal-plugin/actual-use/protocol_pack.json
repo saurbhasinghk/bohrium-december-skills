@@ -1,0 +1,1 @@
+{"protocol_id":"bohrium-skill-pack-v1","name":"Bohrium December Skill submission pack protocol (field-trial protocol)","parameters":[{"name":"n_files","min":1,"max":50,"critical":false}],"required_steps":[],"optional_steps":[],"required_artifacts":["SKILL.md","SUBMISSION.md","self-test.md","GITHUB_URL.txt"],"require_utf8_artifacts":true,"max_files":50,"comparability_keys":[]}

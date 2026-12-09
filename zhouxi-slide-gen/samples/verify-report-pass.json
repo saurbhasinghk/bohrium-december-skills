@@ -1,0 +1,83 @@
+{
+ "pptx": "/tmp/sf-test/out/deck.pptx",
+ "slides": 7,
+ "contrast_fg_bg": 17.4,
+ "errors": [],
+ "warnings": [],
+ "per_slide": [
+  {
+   "slide": 1,
+   "title": "双齿配体钝化：效率与稳定性可同时提升",
+   "checks": [
+    "title matches ledger",
+    "bullets match ledger",
+    "notes present",
+    "numbers traced to corpus"
+   ]
+  },
+  {
+   "slide": 2,
+   "title": "两步旋涂加界面钝化层，每条件 24 个器件",
+   "checks": [
+    "title matches ledger",
+    "bullets match ledger",
+    "notes present",
+    "numbers traced to corpus"
+   ]
+  },
+  {
+   "slide": 3,
+   "title": "钝化后平均效率 24.8%，最高 25.3%",
+   "checks": [
+    "title matches ledger",
+    "bullets match ledger",
+    "caption matches ledger",
+    "notes present",
+    "numbers traced to corpus"
+   ]
+  },
+  {
+   "slide": 4,
+   "title": "老化 1000 小时后仍保持初始效率的 92.4%",
+   "checks": [
+    "title matches ledger",
+    "bullets match ledger",
+    "caption matches ledger",
+    "notes present",
+    "numbers traced to corpus"
+   ]
+  },
+  {
+   "slide": 5,
+   "title": "稳定性差距来自缺陷抑制",
+   "checks": [
+    "title matches ledger",
+    "bullets match ledger",
+    "caption matches ledger",
+    "notes present",
+    "numbers traced to corpus"
+   ]
+  },
+  {
+   "slide": 6,
+   "title": "结论仅在小面积器件上成立",
+   "checks": [
+    "title matches ledger",
+    "bullets match ledger",
+    "notes present",
+    "numbers traced to corpus"
+   ]
+  },
+  {
+   "slide": 7,
+   "title": "下一步：大面积模组与户外实测",
+   "checks": [
+    "title matches ledger",
+    "bullets match ledger",
+    "notes present",
+    "numbers traced to corpus"
+   ]
+  }
+ ],
+ "verdict": "PASS"
+}

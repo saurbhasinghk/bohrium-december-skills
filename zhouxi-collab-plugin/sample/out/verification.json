@@ -1,0 +1,24 @@
+{
+  "panels": [
+    {
+      "panel": "Fig1A",
+      "conclusion": "VERIFIED",
+      "detail": "crop pixels match registered hash; no open annotations"
+    },
+    {
+      "panel": "Fig2B",
+      "conclusion": "VERIFIED",
+      "detail": "crop pixels match registered hash; no open annotations"
+    },
+    {
+      "panel": "Fig2C",
+      "conclusion": "BLOCKED_BY_REVIEW",
+      "detail": "open blocking annotations: ['A508ac78c']"
+    },
+    {
+      "panel": "Fig3A",
+      "conclusion": "VERIFIED",
+      "detail": "crop pixels match registered hash; no open annotations"
+    }
+  ]
+}

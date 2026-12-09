@@ -1,0 +1,19 @@
+{
+ "case_id": "sample-rct-001",
+ "slides": 8,
+ "template": "handwritten OOXML 16:9 master (stdlib); theme fonts Calibri / Microsoft YaHei",
+ "render_status": "rendered PDF via LibreOffice (deck.pdf)",
+ "pptx_sha256": "a5e09dc405e5212254917ee2677b09d02a8e87edefe5b59b5636d01104aed118",
+ "ledger_counts": {
+  "entries": 15,
+  "quantities": 12,
+  "negatives": 2,
+  "limitations": 1,
+  "figures": 2,
+  "tables": 2
+ },
+ "reconcile_verdict": "PASS",
+ "provisional_auto": false,
+ "change_record": "agent-refined fill.json assembled; auto provisional superseded",
+ "unreadable_sources": []
+}

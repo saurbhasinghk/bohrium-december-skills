@@ -1,0 +1,3 @@
+condition,n,pce_mean_pct,pce_max_pct,voc_v,retention_1000h_pct
+control,24,21.6,22.4,1.08,61.7
+passivated,24,24.8,25.3,1.16,92.4

@@ -1,0 +1,61 @@
+{
+ "verdict": "PASS",
+ "slides": 8,
+ "counts": {
+  "pass": 10,
+  "fail": 0,
+  "checks_total": 10
+ },
+ "checks": [
+  {
+   "check": "pptx_openable",
+   "status": "PASS",
+   "detail": "zip testzip ok; all XML parts parse; 8 slides"
+  },
+  {
+   "check": "slide_budget",
+   "status": "PASS",
+   "detail": "8 slides vs budget 10"
+  },
+  {
+   "check": "numbers_match_ledger",
+   "status": "PASS",
+   "detail": "every slide number reconciles with a ledger quantity"
+  },
+  {
+   "check": "figure_refs_resolve",
+   "status": "PASS",
+   "detail": "all Fig./Table references exist in the paper inventory"
+  },
+  {
+   "check": "figure_source_captions",
+   "status": "PASS",
+   "detail": "every figure/table box carries a source caption"
+  },
+  {
+   "check": "slide_titles_and_evidence",
+   "status": "PASS",
+   "detail": "every slide has a title; content slides carry evidence lines"
+  },
+  {
+   "check": "notes_present_not_repeated",
+   "status": "PASS",
+   "detail": "notes present on all slides and not a copy of slide text"
+  },
+  {
+   "check": "negative_results_preserved",
+   "status": "PASS",
+   "detail": "2 negative result(s) present with non-significance wording"
+  },
+  {
+   "check": "must_include_quantities",
+   "status": "PASS",
+   "detail": "all must-include (primary endpoint) quantities appear in deck"
+  },
+  {
+   "check": "negative_strength_honest",
+   "status": "PASS",
+   "detail": "negative values are never phrased as positive findings"
+  }
+ ]
+}

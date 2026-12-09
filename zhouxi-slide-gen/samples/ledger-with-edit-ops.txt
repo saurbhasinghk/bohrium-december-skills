@@ -1,0 +1,13 @@
+# Refined ledger (sample): assertion titles, verdicts decided per row.
+TEMPLATE|font=Microsoft YaHei|title_pt=28|body_pt=18|caption_pt=11|fg=#1A1A1A|bg=#FFFFFF|accent=#0B5394|footer=zhouxi-slide-gen
+SLIDE|1|title|双齿配体钝化：效率与稳定性可同时提升|界面缺陷引发非辐射复合，是效率与寿命的共同瓶颈;;本汇报主线：问题 → 方法 → 结果 → 限制||paper.txt 研究问题段|开场点明研究问题与汇报结构。|paper.txt|0.5|keep
+SLIDE|2|method|两步旋涂加界面钝化层，每条件 24 个器件|器件结构 FTO/SnO2/钙钛矿/钝化层/Spiro-OMeTAD/Au;;电流-电压曲线在 AM 1.5G 标准光源下测量||paper.txt 方法段|只讲判断结果所需的方法细节。|paper.txt|1.5|keep
+SLIDE|3|result|平均效率由 21.6% 提升至 24.8%|最高效率达到 25.3%;;开路电压由 1.08 V 提升至 1.16 V;;载流子寿命由 412 ns 延长至 986 ns|图 2：钝化前后电流-电压曲线对比（材料原文图注）|paper.txt 结果段；table1.csv|逐条念出数字与其来源定位。|paper.txt;table1.csv|2|keep
+SLIDE|4|result|老化 1000 小时后仍保持初始效率的 92.4%|条件：85 摄氏度、相对湿度 65%;;未钝化器件仅保持 61.7%|图 4：1000 小时老化曲线（材料原文图注）|paper.txt 稳定性段；table1.csv|强调与对照组的差距。|paper.txt;table1.csv|1.5|keep
+SLIDE|5|limits|结论仅在小面积器件上成立|验证面积 0.09 cm2，大面积均匀性未评估;;钝化层超过 120 摄氏度出现分解迹象;;室内加速老化不能直接外推户外寿命||paper.txt 限制段|如实说明限制，不夸大结论。|paper.txt|1|keep
+SLIDE|6|closing|下一步：大面积模组与户外实测|平均效率 24.8%、保持率 92.4% 已在小面积验证;;待验证项已列入限制页||paper.txt 结论段|收束主线并给出下一步。|paper.txt|0.5|keep
+SLIDE|7|result|缺陷态密度下降（备查）|缺陷态密度由 3.2e16 cm-3 降至 8.5e15 cm-3||paper.txt 结果段|备查页，问答时再展开。|paper.txt|1|backup
+SLIDE|8|method|旋涂参数细节（本场不讲）|两步旋涂法制备钙钛矿薄膜||paper.txt 方法段|本场时间不足，明确舍弃。|paper.txt|0.5|drop
+OP|delete_slide|7
+OP|retitle|3|钝化后平均效率 24.8%，最高 25.3%
+OP|add_slide|4|result|稳定性差距来自缺陷抑制|载流子寿命由 412 ns 延长至 986 ns|图 4：1000 小时老化曲线（材料原文图注）|paper.txt 结果段|承接上一页解释机理。|1

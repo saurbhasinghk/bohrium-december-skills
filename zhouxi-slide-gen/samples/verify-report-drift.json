@@ -1,0 +1,85 @@
+{
+ "pptx": "/tmp/sf-drift/out/deck.pptx",
+ "slides": 7,
+ "contrast_fg_bg": 17.4,
+ "errors": [
+  "slide 4: number '95.0%' not found verbatim in source materials (drift)",
+  "slide 6: number '95.0%' not found verbatim in source materials (drift)"
+ ],
+ "warnings": [],
+ "per_slide": [
+  {
+   "slide": 1,
+   "title": "双齿配体钝化：效率与稳定性可同时提升",
+   "checks": [
+    "title matches ledger",
+    "bullets match ledger",
+    "notes present",
+    "numbers traced to corpus"
+   ]
+  },
+  {
+   "slide": 2,
+   "title": "两步旋涂加界面钝化层，每条件 24 个器件",
+   "checks": [
+    "title matches ledger",
+    "bullets match ledger",
+    "notes present",
+    "numbers traced to corpus"
+   ]
+  },
+  {
+   "slide": 3,
+   "title": "平均效率由 21.6% 提升至 24.8%",
+   "checks": [
+    "title matches ledger",
+    "bullets match ledger",
+    "caption matches ledger",
+    "notes present",
+    "numbers traced to corpus"
+   ]
+  },
+  {
+   "slide": 4,
+   "title": "老化 1000 小时后仍保持初始效率的 95.0%",
+   "checks": [
+    "title matches ledger",
+    "bullets match ledger",
+    "caption matches ledger",
+    "notes present",
+    "number drift found"
+   ]
+  },
+  {
+   "slide": 5,
+   "title": "结论仅在小面积器件上成立",
+   "checks": [
+    "title matches ledger",
+    "bullets match ledger",
+    "notes present",
+    "numbers traced to corpus"
+   ]
+  },
+  {
+   "slide": 6,
+   "title": "下一步：大面积模组与户外实测",
+   "checks": [
+    "title matches ledger",
+    "bullets match ledger",
+    "notes present",
+    "number drift found"
+   ]
+  },
+  {
+   "slide": 7,
+   "title": "缺陷态密度下降（备查）",
+   "checks": [
+    "title matches ledger",
+    "bullets match ledger",
+    "notes present",
+    "numbers traced to corpus"
+   ]
+  }
+ ],
+ "verdict": "FAIL"
+}

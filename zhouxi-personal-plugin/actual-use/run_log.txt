@@ -1,0 +1,4 @@
+$ python3 scripts/runner.py scan --ledger actual-use/ledger.jsonl --root /tmp/packs-stage --suffix=-out
+scanned 36 new run(s) from /tmp/packs-stage; chain ok, 36 entries, head=82692acaa4e5d0e4
+$ python3 scripts/runner.py audit --ledger actual-use/ledger.jsonl --protocol actual-use/protocol_pack.json --out actual-use/deviation_report.md --json actual-use/deviation_report.json
+audited 36 run(s): {"reproducible": 31, "not_reproducible": 3, "reproducible_with_deviations": 2}; report -> actual-use/deviation_report.md

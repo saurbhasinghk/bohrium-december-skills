@@ -1,0 +1,27 @@
+[
+  {
+    "ask": "把 14 次运行记入台账，台账须防篡改可核对。",
+    "status": "answered",
+    "evidence": "reproducibility_audit"
+  },
+  {
+    "ask": "按方案 amylase-assay-v2 逐次检查参数、步骤与产物偏离，给出每条运行的复现结论。",
+    "status": "answered",
+    "evidence": "deviation_report"
+  },
+  {
+    "ask": "把运行按可比性分组，说明哪些运行可以直接比较。",
+    "status": "answered",
+    "evidence": "comparability_groups"
+  },
+  {
+    "ask": "汇总活性结果时把不可复现的运行单独分开，不得混入头条平均值。",
+    "status": "answered",
+    "evidence": "reproducibility_audit"
+  },
+  {
+    "ask": "给出一份可放进组会材料的审计报告，并说明怎样复核每一行结论。",
+    "status": "answered",
+    "evidence": "report"
+  }
+]

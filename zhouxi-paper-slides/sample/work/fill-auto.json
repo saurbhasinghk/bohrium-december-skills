@@ -1,0 +1,146 @@
+{
+ "paper_title": "有氧运动联合抗阻训练对 2 型糖尿病患者 HbA1c 的影响",
+ "talk_minutes": 10,
+ "auto_generated": true,
+ "slides": [
+  {
+   "role": "title",
+   "question": "这项研究一句话讲了什么？",
+   "claim": "有氧运动联合抗阻训练对 2 型糖尿病患者 HbA1c 的影响",
+   "title": "有氧运动联合抗阻训练对 2 型糖尿病患者 HbA1c 的影响",
+   "bullets": [
+    "2 型糖尿病患者的血糖控制仍普遍不达标，运动干预的剂量与组合方式缺乏高质量随机对照证据。"
+   ],
+   "evidence_ids": [
+    "E001"
+   ],
+   "evidence_line": "证据：E001 背景",
+   "caveat": "",
+   "speaker_notes": "开场：一句话给出论文贡献，说明汇报路线按听众问题展开。",
+   "transition": "",
+   "qa": []
+  },
+  {
+   "role": "method",
+   "question": "他们是怎么做的？可信吗？",
+   "claim": "研究设计与可信度",
+   "title": "研究设计与可信度",
+   "bullets": [
+    "本研究为单中心随机对照试验，共纳入 248 例 2 型糖尿病患者，随机分为运动组 124 例与对照组 124 例。",
+    "本研究为单中心设计，随访时间仅 12 周，未设盲法，样本量有限，结论外推需谨慎。"
+   ],
+   "evidence_ids": [
+    "E003",
+    "E014"
+   ],
+   "evidence_line": "证据：E003 方法；E014 局限",
+   "caveat": "",
+   "speaker_notes": "方法：交代设计要点与样本量，后续结果的可信度由此而来。",
+   "transition": "",
+   "qa": [],
+   "figure_ref": "Fig. 1",
+   "figure_caption": "研究流程见图 1。"
+  },
+  {
+   "role": "primary",
+   "question": "主要发现是什么？",
+   "claim": "主要终点结果",
+   "title": "主要终点结果",
+   "bullets": [
+    "主要终点为 12 周时 HbA1c 变化。",
+    "运动组 HbA1c 下降 0.62%，对照组下降 0.08%，组间差异为 0.54%，95% CI 0.31–0.93，p=0.003。"
+   ],
+   "evidence_ids": [
+    "E007",
+    "E008"
+   ],
+   "evidence_line": "证据：E007 结果；E008 结果",
+   "caveat": "",
+   "speaker_notes": "主要结果：先报效应量与不确定性，再报显著性；数字逐字来自账本。",
+   "transition": "",
+   "qa": [],
+   "figure_ref": "Fig. 2",
+   "figure_caption": "HbA1c 变化趋势见图 2。"
+  },
+  {
+   "role": "secondary",
+   "question": "还有哪些支持性结果？",
+   "claim": "次要与支持性结果",
+   "title": "次要与支持性结果",
+   "bullets": [
+    "本研究旨在评估 12 周有氧运动联合抗阻训练对糖化血红蛋白（HbA1c）的影响。",
+    "运动组接受 12 周有氧运动联合抗阻训练，对照组维持常规照护。",
+    "研究流程见图 1。"
+   ],
+   "evidence_ids": [
+    "E002",
+    "E004",
+    "E005"
+   ],
+   "evidence_line": "证据：E002 背景；E004 方法；E005 方法",
+   "caveat": "",
+   "speaker_notes": "次要结果：与主要终点分开讲，不夸大为主要结论。",
+   "transition": "",
+   "qa": [],
+   "table_ref": "Table 2",
+   "figure_caption": "完整结局数据见表 2。"
+  },
+  {
+   "role": "negative",
+   "question": "什么没有起作用？（阴性结果）",
+   "claim": "阴性结果：未达显著的结局如实呈现",
+   "title": "阴性结果：未达显著的结局如实呈现",
+   "bullets": [
+    "空腹血糖组间差异为 0.21 mmol/L，p=0.41，无统计学意义。",
+    "12 周有氧运动联合抗阻训练可降低 2 型糖尿病患者 HbA1c，但对空腹血糖未见显著改善，长期效果仍需多中心研究验证。"
+   ],
+   "evidence_ids": [
+    "E011",
+    "E015"
+   ],
+   "evidence_line": "证据：E011 结果；E015 结论",
+   "caveat": "阴性结果不得改写为阳性表述",
+   "speaker_notes": "阴性结果：明确说清未达显著，避免听众误读为有效；这页不可删。",
+   "transition": "",
+   "qa": []
+  },
+  {
+   "role": "limits",
+   "question": "结论的边界在哪里？",
+   "claim": "局限与适用边界",
+   "title": "局限与适用边界",
+   "bullets": [
+    "本研究为单中心设计，随访时间仅 12 周，未设盲法，样本量有限，结论外推需谨慎。"
+   ],
+   "evidence_ids": [
+    "E014"
+   ],
+   "evidence_line": "证据：E014 局限",
+   "caveat": "",
+   "speaker_notes": "边界：逐条对应论文自述局限，结论强度不得超出此边界。",
+   "transition": "",
+   "qa": []
+  },
+  {
+   "role": "takeaway",
+   "question": "所以听众应该带走什么？",
+   "claim": "带走结论：效应、阴性结果与边界并列",
+   "title": "带走结论：效应、阴性结果与边界并列",
+   "bullets": [
+    "主要终点为 12 周时 HbA1c 变化。",
+    "空腹血糖组间差异为 0.21 mmol/L，p=0.41，无统计学意义。",
+    "本研究为单中心设计，随访时间仅 12 周，未设盲法，样本量有限，结论外推需谨慎。"
+   ],
+   "evidence_ids": [
+    "E007",
+    "E011",
+    "E014"
+   ],
+   "evidence_line": "证据：E007 结果；E011 结果；E014 局限",
+   "caveat": "",
+   "speaker_notes": "收尾：阳性效应、阴性结果、适用边界三件并列复述，不做超出证据的推广。",
+   "transition": "",
+   "qa": []
+  }
+ ]
+}

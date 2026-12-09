@@ -1,0 +1,55 @@
+{
+  "conflicts": [
+    {
+      "section": "panels",
+      "key": "Fig2C",
+      "base": {
+        "source": "sliceB",
+        "crop": {
+          "x": 30,
+          "y": 20,
+          "w": 20,
+          "h": 16
+        },
+        "crop_sha256": "b343f79a468e423f663a92a99359de30de519af34e90d638cf428cf0766bab2e",
+        "source_sha256": "e6c9088d817b0f6bed3d0cbd0b85f20263afbbe3a3ee1c3f4ad4bea28a195e73",
+        "label": "treated field, lower-right",
+        "maker": "lin",
+        "version": 1,
+        "status": "registered"
+      },
+      "copy_a": {
+        "source": "sliceB",
+        "crop": {
+          "x": 28,
+          "y": 18,
+          "w": 20,
+          "h": 16
+        },
+        "crop_sha256": "7d0cb53db502b3ec836b5cdef0dea6d79feff39863e5e6e9dd63c7a80ebf50aa",
+        "source_sha256": "e6c9088d817b0f6bed3d0cbd0b85f20263afbbe3a3ee1c3f4ad4bea28a195e73",
+        "label": "treated field, lower-right",
+        "maker": "lin",
+        "version": 2,
+        "status": "registered"
+      },
+      "copy_b": {
+        "source": "sliceB",
+        "crop": {
+          "x": 32,
+          "y": 22,
+          "w": 20,
+          "h": 16
+        },
+        "crop_sha256": "09f4bcf7264783026d0f7961d9534cb14a84122ed3fe8b10870f03dd11c4cfdc",
+        "source_sha256": "e6c9088d817b0f6bed3d0cbd0b85f20263afbbe3a3ee1c3f4ad4bea28a195e73",
+        "label": "treated field, lower-right",
+        "maker": "lin",
+        "version": 2,
+        "status": "registered"
+      },
+      "conclusion": "CONFLICT_NEEDS_HUMAN_RESOLUTION"
+    }
+  ],
+  "n_conflicts": 1
+}

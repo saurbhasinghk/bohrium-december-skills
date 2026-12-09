@@ -1,0 +1,6 @@
+{"type": "thought", "title": "取题面与研读二号线包", "body": "获取 challenge-8354c69a 题面，output_contract 以运行时 case.json 为准；研读二号线 result-interpretation 的 SKILL.md 与 self-test.md，确认其路线为条件清点+13类异常分类学+四层原因表，zhouxi 版须换方法。", "duration_s": 180}
+{"type": "thought", "title": "定三处不同", "body": "方法换为对账台账+非参数效应（HL/Cliff/置换p）+留一影响诊断+TOST阴性判定+设计门控因果审查；代码换为单脚本 auto/build/verify 与单一扁平 agent_notes；示例换为抑菌圈数据与报告值不符、阴性等效、单位因子、因果过度结论埋点。", "duration_s": 240}
+{"type": "tool_call", "title": "编写驱动脚本", "body": "scripts/reconcile_interpret.py：对账复算、置换检验（精确枚举/种子MC）、自助CI、Grubbs/Dixon-Q/MAD-z、留一影响、TOST与所需n、设计门控与因果词审查、误指目录GUARD、契约填充与verify闸门。", "duration_s": 600}
+{"type": "tool_call", "title": "示例首跑与修复", "body": "抑菌圈示例首跑发现对照识别误选字母序首条件，修复为对照关键词识别+首次出现顺序，并增加剔除机械性异常后主效应重算；verify的n核对同步修正。", "duration_s": 300}
+{"type": "tool_call", "title": "全链自测", "body": "auto写临时完整集并打印MISSING，build后status=complete mismatches=2 overclaims=1，verify PASS；干净数据anomalies=0；误指目录GUARD保全result.json md5不变；篡改台账verify FAIL退出码1。", "duration_s": 240}
+{"type": "artifact", "title": "提交包组装", "body": "zhouxi-result-interpretation-out 含 SKILL.md、脚本、模板、sample（含真实输出）、self-test.md、SUBMISSION.md、GITHUB_URL.txt 与 trace；文件数<=50、全UTF-8、无缓存。", "duration_s": 120}

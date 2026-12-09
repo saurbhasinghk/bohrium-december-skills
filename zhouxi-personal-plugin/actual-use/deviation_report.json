@@ -1,0 +1,407 @@
+{
+  "protocol_id": "bohrium-skill-pack-v1",
+  "n_runs": 36,
+  "conclusion_counts": {
+    "reproducible": 31,
+    "not_reproducible": 3,
+    "reproducible_with_deviations": 2
+  },
+  "deviation_code_counts": {
+    "ARTIFACT_MISSING": 12,
+    "ARTIFACT_NOT_UTF8": 8,
+    "PARAM_OUT_OF_RANGE": 3
+  },
+  "duration_stats": null,
+  "runs": [
+    {
+      "run_id": "zhouxi-analysis-agent-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-auto-classification-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-biblio-cleaning-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-boundary-router-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-citation-check-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-coverage-analysis-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-data-cleaning-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-deep-research-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-doc-parsing-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-draft-guard-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-feasibility-out",
+      "deviations": [
+        {
+          "code": "PARAM_OUT_OF_RANGE",
+          "detail": "n_files: 0 outside [1, 50]",
+          "critical": false
+        },
+        {
+          "code": "ARTIFACT_MISSING",
+          "detail": "required artifact absent: SKILL.md",
+          "critical": true
+        },
+        {
+          "code": "ARTIFACT_MISSING",
+          "detail": "required artifact absent: SUBMISSION.md",
+          "critical": true
+        },
+        {
+          "code": "ARTIFACT_MISSING",
+          "detail": "required artifact absent: self-test.md",
+          "critical": true
+        },
+        {
+          "code": "ARTIFACT_MISSING",
+          "detail": "required artifact absent: GITHUB_URL.txt",
+          "critical": true
+        }
+      ],
+      "conclusion": "not_reproducible",
+      "comparability_signature": "crit[ARTIFACT_MISSING] "
+    },
+    {
+      "run_id": "zhouxi-fidelity-rewrite-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-formula-reasoning-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-kb-qa-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-knowledge-graph-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-library-management-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-lit-screening-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-lit-tracking-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-logic-review-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-methods-stats-review-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-multi-db-search-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-multi-doc-compare-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-nanopublication-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-paper-writing-out",
+      "deviations": [
+        {
+          "code": "ARTIFACT_NOT_UTF8",
+          "detail": "artifact not valid UTF-8: scripts/__pycache__/assemble.cpython-312.pyc",
+          "critical": false
+        },
+        {
+          "code": "ARTIFACT_NOT_UTF8",
+          "detail": "artifact not valid UTF-8: scripts/__pycache__/atoms.cpython-312.pyc",
+          "critical": false
+        },
+        {
+          "code": "ARTIFACT_NOT_UTF8",
+          "detail": "artifact not valid UTF-8: scripts/__pycache__/audit.cpython-312.pyc",
+          "critical": false
+        }
+      ],
+      "conclusion": "reproducible_with_deviations",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-parameter-optimization-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-patent-search-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-reading-notes-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-reproduction-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-series-style-out",
+      "deviations": [
+        {
+          "code": "ARTIFACT_NOT_UTF8",
+          "detail": "artifact not valid UTF-8: serieskit/__pycache__/__init__.cpython-312.pyc",
+          "critical": false
+        },
+        {
+          "code": "ARTIFACT_NOT_UTF8",
+          "detail": "artifact not valid UTF-8: serieskit/__pycache__/audit.cpython-312.pyc",
+          "critical": false
+        },
+        {
+          "code": "ARTIFACT_NOT_UTF8",
+          "detail": "artifact not valid UTF-8: serieskit/__pycache__/dna.cpython-312.pyc",
+          "critical": false
+        },
+        {
+          "code": "ARTIFACT_NOT_UTF8",
+          "detail": "artifact not valid UTF-8: serieskit/__pycache__/glyphs.cpython-312.pyc",
+          "critical": false
+        },
+        {
+          "code": "ARTIFACT_NOT_UTF8",
+          "detail": "artifact not valid UTF-8: serieskit/__pycache__/render.cpython-312.pyc",
+          "critical": false
+        }
+      ],
+      "conclusion": "reproducible_with_deviations",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-slide-gen-out",
+      "deviations": [
+        {
+          "code": "PARAM_OUT_OF_RANGE",
+          "detail": "n_files: 0 outside [1, 50]",
+          "critical": false
+        },
+        {
+          "code": "ARTIFACT_MISSING",
+          "detail": "required artifact absent: SKILL.md",
+          "critical": true
+        },
+        {
+          "code": "ARTIFACT_MISSING",
+          "detail": "required artifact absent: SUBMISSION.md",
+          "critical": true
+        },
+        {
+          "code": "ARTIFACT_MISSING",
+          "detail": "required artifact absent: self-test.md",
+          "critical": true
+        },
+        {
+          "code": "ARTIFACT_MISSING",
+          "detail": "required artifact absent: GITHUB_URL.txt",
+          "critical": true
+        }
+      ],
+      "conclusion": "not_reproducible",
+      "comparability_signature": "crit[ARTIFACT_MISSING] "
+    },
+    {
+      "run_id": "zhouxi-slide-template-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-spec-export-out",
+      "deviations": [
+        {
+          "code": "PARAM_OUT_OF_RANGE",
+          "detail": "n_files: 0 outside [1, 50]",
+          "critical": false
+        },
+        {
+          "code": "ARTIFACT_MISSING",
+          "detail": "required artifact absent: SKILL.md",
+          "critical": true
+        },
+        {
+          "code": "ARTIFACT_MISSING",
+          "detail": "required artifact absent: SUBMISSION.md",
+          "critical": true
+        },
+        {
+          "code": "ARTIFACT_MISSING",
+          "detail": "required artifact absent: self-test.md",
+          "critical": true
+        },
+        {
+          "code": "ARTIFACT_MISSING",
+          "detail": "required artifact absent: GITHUB_URL.txt",
+          "critical": true
+        }
+      ],
+      "conclusion": "not_reproducible",
+      "comparability_signature": "crit[ARTIFACT_MISSING] "
+    },
+    {
+      "run_id": "zhouxi-stats-analysis-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-systematic-review-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-topic-evaluation-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    },
+    {
+      "run_id": "zhouxi-trend-analysis-out",
+      "deviations": [],
+      "conclusion": "reproducible",
+      "comparability_signature": "crit[] "
+    }
+  ],
+  "comparability_groups": [
+    {
+      "signature": "crit[ARTIFACT_MISSING] ",
+      "run_ids": [
+        "zhouxi-feasibility-out",
+        "zhouxi-slide-gen-out",
+        "zhouxi-spec-export-out"
+      ],
+      "n": 3,
+      "directly_comparable": true,
+      "note": "runs in this group share critical-deviation status and comparability-key bins; direct comparison is sound only within the group"
+    },
+    {
+      "signature": "crit[] ",
+      "run_ids": [
+        "zhouxi-analysis-agent-out",
+        "zhouxi-auto-classification-out",
+        "zhouxi-biblio-cleaning-out",
+        "zhouxi-boundary-router-out",
+        "zhouxi-citation-check-out",
+        "zhouxi-coverage-analysis-out",
+        "zhouxi-data-cleaning-out",
+        "zhouxi-deep-research-out",
+        "zhouxi-doc-parsing-out",
+        "zhouxi-draft-guard-out",
+        "zhouxi-fidelity-rewrite-out",
+        "zhouxi-formula-reasoning-out",
+        "zhouxi-kb-qa-out",
+        "zhouxi-knowledge-graph-out",
+        "zhouxi-library-management-out",
+        "zhouxi-lit-screening-out",
+        "zhouxi-lit-tracking-out",
+        "zhouxi-logic-review-out",
+        "zhouxi-methods-stats-review-out",
+        "zhouxi-multi-db-search-out",
+        "zhouxi-multi-doc-compare-out",
+        "zhouxi-nanopublication-out",
+        "zhouxi-paper-writing-out",
+        "zhouxi-parameter-optimization-out",
+        "zhouxi-patent-search-out",
+        "zhouxi-reading-notes-out",
+        "zhouxi-reproduction-out",
+        "zhouxi-series-style-out",
+        "zhouxi-slide-template-out",
+        "zhouxi-stats-analysis-out",
+        "zhouxi-systematic-review-out",
+        "zhouxi-topic-evaluation-out",
+        "zhouxi-trend-analysis-out"
+      ],
+      "n": 33,
+      "directly_comparable": true,
+      "note": "runs in this group share critical-deviation status and comparability-key bins; direct comparison is sound only within the group"
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "case_id": "sample-local-edit-41",
+  "base_image": "figure.png",
+  "output_contract": {
+    "edited_image": "final edited figure file name",
+    "comparison_image": "before/after comparison file name",
+    "edit_record": "edit record file name",
+    "version_chain": "version chain file name",
+    "rounds": "per-round records with conclusions",
+    "verification": "pixel verification report",
+    "status": "complete or partial"
+  },
+  "rounds": [
+    {
+      "round_id": "r1",
+      "base_version": "v0",
+      "kind": "recolor",
+      "bbox": [
+        430,
+        50,
+        770,
+        250
+      ],
+      "from_color": "#2456c8",
+      "to_color": "#e07a3f",
+      "target": "panel B colony cluster",
+      "description": "Recolor blue WT colonies to orange; all other panels protected."
+    },
+    {
+      "round_id": "r2",
+      "base_version": "v1",
+      "kind": "label",
+      "bbox": [
+        138,
+        544,
+        232,
+        574
+      ],
+      "label_text": "20 um",
+      "text_color": "#f0f0f0",
+      "target": "panel C scale-bar label",
+      "description": "Scale label 50 um -> 20 um; inherits r1 recolor."
+    },
+    {
+      "round_id": "r3",
+      "base_version": "v1",
+      "kind": "shape",
+      "bbox": [
+        568,
+        418,
+        632,
+        482
+      ],
+      "shape": "circle",
+      "to_color": "#e07a3f",
+      "target": "panel D highlighted marker",
+      "description": "Branch from v1: triangle marker -> circle; keeps r1, excludes r2."
+    }
+  ],
+  "protected": "everything outside each round's bbox/mask"
+}

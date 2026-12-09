@@ -1,0 +1,4 @@
+anomaly_id,condition,replicate,value,severity,influential,decision,p_with,p_without,hl_with,hl_without,conclusion
+A1,high,h6,18.5,critical,False,keep,0.000311,0.018493,3.8,3.7,high/h6=18.5 触发 MAD modified z=29.17 (>3.5)；处置结论：keep。依据：统计异常但影响有限且无机械性依据：保留，敏感性已量化。 敏感性：剔除后 p 0.009324→0.018493，HL 3.75→3.7。
+A2,high,h7,0.98,critical,False,exclude,0.000311,0.000311,3.8,3.8,high/h7=0.98 触发 MAD modified z=-29.91 (>3.5); value/median ratio 0.09949 ≈ 0.1× (suspected unit factor)；处置结论：exclude。依据：单位因子嫌疑（ratio≈0.1×）：剔除出主分析并保留敏感性；须回查原始导出确认单位后方可恢复。 敏感性：剔除后 p 0.009324→0.000311，HL 3.75→3.8。
+A3,combo,c6,11.0,critical,False,keep,0.006061,0.011988,0.4,0.4,combo/c6=11.0 触发 MAD modified z=15.51 (>3.5); Grubbs G=2.2479 > Gcrit=2.02; Dixon Q=0.8542 > Qcrit95=0.568 (high)；处置结论：keep。依据：统计异常但影响有限且无机械性依据：保留，敏感性已量化。 敏感性：剔除后 p 0.006061→0.011988，HL 0.4→0.4。

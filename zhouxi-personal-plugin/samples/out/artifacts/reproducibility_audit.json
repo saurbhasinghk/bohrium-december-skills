@@ -1,0 +1,93 @@
+{
+  "conclusion_counts": {
+    "reproducible": 4,
+    "not_reproducible": 6,
+    "reproducible_with_deviations": 4
+  },
+  "per_run": [
+    {
+      "run_id": "R01",
+      "conclusion": "reproducible",
+      "n_deviations": 0,
+      "note": ""
+    },
+    {
+      "run_id": "R02",
+      "conclusion": "reproducible",
+      "n_deviations": 0,
+      "note": ""
+    },
+    {
+      "run_id": "R03",
+      "conclusion": "not_reproducible",
+      "n_deviations": 1,
+      "note": ""
+    },
+    {
+      "run_id": "R04",
+      "conclusion": "not_reproducible",
+      "n_deviations": 1,
+      "note": ""
+    },
+    {
+      "run_id": "R05",
+      "conclusion": "not_reproducible",
+      "n_deviations": 1,
+      "note": ""
+    },
+    {
+      "run_id": "R06",
+      "conclusion": "not_reproducible",
+      "n_deviations": 1,
+      "note": ""
+    },
+    {
+      "run_id": "R07",
+      "conclusion": "reproducible_with_deviations",
+      "n_deviations": 1,
+      "note": ""
+    },
+    {
+      "run_id": "R08",
+      "conclusion": "reproducible_with_deviations",
+      "n_deviations": 1,
+      "note": ""
+    },
+    {
+      "run_id": "R09",
+      "conclusion": "reproducible",
+      "n_deviations": 0,
+      "note": ""
+    },
+    {
+      "run_id": "R10",
+      "conclusion": "not_reproducible",
+      "n_deviations": 1,
+      "note": ""
+    },
+    {
+      "run_id": "R11",
+      "conclusion": "reproducible_with_deviations",
+      "n_deviations": 1,
+      "note": ""
+    },
+    {
+      "run_id": "R12",
+      "conclusion": "reproducible_with_deviations",
+      "n_deviations": 2,
+      "note": ""
+    },
+    {
+      "run_id": "R13",
+      "conclusion": "reproducible",
+      "n_deviations": 0,
+      "note": ""
+    },
+    {
+      "run_id": "R14",
+      "conclusion": "not_reproducible",
+      "n_deviations": 1,
+      "note": ""
+    }
+  ]
+}

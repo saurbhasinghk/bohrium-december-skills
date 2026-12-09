@@ -26,8 +26,10 @@ ingest report, never silently dropped — or records embedded in
 `case.json`), drafts an executable PEO protocol (concept blocks with
 bilingual core/expanded vocabularies; standards stated in the task text —
 year bounds and ranges, exclude review/lab/animal/editorial, language
-limits, design-inclusion restrictions such as "仅纳入随机对照试验"/"RCTs only",
-and population restrictions such as adults-only/children-only — transcribed
+limits, design-inclusion restrictions such as "仅纳入随机对照试验"/"RCTs only"
+(only an explicit restriction transcribes — a task merely listing eligible
+designs, "纳入随机对照试验和队列研究", restricts nothing), and population
+restrictions such as adults-only/children-only — transcribed
 into hard rules quoting their source sentence) at
 `/app/work/protocol_draft.json`, deduplicates by bibliographic fingerprint,
 screens every record twice (Screener A strict-literal, Screener B
@@ -177,9 +179,14 @@ valid result.
    population restrictions such as adults-only) become hard rules
    quoting their source sentence; a record whose year or design is
    unverifiable under such a rule is queued, never silently passed or
-   excluded, and population rules fire only on a clear one-sided
-   population signal (a study mentioning both adults and excluded
-   children is never auto-excluded). The protocol is hashed; overrides append to an
+   excluded, and population rules fire only on sample-describing
+   population evidence (title, sample sentence, or stated age range):
+   a background mention of children in an adult trial queues for
+   adjudication instead of auto-excluding, and a study mentioning
+   both sides is never auto-excluded. Design detection reads the
+   methods text before the abstract, and abstract design signals
+   must be self-describing, so a cohort study citing randomized
+   trials in its background is not reclassified as randomized. The protocol is hashed; overrides append to an
    audit list (malformed override rules are rejected with an audit
    entry), never overwrite silently.
 4. **Dual pass-1 screening.** Screener A counts a facet present only on a
@@ -193,13 +200,17 @@ valid result.
    errs toward retrieval). Cohen's kappa quantifies agreement.
 5. **Pass-2 predicates.** Records carrying full_text/methods/results
    material must show the outcome actually measured: the measurement
-   signal (direction statement, comparative, ratio/CI/p-value, or a
-   measurement verb) must co-occur with the outcome in the same
-   results sentence — a covariate mention ("station temperature
-   averaged 31.2 °C") plus an unrelated numeric effect elsewhere is
-   context, not a measured outcome. A measured null effect such as
-   "no reduction … p=0.62" counts as measured, while "temperature
-   was not analysed" does not. The setting must also match
+   signal (direction statement including "1.8 °C lower", comparative,
+   ratio/CI/p-value, measurement verb such as collected/recorded, or
+   a group-contrast numeric report such as "mortality was 8% in the
+   intervention group and 11% in the control group") must co-occur
+   with the outcome in its own results sentence or in an immediately
+   following anaphoric sentence ("Temperature data were collected.
+   Values were 2 °C lower.") — a covariate mention ("station
+   temperature averaged 31.2 °C") plus an unrelated numeric effect
+   about a different subject is context, not a measured outcome. A
+   measured null effect such as "no reduction … p=0.62" counts as
+   measured, while "temperature was not analysed" does not. The setting must also match
    (evidenced in title, abstract or full text); failure excludes
    with `E2-…` reasons. Records without retrievable full text
    are concluded `NR-full-text-unavailable` — counted in the flow, listed
@@ -217,15 +228,25 @@ valid result.
    with the signal quoted), population, setting/exposure/outcome anchor
    sentences, comparator, sample size (text + numeric `sample_n`),
    effect text as reported, and a parsed structured estimate (measure,
-   estimate, CI, p-value, whether the CI crosses the null). Direction
-   is read from the best-scoring outcome-effect sentence (results
-   outrank abstract; outcome term + effect numeric required), so a
-   secondary outcome's direction cannot override the primary one and
-   baseline percentages ("45% were female") never pose as effects;
-   abstract/results restatements of one estimate are deduplicated by
-   numeric signature. A negated direction ("mortality was not
-   reduced", "no reduction was observed") is extracted as a measured
-   null (`no_clear_effect`), never as a missing direction.
+   estimate, CI, p-value, whether the CI crosses the null; a
+   difference estimate is parsed only when the numeric belongs to
+   the direction statement — "reduced by 1.8 °C" — never from a
+   group rate quoted later in the sentence). Direction is read
+   clause by clause from the study's own primary outcome family:
+   numeric effect clauses outrank qualitative statements, and
+   within each tier the primary outcome's clause wins wherever it
+   sits in the sentence, so a secondary outcome's direction cannot
+   override the primary one in either clause order ("PET fell by
+   4.2 °C, and comfort votes increased by 38%" is a comfort
+   increase) and baseline percentages ("45% were female") never
+   pose as effects; qualitative direction statements ("mortality
+   was lower in the intervention group") and explicitly labelled
+   group rates ("8% in the intervention group and 11% in the
+   control group") also yield a direction; abstract/results
+   restatements of one estimate are deduplicated by numeric
+   signature. A negated direction ("mortality was not reduced",
+   "no reduction was observed") is extracted as a measured null
+   (`no_clear_effect`), never as a missing direction.
    Favourability is judged against the study's own outcome family
    (mortality/LOS/pain decreases and survival/QoL increases are
    favourable; comfort increases are favourable). `not_reported` is
@@ -246,9 +267,11 @@ valid result.
    share of tier A/B confidence intervals crossing the null, total
    sample size, design/setting spread, and the rubric items most
    often scored 0 as named bias concerns. Certainty per outcome is
-   graded from tier mix, consistency and volume, then downgraded for
-   quantified imprecision (CIs crossing the null, small total N) and
-   magnitude inconsistency, each downgrade naming its reason;
+   graded from tier mix, direction consistency and volume with
+   named reasons; the heterogeneity numbers are reported alongside
+   the grade for the reader to weigh but do not move it — threshold
+   downgrades (magnitude spread, total-N cut-offs) do not transfer
+   across domains (66 monitoring sites are not an imprecise sample);
    protocol outcomes with no included study and missing design
    families are listed as research gaps. Every claim carries its
    study ids and anchors. For outcome families outside the script's
@@ -264,8 +287,10 @@ valid result.
    study or be flagged as possibly over-narrow. PRISMA conservation:
    identified = unprocessable + duplicates + screened; screened =
    pass-1 excluded + sought; sought = not-retrieved + assessed; assessed
-   = pass-2 excluded + included; exclusion reasons sum exactly. `verify`
-   recomputes all of it from the ledger.
+   = pass-2 excluded + included; exclusion reasons sum exactly. The
+   flow product carries a `conservation_recheck` with the numeric
+   left/right side of every equation recomputed from the ledger, and
+   `verify` recomputes all of it independently.
 
 ## Failure handling
 

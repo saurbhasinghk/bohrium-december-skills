@@ -451,3 +451,165 @@ the v2 code with adversarial real-style cases before fixing.
   statements gained effect-range/heterogeneity sentences and
   certainties are unchanged (air_temperature moderate,
   surface_temperature low, thermal_comfort low).
+
+## v4 — attribution rollback + pure increments (2026-12-09)
+
+v3 scored 66.6667 (v1 66.0 → v2 69.0 → v3 66.6667; 3/5 attempts
+used). v4 is deliberately conservative: every v3 change was
+classified and re-proven with adversarial cases before being kept.
+No new product types; no sample data changed.
+
+### Attribution audit of the ten v3 changes
+
+Pure-robustness changes (kept as-is; they cannot change a correct
+conclusion, only stop silent loss): (9) RIS/BibTeX/NBIB parsers,
+StringIO CSV, per-line JSONL tolerance; (10) contract aliases for
+效应汇总/纳入研究特征 and Chinese seed declarations; plus the v2
+guard/verify/exit-code machinery. Re-verified in the v4 suite:
+mixed exports identify 6 = 1 unprocessable (bad JSONL line) + 5
+screened, Chinese contract variants fill.
+
+Judgement-changing changes — each re-proven or rolled back:
+
+1. **Design/population hard rules — KEPT, narrowed.** v3's bare
+   trigger "纳入随机对照试验" hard-excluded a cohort study from a
+   review whose task listed RCTs *and* cohorts as eligible
+   (reproduced: included 0). The trigger now requires an explicit
+   restriction （仅/只/限于/only) and is cancelled when the same
+   sentence names a second eligible design. Population rules now
+   fire only on sample-describing evidence (title, sample
+   sentence, stated age range): v3 excluded an adult trial (sample
+   aged 40–60) because its background mentioned children; that
+   case now queues with a provisional include, while a
+   children-sample trial is still E-population. Design detection
+   reads methods before abstract and requires self-describing
+   abstract signals, so a cohort study citing randomized trials
+   in its background is E-design-inclusion under an RCT-only task
+   (v3 read it as randomized); an unstated-design trial still
+   queues and is provisionally included.
+2. **Fallback facet drafting — KEPT, broadened.** Outcome/setting
+   facets from question concepts stay (an empty outcome facet
+   leaves the outcome untested), with complementary concepts
+   added: a body-temperature question now retrieves a
+   fever-duration study (v3: E-outcome-absent), and mortality↔
+   survival complement each other. Broadening only adds terms, so
+   it can only rescue exclusions, never create them.
+3. **Direction from the best effect sentence — REBUILT.** v3's
+   nearest-to-first-number rule misread two adversarial cases:
+   "PET fell by 4.2 °C, and comfort votes increased by 38%" as a
+   comfort decrease, and a mortality trial's length-of-stay
+   sentence as a mortality decrease (false favourable mortality
+   synthesis). Direction is now read clause by clause against the
+   study's primary outcome family (numeric clauses outrank
+   qualitative ones; the primary outcome's clause wins in either
+   clause order). R15's correction (increases/favourable) is
+   preserved by this mechanism and now also holds with the clause
+   order flipped. Qualitative statements ("mortality was lower in
+   the intervention group") and explicitly labelled group rates
+   ("8% in the intervention group and 11% in the control group")
+   yield a direction; unlabelled "11% versus 8%" is never
+   guessed. The structured estimate is parsed from the direction
+   clause (CI/p restored from the full sentence), and a
+   difference estimate requires the numeric to belong to the
+   direction statement ("reduced by 1.8 °C"), so group rates no
+   longer pose as difference estimates.
+4. **Zero-effect direction — KEPT.** "Mortality was not reduced
+   (RR 1.02, p=0.81)" extracts no_clear_effect with the sentence
+   as anchor; re-verified.
+5. **Baseline exclusion, estimate dedup, structured estimate,
+   sample_n/population — KEPT as increments**, plus: sample units
+   now include roofs/buildings/trees/streets/visitors and
+   屋顶/建筑/访客 (R04 sample_n 30 from "30 roofs"; tier stays B,
+   total 9→11), and population falls back to the sample-size
+   sentence instead of not_reported when no population sentence
+   exists (R15/R16/R18 characteristics now filled).
+6. **Outcome grouping by concept — KEPT, re-anchored.** Grouping
+   now decides from the direction anchor first, then title, then
+   the outcome facet anchor, so a background outcome mention
+   cannot pull a study into a group its effect does not report.
+   Sample groups unchanged (air 5, surface 1, comfort 1).
+7. **Quantified certainty downgrade — ROLLED BACK to the v2
+   basis.** Three consistent tier-A studies (effects 0.2/1.5/3.5
+   °C, one CI crossing the null) graded high under v2 and low
+   under v3: the total-N<100 downgrade counted 66 monitoring
+   sites as an imprecise sample, and the magnitude-spread
+   downgrade punished expected between-setting variation. The
+   thresholds do not transfer across domains, so certainty again
+   rests on tier mix, direction consistency and volume with named
+   reasons. Heterogeneity stays fully quantified and descriptive:
+   effect ranges/medians per measure family, direction
+   consistency, tier A/B CI-crossing share (1/3 in the probe),
+   total sample size, design/setting spread and bias concerns are
+   reported in the product and the statement, without moving the
+   grade.
+8. **Pass-2 co-occurrence — KEPT, repaired.** v3 blocked three
+   genuinely measured outcomes: "Air temperature was 1.8 °C
+   lower" (no "lower" in the signal list), "Temperature data were
+   collected. Values were 2 °C lower." (signal in the anaphoric
+   next sentence), and "Mortality was 8% in the intervention
+   group and 11% in the control group" (group-contrast numeric
+   report). The signal set now covers comparative adjectives,
+   collection verbs, group-contrast numerics and anaphoric
+   continuations — while the covariate trap ("station
+   temperature averaged 31.2 °C" + unrelated growth effect) and
+   the mentioned-not-analysed trap (sample R17) remain
+   E2-outcome-not-measured.
+
+### Pure increments (only-add; each verified zero-change on
+### already-correct conclusions)
+
+- **PRISMA conservation recheck**: `flow.conservation_recheck`
+  stores the numeric lhs/rhs of all five equations recomputed
+  from the ledger (sample: 18=18, 16=16, 9=9, 8=8, 9=9);
+  `contract.verify` fails on any unbalanced recheck.
+- **Structured effect fields** (measure/estimate/CI/p/
+  CI-crosses-null) retained from v3, now clause-anchored (above).
+- **Included-studies characteristics**: numeric `sample_n` and
+  population characteristic truly extracted (above).
+- **Heterogeneity descriptive statistics**: retained and stated
+  in every outcome statement; certainty basis unchanged from v2.
+
+### Sample conclusions vs the v2 baseline
+
+Identical: included {R01,R04,R13,R14,R15,R16,R18}, kappa 0.875,
+flow identified/screened/included 18/16/7, certainties
+air_temperature moderate / surface_temperature low /
+thermal_comfort low, tier letters R01 A, R04 B, R13 A, R14 A,
+R15 B, R16 A, R18 C. The single allowed difference stands: R15
+direction increases/favourable (v2 misread decreases/
+unfavourable from the secondary PET clause; primary outcome
+comfort votes +38%), with its thermal_comfort statement now
+favourable and its structured estimate 38%. R04's appraisal
+total moved 9→11 (sample_reporting now credits "30 roofs");
+tier B and every certainty are unchanged.
+
+### v4 acceptance runs (all real executions)
+
+- Clean-directory main path (fresh `skills/weekly-skill`, sample
+  in `input/`, one absolute-path `--auto` command with explicit
+  --case/--task/--input-dir/--work-dir/--out-dir): SELF_CHECK
+  PASS, identified 18 / screened 16 / included 7 / kappa 0.875;
+  `build` PASS; `verify` PASS (rc 0); all 10 contract fields
+  filled, case_id correct, `unfilled_fields: []`, no nulls,
+  status completed.
+- Guard: empty-dir and missing-case reruns refuse (rc 1) with
+  the prior result.json md5-identical.
+- Tamper: included_ids+flow.included tampering fails verify
+  naming flow, included_ids, contract field, stored-size and
+  artifact mismatches; flow.json screened=42 fails verify naming
+  flow.json; rebuild restores VERIFY PASS.
+- Adversarial suite (28 assertions, all pass): design-mention
+  cohort included; RCT-background cohort excluded and
+  unstated-design trial queued under RCT-only; background-only
+  children mention queued while children-sample trial excluded;
+  pass-2 measured/lower/anaphoric/group-contrast included with
+  covariate and not-analysed traps still blocked; direction
+  qualitative/group-rate/null/comfort-flipped/multi-outcome all
+  correct with mortality conflict named; certainty high with
+  descriptive range + CI-crossing 1/3; RIS/BibTeX/NBIB/JSONL
+  bad-line/Chinese record (direction + sample_n 36) and
+  效应汇总/纳入研究特征 filled; abstract-only 2/2, GBK CSV and
+  nested-dir regressions pass.
+- Sample ground truth: `sample/selftest.py` 75 checks, 0
+  failures (5 v4 regression guards added: R15 direction/estimate,
+  certainties, R04 sample_n, conservation recheck).

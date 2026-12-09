@@ -260,6 +260,11 @@ def verify(products, result, fields):
     eq = (result.get("flow") or {}).get("equations") or {}
     if eq and not all(eq.values()):
         problems.append("result flow conservation equations do not all balance")
+    recheck = (result.get("flow") or {}).get("conservation_recheck") or {}
+    for eq_name, vals in recheck.items():
+        if vals.get("lhs") != vals.get("rhs") or not vals.get("balanced"):
+            problems.append(f"conservation recheck unbalanced: {eq_name} "
+                            f"lhs={vals.get('lhs')} rhs={vals.get('rhs')}")
     unfilled = set(result.get("unfilled_fields") or [])
     for f in fields:
         if result.get(f) in (None, "") and f not in unfilled:

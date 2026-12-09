@@ -161,6 +161,22 @@ def main():
     check(synth["air_temperature"]["certainty"] == "moderate",
           "conflict downgrades certainty to moderate")
     check(synth["thermal_comfort"]["n_studies"] == 1, "thermal_comfort group has R15")
+    # --- v4 regression guards ---
+    check(extractions["R15"]["effect_direction"] == "increases_outcome"
+          and extractions["R15"]["favourable"] == "favourable",
+          "R15 primary comfort outcome read as favourable increase "
+          "(comfort votes +38%, not the secondary PET decrease)")
+    check(extractions["R15"]["effect_estimate"]["estimate"] == 38.0,
+          "R15 structured estimate comes from the comfort clause (38%)")
+    check(synth["surface_temperature"]["certainty"] == "low"
+          and synth["thermal_comfort"]["certainty"] == "low",
+          "certainties moderate/low/low on the v2 basis "
+          "(heterogeneity descriptive, no quantified downgrade)")
+    check(extractions["R04"]["sample_n"] == 30,
+          "R04 sample_n extracted from '30 roofs'")
+    check(all(v["balanced"] and v["lhs"] == v["rhs"]
+              for v in flow["conservation_recheck"].values()),
+          "conservation recheck: every equation lhs == rhs numerically")
     conf = result["conflicts"]
     check(conf and "R14" in conf[0]["unfavourable_studies"],
           "conflict matrix names R14 on the unfavourable side")

@@ -116,24 +116,81 @@ _CHILD_SIGNALS = ["children", "child", "paediatric", "pediatric",
                   "儿童", "小儿", "青少年", "患儿", "婴儿"]
 _ADULT_SIGNALS = ["adult", "adults", "elderly", "older adults",
                   "成人", "成年", "老年"]
+# A population signal is STRONG only when it describes the study's
+# own sample: in the title, in a sample-describing sentence
+# (participants/patients/enrolled/aged/...), or as a stated age
+# range. A background mention ("evidence in children remains
+# limited") in an adult trial whose sample is described by age
+# alone must never auto-exclude the study — v3 did exactly that.
+_SAMPLE_SENTENCE_MARKERS = ["participant", "patient", "enrolled", "recruited",
+                            "sample", "included", "aged", "years old",
+                            "参与者", "患者", "纳入", "样本", "入选", "岁", "例", "名"]
+
+
+def _age_side(text):
+    """'child'/'adult'/'mixed'/None from stated age ranges."""
+    ages = []
+    for m in re.finditer(r"aged?\s*(\d{1,3})\s*(?:to|-|–|—|至)\s*(\d{1,3})", text):
+        ages.append((int(m.group(1)), int(m.group(2))))
+    for m in re.finditer(r"(\d{1,3})\s*[-–—]\s*(\d{1,3})\s*(?:years|岁)", text):
+        ages.append((int(m.group(1)), int(m.group(2))))
+    for m in re.finditer(r"(\d{1,3})\s*(?:至|到|-)\s*(\d{1,3})\s*岁", text):
+        ages.append((int(m.group(1)), int(m.group(2))))
+    if not ages:
+        return None
+    lo = min(a for a, _ in ages)
+    hi = max(b for _, b in ages)
+    if hi < 18:
+        return "child"
+    if lo >= 18:
+        return "adult"
+    return "mixed"
 
 
 def _population_side(record):
-    """'child' / 'adult' / 'mixed' / 'unstated' from title+abstract.
+    """Population side from title+abstract.
 
-    Conservative: a side counts only when its signals appear; an
-    adult study that merely mentions excluded children carries both
-    sides and is 'mixed', never auto-excluded by a population rule.
+    Returns 'child'/'adult' (strong, sample-describing evidence),
+    'mixed', 'weak_child'/'weak_adult' (background mention only —
+    the population rule queues these instead of excluding), or
+    'unstated'.
     """
-    text = (record["title"] + " " + record["abstract"]).lower()
-    child = any(_pat(t).search(text) for t in _CHILD_SIGNALS)
-    adult = any(_pat(t).search(text) for t in _ADULT_SIGNALS)
-    if child and adult:
+    title = record["title"].lower()
+    abstract = record["abstract"].lower()
+    text = title + " " + abstract
+
+    def strong(signals):
+        if any(_pat(t).search(title) for t in signals):
+            return True
+        for sent in re.split(r"(?<=[.。])\s+|\n+", abstract):
+            if any(_pat(t).search(sent) for t in signals) and \
+                    any(mk in sent for mk in _SAMPLE_SENTENCE_MARKERS):
+                return True
+        return False
+
+    def weak(signals):
+        return any(_pat(t).search(text) for t in signals)
+
+    child_s, adult_s = strong(_CHILD_SIGNALS), strong(_ADULT_SIGNALS)
+    age = _age_side(text)
+    if age == "child":
+        child_s = True
+    elif age == "adult":
+        adult_s = True
+    elif age == "mixed":
         return "mixed"
-    if child:
+    if child_s and adult_s:
+        return "mixed"
+    if child_s:
         return "child"
-    if adult:
+    if adult_s:
         return "adult"
+    if weak(_CHILD_SIGNALS) and weak(_ADULT_SIGNALS):
+        return "mixed"
+    if weak(_CHILD_SIGNALS):
+        return "weak_child"
+    if weak(_ADULT_SIGNALS):
+        return "weak_adult"
     return "unstated"
 
 # Generic fallback concepts when the question is outside the lexicon
@@ -320,7 +377,32 @@ def facet_evidence(record, facet_terms, min_distinct=1):
 # self-describing sentence (this/we/our/本研究/本文...).
 _GUARDED_DESIGNS = {"review", "editorial", "animal"}
 _SELF_REF_MARKERS = ["this ", "we ", "our ", "the present", "本研究", "本文",
-                     "我们", "本综述", "该综述", "本荟萃"]
+                     "我们", "本综述", "该综述", "本荟萃", "该研究", "本试验",
+                     "本研究为", "采用", "conducted", "were randomly",
+                     "were assigned", "were allocated"]
+
+
+def _design_in_text(text, self_ref_only=False):
+    """First design signal in text, honouring the guarded-design rule.
+
+    With self_ref_only, every design (not just the guarded ones)
+    must appear in a self-describing sentence — used for abstract
+    text, where a background citation ("Randomized trials are
+    lacking; we conducted a cohort study") must not reclassify the
+    study's own design.
+    """
+    for name, signals in DESIGN_SIGNALS:
+        for s in signals:
+            m = _pat(s).search(text)
+            if not m:
+                continue
+            if self_ref_only or name in _GUARDED_DESIGNS:
+                sentence = _sentence_at(text, m.start())
+                if not any(marker in sentence for marker in _SELF_REF_MARKERS):
+                    continue
+                return name, s
+            return name, s
+    return None, None
 
 
 def detect_design(record):
@@ -334,18 +416,28 @@ def detect_design(record):
         for s in signals:
             if _pat(s).search(title):
                 return name, f"signal '{s}' in title"
-    body = " ".join([record["abstract"], record["methods"]]).lower()
-    for name, signals in DESIGN_SIGNALS:
-        for s in signals:
-            m = _pat(s).search(body)
-            if not m:
-                continue
-            if name in _GUARDED_DESIGNS:
-                sentence = _sentence_at(body, m.start())
-                if not any(marker in sentence for marker in _SELF_REF_MARKERS):
-                    continue
-                return name, f"self-describing signal '{s}' in record text"
-            return name, f"signal '{s}' in record text"
+    # Methods text describes the study's own design; abstract text
+    # routinely cites other designs in its background. Methods
+    # therefore outranks abstract, and abstract signals must be
+    # self-describing before a bare abstract mention counts.
+    methods = (record.get("methods") or "").lower()
+    if methods:
+        name, s = _design_in_text(methods)
+        if name:
+            return name, f"signal '{s}' in methods"
+    abstract = (record.get("abstract") or "").lower()
+    if abstract:
+        name, s = _design_in_text(abstract, self_ref_only=True)
+        if name:
+            return name, f"self-describing signal '{s}' in abstract"
+        name, s = _design_in_text(abstract)
+        if name:
+            return name, f"signal '{s}' in abstract"
+    body = " ".join([record["abstract"], record.get("full_text", "")]).lower()
+    if body.strip():
+        name, s = _design_in_text(body, self_ref_only=True)
+        if name:
+            return name, f"self-describing signal '{s}' in record text"
     return "not_stated", "no design signal in provided material"
 
 
@@ -403,12 +495,25 @@ def draft_protocol(question, task_text, records, overrides=None):
         # agent can still correct any of this via __protocol__.
         qlow = question.lower()
         outcome_terms = []
+        triggered = set()
         for _name, terms in OUTCOME_CONCEPTS:
             # a concept named in the question in either language
             # brings its full bilingual vocabulary: an English
             # "mortality" question must still retrieve 死亡率
             if any(_pat(t).search(qlow) for t in terms):
                 outcome_terms.extend(terms)
+                triggered.add(_name)
+        # Complementary outcome concepts measure the same endpoint
+        # from the other side (survival = 1 - mortality; fever
+        # duration is a body-temperature outcome). A study reporting
+        # only the complement must not fall to E-outcome-absent.
+        _COMPLEMENTS = {"mortality": "survival", "survival": "mortality",
+                        "fever": "temperature", "temperature": "fever"}
+        concept_terms = dict(OUTCOME_CONCEPTS)
+        for name in list(triggered):
+            comp = _COMPLEMENTS.get(name)
+            if comp and comp not in triggered:
+                outcome_terms.extend(concept_terms[comp])
         _SETTING_SYN = {"adult": ["成人", "成年"], "adults": ["成人", "成年"],
                         "children": ["儿童"], "child": ["儿童"],
                         "elderly": ["老年"], "patients": ["患者"],
@@ -533,22 +638,37 @@ def draft_protocol(question, task_text, records, overrides=None):
                       "source": "task text states Chinese-only"})
     # design-INCLUSION restrictions ("仅纳入随机对照试验" / "RCTs only"):
     # without this rule a cohort study passed an RCT-only review.
+    # The trigger must state a RESTRICTION: a bare mention
+    # ("纳入随机对照试验和队列研究等原始研究") lists eligible designs,
+    # it does not restrict to one — v3's bare-phrase trigger
+    # hard-excluded every cohort study in such a review.
     design_inclusions = [
         ("randomized", ["仅纳入随机对照", "只纳入随机对照", "仅纳入随机",
-                        "只纳入随机", "纳入随机对照试验", "仅随机对照",
+                        "只纳入随机", "仅随机对照", "只随机对照",
+                        "限于随机对照", "限定随机对照", "随机对照试验限定",
                         "randomized controlled trials only",
                         "randomised controlled trials only",
                         "rcts only", "only randomized", "only randomised",
-                        "only rcts", "randomized trials only"]),
+                        "only rcts", "randomized trials only",
+                        "restricted to randomized", "restricted to randomised"]),
         ("quasi_experimental", ["仅纳入准实验", "只纳入准实验"]),
     ]
+    _OTHER_DESIGN_WORDS = ["队列", "观察性", "准实验", "横断面", "cohort",
+                           "observational", "quasi", "cross-sectional",
+                           "case-control", "病例对照"]
     for design_value, phrases in design_inclusions:
         for p in phrases:
             if p.lower() in low:
+                source = _sentence_at(text, low.find(p.lower()))[:200]
+                # "仅纳入随机对照试验和队列研究" names a second
+                # eligible design in the same sentence: not an
+                # RCT-only restriction.
+                if any(w in source.lower() for w in _OTHER_DESIGN_WORDS):
+                    break
                 rules.append({"id": "E-design-inclusion", "kind": "exclude",
                               "hard": True, "check": "design_inclusion",
                               "value": design_value,
-                              "source": _sentence_at(text, low.find(p.lower()))[:200]})
+                              "source": source})
                 break
     # population restrictions ("仅纳入成人" / "排除儿童研究" / adults only)
     if re.search(r"仅纳入成人|只纳入成人|仅成人|排除儿童|不纳入儿童|"
@@ -693,6 +813,21 @@ def _hard_exclusion(record, protocol, design):
             if value == "children_only" and side == "adult":
                 return rule["id"], ("adult-population study outside the "
                                     "children-only population restriction")
+            # A background-only population mention is not sample
+            # evidence: queue for adjudication with a provisional
+            # include instead of hard-excluding on a citation.
+            if value == "adults_only" and side == "weak_child":
+                unknown = ("__unknown__",
+                           "child population mentioned only outside a "
+                           "sample-describing context; the adults-only "
+                           "restriction is unverifiable from provided "
+                           "material")
+            if value == "children_only" and side == "weak_adult":
+                unknown = ("__unknown__",
+                           "adult population mentioned only outside a "
+                           "sample-describing context; the children-only "
+                           "restriction is unverifiable from provided "
+                           "material")
         if check == "language":
             lang = (record["language"] or "").lower()
             if not lang:
@@ -891,40 +1026,94 @@ _EFFECT_SIGNAL_RE = re.compile(
     r"|95%\s*ci|confidence interval|置信区间|p\s*[<=>]\s*0?\.\d+"
     r"|\b(?:or|hr|rr)\s*[:=]?\s*\d", re.I)
 _DIRECTION_SIGNAL_TERMS = ["reduced", "increased", "decreased", "lowered",
-                           "raised", "declined", "improved", "降低", "升高",
-                           "下降", "上升", "减少", "增加", "改善"]
+                           "raised", "declined", "improved", "lower", "higher",
+                           "greater", "fewer", "shorter", "longer", "worsened",
+                           "降低", "升高", "下降", "上升", "减少", "增加", "改善",
+                           "较低", "较高", "更低", "更高", "更少", "缩短", "延长"]
 
 
 _COMPARATIVE_TERMS = ["compared", "versus", "vs", "difference", "differed",
                       "relative to", "than", "对照", "相比", "差异", "高于", "低于"]
 
+_MEASURED_TERMS_EXTRA = ["collected", "obtained", "assessed", "evaluated",
+                         "determined", "测定", "检测", "采集", "测量"]
+_GROUP_CONTRAST_TERMS = ["control", "intervention", "treatment", "group",
+                         "arm", "versus", "vs", "compared",
+                         "对照", "干预", "组", "相比"]
+_ANAPHORA_STARTS = ("it ", "this ", "these ", "the difference", "values ",
+                    "该", "其", "差异", "结果显示", "结果表明")
+
+
+def _split_sentences(text):
+    parts = re.split(r"(?<=[.。])\s+|\n+", text or "")
+    return [p.strip() for p in parts if p and p.strip()]
+
+
+def _sentence_signal(s):
+    """Measurement signal inside one sentence (see _outcome_measured)."""
+    if (find_hits(s, _DIRECTION_SIGNAL_TERMS)
+            or find_hits(s, _COMPARATIVE_TERMS)
+            or find_hits(s, _MEASURED_TERMS + _MEASURED_TERMS_EXTRA)
+            or re.search(r"95%\s*ci|confidence interval|置信区间|"
+                         r"p\s*[<=>]\s*0?\.\d+|\b(?:or|hr|rr|smd)\s*[:=]?\s*\d",
+                         s, re.I)):
+        return True
+    # Group-contrast numeric report ("Mortality was 8% in the
+    # intervention group and 11% in the control group"): a numeric
+    # value with unit plus group-contrast language is a measured
+    # outcome even without a direction word.
+    if _EFFECT_SIGNAL_RE.search(s) and find_hits(s, _GROUP_CONTRAST_TERMS):
+        return True
+    return False
+
 
 def _outcome_measured(outcome_hits, evidence_text):
     """Outcome counts as measured only when the measurement signal
-    CO-OCCURS with the outcome in the same sentence: a direction
-    statement, a comparative, a ratio/CI/p-value, or a measurement
-    verb attached to the outcome. Searching the whole evidence text
-    for any numeric signal anywhere let a covariate mention pass
-    ("station temperature averaged 31.2 °C" + an unrelated growth
-    effect elsewhere in the results). A bare absolute value with no
-    direction/comparison is context, not a measured outcome; a
-    measured null ("no reduction ... p=0.62") still qualifies via
-    its comparative/p-value signal."""
+    CO-OCCURS with the outcome: a direction statement, a
+    comparative, a ratio/CI/p-value, a measurement verb, or a
+    group-contrast numeric report in the outcome's own sentence —
+    or in an immediately following anaphoric sentence ("Temperature
+    data were collected at all sites. Values were 2 °C lower.").
+    Searching the whole evidence text for any numeric signal
+    anywhere let a covariate mention pass ("station temperature
+    averaged 31.2 °C" + an unrelated growth effect elsewhere): a
+    bare absolute value with no direction/comparison/group
+    contrast is context, not a measured outcome, and a following
+    sentence about a different subject is not anaphora. A measured
+    null ("no reduction ... p=0.62") still qualifies via its
+    comparative/p-value signal."""
     live = [h for h in outcome_hits
             if not h["negated"] or _is_null_effect_sentence(h["sentence"])]
     if not live:
         return False, ""
+    sentences = _split_sentences(evidence_text)
+    live_sentences = {h["sentence"] for h in live}
+    for i, s in enumerate(sentences):
+        if s not in live_sentences:
+            # outcome hit sentence may be truncated at 280 chars in
+            # the hit record; fall back to prefix matching
+            if not any(s.startswith(ls[:80]) or ls.startswith(s[:80])
+                       for ls in live_sentences):
+                continue
+        if any(m in s.lower() for m in _MEASUREMENT_NEGATION_MARKERS):
+            continue
+        if _sentence_signal(s):
+            return True, s
+        # anaphoric continuation: the next sentence carries the
+        # signal and refers back to this outcome
+        if i + 1 < len(sentences):
+            nxt = sentences[i + 1]
+            if nxt.lower().startswith(_ANAPHORA_STARTS) \
+                    and _sentence_signal(nxt) \
+                    and not any(m in nxt.lower()
+                                for m in _MEASUREMENT_NEGATION_MARKERS):
+                return True, s + " " + nxt
+    # hits whose sentence is not in the split (truncation edge):
     for h in live:
         s = h["sentence"]
         if any(m in s.lower() for m in _MEASUREMENT_NEGATION_MARKERS):
             continue
-        signal = (bool(find_hits(s, _DIRECTION_SIGNAL_TERMS))
-                  or bool(find_hits(s, _COMPARATIVE_TERMS))
-                  or bool(find_hits(s, _MEASURED_TERMS))
-                  or bool(re.search(r"95%\s*ci|confidence interval|置信区间|"
-                                    r"p\s*[<=>]\s*0?\.\d+|\b(?:or|hr|rr|smd)\s*[:=]?\s*\d",
-                                    s, re.I)))
-        if signal:
+        if _sentence_signal(s):
             return True, s
     return False, live[0]["sentence"]
 
@@ -1030,6 +1219,24 @@ def flow_counts(ingest_report, duplicates_removed, ledger):
     for e in ledger:
         if e.get("final_verdict") == "exclude":
             reasons[e["primary_reason"]] = reasons.get(e["primary_reason"], 0) + 1
+    # Independent conservation recheck: both sides of every PRISMA
+    # equation recomputed from the ledger/ingest counts and stored
+    # numerically, so a reader (or verify) can see the actual
+    # left/right values instead of trusting a boolean.
+    recheck = {
+        "identified = unprocessable + duplicates_removed + screened": (
+            ingest_report["identified"],
+            ingest_report["unprocessable"] + duplicates_removed + screened),
+        "screened = pass1_excluded + sought_full_text": (
+            screened, pass1_excluded + sought),
+        "sought_full_text = not_retrieved + assessed_full_text": (
+            sought, not_retrieved + assessed),
+        "assessed_full_text = pass2_excluded + included": (
+            assessed, pass2_excluded + included),
+        "sum(exclusion_reasons) = pass1_excluded + pass2_excluded + not_retrieved": (
+            sum(reasons.values()),
+            pass1_excluded + pass2_excluded + not_retrieved),
+    }
     return {
         "identified": ingest_report["identified"],
         "unprocessable": ingest_report["unprocessable"],
@@ -1042,6 +1249,9 @@ def flow_counts(ingest_report, duplicates_removed, ledger):
         "pass2_excluded": pass2_excluded,
         "included": included,
         "exclusion_reasons": reasons,
+        "conservation_recheck": {
+            eq: {"lhs": lhs, "rhs": rhs, "balanced": lhs == rhs}
+            for eq, (lhs, rhs) in recheck.items()},
         "equations": {
             "identified = unprocessable + duplicates_removed + screened":
                 ingest_report["identified"] == ingest_report["unprocessable"]

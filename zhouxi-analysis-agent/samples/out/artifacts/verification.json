@@ -18,7 +18,7 @@
     {
       "check": "event_hash_chain",
       "pass": true,
-      "detail": "chain ok, 36 events, head=93aea3dba641fa51"
+      "detail": "chain ok, 36 events, head=3ea86565f2ed2fc9"
     },
     {
       "check": "event_log_matches_result",
@@ -68,7 +68,7 @@
     {
       "check": "group_tests_recompute_from_cleaned",
       "pass": true,
-      "detail": "tests=5 p/effect/Holm recompute from cleaned table (tol 1e-3)"
+      "detail": "tests=5 p/effect/Holm/pairwise recompute from cleaned table (tol 1e-3)"
     },
     {
       "check": "conclusions_graded",
@@ -78,12 +78,12 @@
     {
       "check": "charts_valid",
       "pass": true,
-      "detail": "charts=11 node=passed"
+      "detail": "charts=13 node=passed"
     },
     {
       "check": "report_contains_conclusions",
       "pass": true,
-      "detail": "report_chars=12297"
+      "detail": "report_chars=13908"
     },
     {
       "check": "multiplicity_consistency",
@@ -93,7 +93,7 @@
     {
       "check": "headline_answers_present",
       "pass": true,
-      "detail": "asks=8"
+      "detail": "asks=7"
     }
   ],
   "verdict": "PASS"

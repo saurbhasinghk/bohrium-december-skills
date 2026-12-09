@@ -103,7 +103,13 @@ def describe(xs):
     q1,q3=quantile(xs,0.25),quantile(xs,0.75); iqr=q3-q1
     lo,hi=q1-1.5*iqr,q3+1.5*iqr
     out=[x for x in xs if x<lo or x>hi]
+    m=mean(xs); s=sd(xs); n=len(xs)
+    if n>=2 and s>0:
+        half=t_crit(n-1)*s/math.sqrt(n); mci=[round(m-half,6),round(m+half,6)]
+    else:
+        mci=None
     return {"n":len(xs),"mean":round(mean(xs),6),"sd":round(sd(xs),6),
+            "mean_ci95":mci,
             "median":round(median(xs),6),"q1":round(q1,6),"q3":round(q3,6),
             "iqr":round(iqr,6),"min":round(min(xs),6),"max":round(max(xs),6),
             "skewness":round(sk,6),"excess_kurtosis":round(ku,6),
@@ -149,9 +155,20 @@ def mann_whitney(a,b):
     if sig==0: raise ValueError("all values tied")
     z=(U-mu)/sig; p=2*(1-norm_cdf(abs(z)))
     rb=2*U/(na*nb)-1
+    # Hodges-Lehmann estimate (median pairwise difference) with a
+    # normal-approximation CI from the pairwise-difference order statistics
+    if na*nb<=200000:
+        diffs=sorted(x-y for x in a for y in b)
+        hl=median(diffs)
+        k=int(math.floor(mu-norm_ppf(0.975)*sig))
+        k=max(0,min(k,len(diffs)-1))
+        ci=[round(diffs[k],6),round(diffs[len(diffs)-1-k],6)]
+        est=round(hl,6)
+    else:
+        est=round(median(a)-median(b),6); ci=None
     return {"test":"Mann-Whitney U","statistic":round(U,6),"z":round(z,6),"p_value":round(min(p,1.0),8),
             "effect_size_name":"rank-biserial r","effect_size":round(rb,6),
-            "estimate":round(median(a)-median(b),6),"ci95":None}
+            "estimate":est,"ci95":ci,"estimate_kind":"Hodges-Lehmann median difference"}
 def anova(groups):
     ks=list(groups); allx=[x for g in groups.values() for x in g]
     N=len(allx); k=len(ks); gm=mean(allx)
@@ -280,10 +297,14 @@ def regression_report(X,y,names):
     adj=1-(1-r2)*(n-1)/(n-p-1) if n-p-1>0 else r2
     s2=sum(r*r for r in resid)/(n-p-1) if n-p-1>0 else 0
     coefs=[]
+    sy=sd(y) or 1.0; tc=t_crit(n-p-1) if n-p-1>0 else 0
     for j,nm in enumerate(names):
         se=math.sqrt(s2*inv[j+1][j+1]) if s2>0 else 0
         t=beta[j+1]/se if se>0 else 0
+        sx=sd([X[r][j] for r in range(n)])
         coefs.append({"predictor":nm,"coef":round(beta[j+1],6),"se":round(se,6),
+                      "ci95":[round(beta[j+1]-tc*se,6),round(beta[j+1]+tc*se,6)] if se>0 else None,
+                      "std_coef":round(beta[j+1]*sx/sy,6),
                       "t":round(t,6),"p_value":round(t_p_two(abs(t),n-p-1),8) if se>0 else None})
     # VIF via correlation inverse
     vif={}
@@ -364,14 +385,14 @@ def classify_report(X,labels,names):
     # kNN CV is O(n^2); cap the CV evaluation set with a deterministic
     # stratified subsample so large tables finish instead of hanging
     n_total=len(labels); n_cv=n_total
-    if n_total>3000:
+    if n_total>1200:
         from collections import defaultdict
         by=defaultdict(list)
         for i,l in enumerate(labels): by[l].append(i)
         rng=random.Random(11); keep=[]
         for l,idx in by.items():
             idx=idx[:]; rng.shuffle(idx)
-            keep+=idx[:max(2,int(3000*len(idx)/n_total))]
+            keep+=idx[:max(2,int(1200*len(idx)/n_total))]
         keep=sorted(keep)
         X=[X[i] for i in keep]; labels=[labels[i] for i in keep]; n_cv=len(labels)
     mus,sds=_std_params(X); Xs=_std(X,mus,sds)
@@ -386,12 +407,13 @@ def classify_report(X,labels,names):
             out.append(min(classes,key=lambda c: sum((Xs[i][j]-cent[c][j])**2 for j in range(len(names)))))
         return out
     def pred_knn(k):
+        import heapq
         def f(tr,te):
             out=[]
             for i in te:
-                d=sorted(tr,key=lambda t: sum((Xs[i][j]-Xs[t][j])**2 for j in range(len(names))))
+                d=heapq.nsmallest(k,tr,key=lambda t: sum((Xs[i][j]-Xs[t][j])**2 for j in range(len(names))))
                 votes={}
-                for t in d[:k]: votes[labels[t]]=votes.get(labels[t],0)+1
+                for t in d: votes[labels[t]]=votes.get(labels[t],0)+1
                 out.append(max(votes,key=lambda c:(votes[c],str(c))))
             return out
         return f

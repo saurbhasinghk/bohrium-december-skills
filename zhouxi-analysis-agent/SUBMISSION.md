@@ -22,6 +22,8 @@
 - **相对朴素分析的增益可核验**：Wine 形数据上 BH 校正把原始显著对 4 个压到 2 个、真对保留；Concrete 形数据上 VIF 标出 slag/ash 共线性（>1000）、log(age) 筛选改善 CV RMSE；温室样例中回归 R² 在排除异常口径下 0.265→0.686 被敏感性检查标为脆弱并披露，而不是只报一个数字。
 - **失败恢复实证**：宽表（14 行 × 12 预测变量）多预测回归必然失败，DAG 自动恢复为单预测回归（R²=0.994），失败与恢复事件均入日志，整条链不中断。
 - **防错实证**：子串陷阱（`response` vs `response_time`）精确匹配不串列；空表交付 honest partial；篡改清洗表后 `verify` 精确 FAIL；同输入重跑 `result.json` 字节一致。v2 修复轮新增实证（自测 T12–T20）：空输入不再崩溃、误指目录被守卫拦截且旧产物字节不变、改 `result.json` 结论数字或用空事件链都会被 `verify` 抓住、XLSX 稀疏单元格不再错位、有/无二值分组与中文日期正确解析、任务点名的相关对必被直接回答、60k 行大数据 44 秒完成（修复两处 O(n²) 与 kNN 子样本上限）、每张图都有 PNG 预览。验收后小修复（自测 T21–T24）：`verify` 新增交叉核对——`result.json` 内嵌的组间/相关统计副本须与 artifact 文件逐项一致，且 artifact 统计须从交付清洗表重算（r/p/BH q 与组间 p/效应量/Holm，容差 1e-3），只改一份副本或两份一致改动都会被抓住，畸形结构干净 FAIL 不抛 traceback。
+v3 迭代（自测 T25–T32）针对回放环境的真实形态加固：输入目录混入旧产物（旧 result.json、artifacts/cleaned_*.csv、旧 report.md）时隔离为 prior_product、绝不当数据，旧清洗表不再抢 fact 表、旧报告不再污染数据字典；跨表连接支持同义词键名（sample_id=SampleID=样本编号）与数值键规范化（001=1），fact 表按测量列/点名列/行数评分；多组比较新增两两事后比较（Holm 校正）直接回答「哪几组有差异」，Mann-Whitney 给 Hodges-Lehmann 估计与 CI，回归系数带 CI 与标准化 β，趋势加 Spearman 单调检验，图表补任务点名对散点；单位后缀数值（12.3 kg）、分号小数逗号、列式 JSON、YYYYMMDD 日期正确解析；中文契约字段（清洗规则/缺失值处理/代码/数据来源等）与 required_fields 等契约键变体全覆盖；verify 重算在 XLSX 空格标签等形态下不再误报，verify 失败时交付物自动降为 partial 并披露失败项。
+
 - 与基础 Agent 的平台对照由组织方固定案例运行产生，本包不自报对照分数；上述自测是可复跑的增益证据（运行 `python3 samples/selftest.py`）。
 
 ## GitHub 公开链接（+5）

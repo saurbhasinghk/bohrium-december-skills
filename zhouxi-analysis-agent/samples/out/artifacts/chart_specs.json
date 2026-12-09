@@ -166,6 +166,43 @@
     }
   },
   {
+    "chart_id": "box_asked",
+    "type": "boxplot",
+    "svg": "artifacts/charts/box_asked.svg",
+    "png_preview": "artifacts/charts/box_asked.png",
+    "selection_rationale": "任务点名的分组比较变量单独出箱线图，与组间检验结论同源",
+    "variables": [
+      "fertilizer_kg",
+      "irrigation"
+    ],
+    "data": {
+      "drip": {
+        "q1": 82.6,
+        "median": 97.65,
+        "q3": 119.775,
+        "whisker_low": 77.7,
+        "whisker_high": 124.2,
+        "n": 16
+      },
+      "sprinkler": {
+        "q1": 92.95,
+        "median": 96.95,
+        "q3": 115.225,
+        "whisker_low": 75.1,
+        "whisker_high": 121.9,
+        "n": 16
+      },
+      "flood": {
+        "q1": 81.45,
+        "median": 84.19999999999999,
+        "q3": 117.8,
+        "whisker_low": 77.3,
+        "whisker_high": 120.8,
+        "n": 16
+      }
+    }
+  },
+  {
     "chart_id": "scatter_top_pair",
     "type": "scatter",
     "svg": "artifacts/charts/scatter_top_pair.svg",
@@ -182,11 +219,27 @@
     }
   },
   {
+    "chart_id": "scatter_asked_pair",
+    "type": "scatter",
+    "svg": "artifacts/charts/scatter_asked_pair.svg",
+    "png_preview": "artifacts/charts/scatter_asked_pair.png",
+    "selection_rationale": "任务点名的相关对单独出散点图，直接回应问句而非只画最强对",
+    "variables": [
+      "yield_kg",
+      "brix"
+    ],
+    "data": {
+      "n": 46,
+      "n_plotted": 46,
+      "label_colors": {}
+    }
+  },
+  {
     "chart_id": "heatmap_corr",
     "type": "correlation_heatmap",
     "svg": "artifacts/charts/heatmap_corr.svg",
     "png_preview": "artifacts/charts/heatmap_corr.png",
-    "selection_rationale": "多变量共线性块用热图一眼定位，与 VIF 诊断互证",
+    "selection_rationale": "多变量共线性块用热图一眼定位，与 VIF 诊断互证（数值复用 correlations 产物）",
     "variables": [
       "fertilizer_kg",
       "temp_c",

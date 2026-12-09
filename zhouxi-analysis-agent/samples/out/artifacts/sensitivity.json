@@ -35,8 +35,16 @@
       "base_r2": 0.265167,
       "variant_r2": 0.181858,
       "robust": true
+    },
+    {
+      "check": "correlation temp_c~humidity_pct",
+      "policy": "exclude_iqr",
+      "base_rho": -0.938662,
+      "variant_rho": -0.938768,
+      "variant_p": 0.0,
+      "robust": true
     }
   ],
-  "robust_count": 3,
-  "total_checks": 4
+  "robust_count": 4,
+  "total_checks": 5
 }

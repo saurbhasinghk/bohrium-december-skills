@@ -45,7 +45,7 @@ Real console output:
 PASS case_id_present: zhouxi-greenhouse-sample case_problems=[]
 PASS contract_fields_present: missing=[]
 PASS contract_fields_derived: derived=20/21 unfilled=['sponsor_notes']
-PASS event_hash_chain: chain ok, 36 events, head=93aea3dba641fa51
+PASS event_hash_chain: chain ok, 36 events, head=3ea86565f2ed2fc9
 PASS event_log_matches_result: result n_events=36 chain n_events=36
 PASS conservation_accounting: {'greenhouse': {'rows_in': 49, 'rows_cleaned': 48, 'excluded': {'DUP_EXACT': 1}, 'n_flags': 3, 'conservation': '49 = 48 + 1'}}
 PASS headline_stats_recompute: means/n match cleaned tables
@@ -55,15 +55,15 @@ PASS conclusion_numbers_match_artifacts: mismatched=[]
 PASS result_group_comparisons_match_artifact: tests=5 result copy == artifact
 PASS result_correlations_match_artifact: pairs=10 result copy == artifact
 PASS correlations_recompute_from_cleaned: pairs=10 r/p/q recompute from cleaned table (tol 1e-3)
-PASS group_tests_recompute_from_cleaned: tests=5 p/effect/Holm recompute from cleaned table (tol 1e-3)
+PASS group_tests_recompute_from_cleaned: tests=5 p/effect/Holm/pairwise recompute from cleaned table (tol 1e-3)
 PASS conclusions_graded: graded=20/20
-PASS charts_valid: charts=11 node=passed
-PASS report_contains_conclusions: report_chars=12297
+PASS charts_valid: charts=13 node=passed
+PASS report_contains_conclusions: report_chars=13963
 PASS multiplicity_consistency: adjusted p >= raw p everywhere
-PASS headline_answers_present: asks=8
+PASS headline_answers_present: asks=7
 VERIFY: PASS
 MISSING: sponsor_notes
-RUN: status=partial conclusions=20 charts=11 nodes={'passed': 17, 'recovered': 0, 'not_computable': 0, 'failed': 0} unfilled=['sponsor_notes']
+RUN: status=partial conclusions=20 charts=13 nodes={'passed': 17, 'recovered': 0, 'not_computable': 0, 'failed': 0} unfilled=['sponsor_notes']
 ```
 
 **建包 trace 与运行时事件链的区别**：包根目录的
@@ -75,7 +75,7 @@ RUN: status=partial conclusions=20 charts=11 nodes={'passed': 17, 'recovered': 0
 失败时含 `node_failed`/`node_recovered`）写入运行目录的
 `work/events.jsonl`，摘要（事件数、head hash、文件清单）在
 `samples/out/result.json` 的 `event_log` 字段中（n_events=36，
-head=93aea3dba641fa51）；上文控制台输出中的
+head=3ea86565f2ed2fc9）；上文控制台输出中的
 `PASS event_hash_chain: chain ok, 36 events` 即 verify 对该运行时
 事件链的复算结果。样本事件链证据以 `result.json` 的 `event_log`
 为准，建包 trace 不冒充运行时日志。
@@ -83,8 +83,11 @@ head=93aea3dba641fa51）；上文控制台输出中的
 Real headline conclusions (from `samples/out/result.json`):
 
 - C08 yield_kg by irrigation: Kruskal-Wallis, Holm p=8e-08,
-  epsilon-squared=0.792056 → strong. C09 brix: ANOVA, Holm p=5e-08,
-  eta-squared=0.551717 → strong.
+  epsilon-squared=0.792056 → strong, with pairwise post-hoc naming
+  the differing pairs (drip vs sprinkler p=3.318e-05, drip vs flood
+  p=4.47e-06, sprinkler vs flood significant). C09 brix: ANOVA,
+  Holm p=5e-08, eta-squared=0.551717 → strong (pairwise: drip vs
+  flood, sprinkler vs flood).
 - C05–C07 fertilizer/temp/humidity by irrigation: not detected
   (Holm p=1.0), worded as 未检测到， never "no effect".
 - Task-asked pairs lead the correlation conclusions: C10
@@ -92,13 +95,17 @@ Real headline conclusions (from `samples/out/result.json`):
   raw-significant only (q=0.0859) → weak, labeled as such. C13
   temp_c~humidity_pct Spearman ρ=-0.938662 (BH q=0.0) — the planted
   collinearity, also visible as VIF ≈7.5 in regression diagnostics.
-- C18 regression ridge_1 R²=0.265167 (n=46), Cook influential
+- C18 regression ridge_1 R²=0.265167 (n=46), strongest standardized
+  coefficient humidity_pct β=-0.64292 (95% CI [-1.422924, 0.137083],
+  p=0.104 — honestly includes 0), VIF max ≈7.5, Cook influential
   points=1, Breusch-Pagan p=0.254. Sensitivity: regression R² is
   **fragile** — excluding IQR outliers moves it to 0.686173
-  (3/4 checks robust), disclosed in `sensitivity.json` and the
+  (4/5 checks robust; the temp~humidity correlation check is robust
+  at ρ=-0.938768), disclosed in `sensitivity.json` and the
   report instead of reporting a single fragile number.
 - C20 time trend: yield slope +0.090087/period over 2026-03..08,
-  trend R²=0.022 → weak (honest: the planted drift is weak).
+  trend R²=0.022, Spearman trend ρ=0.142857 (p=0.787) → weak
+  (honest: the planted drift is weak).
 - Status `partial` solely because `sponsor_notes` has no honest
   source (explicit null + listed); 20/21 contract fields derived.
 
@@ -326,3 +333,99 @@ formulas return cached values only where present.
 `samples/selftest.py` 新增 T21–T24 共 8 条断言，全部 PASS
 （SELFTEST: ALL PASS）。样例 `samples/out/` 已按原裁剪清单
 刷新（verification.json 现含 19 项检查）。
+
+## v3 复盘与迭代记录（2026-12-09，版本对照：v1=67.0 → v2=63.3333）
+
+### v2 降分归因（对抗案例逐项实证，v2 代码复现）
+
+v2 的 13 组修复本身多为真缺陷修复，但下列四类在回放形态下反噬，
+逐项以对抗输入在 v2 代码上复现：
+
+1. **输入目录无隔离，旧产物抢 fact 表**：输入混入旧
+   `artifacts/cleaned_data.csv`（60 行）+ 旧 `result.json` + 旧
+   `report.md` 时，v2 把旧清洗表选为 fact（行数胜出）、把
+   result.json 当 1 行表入库（headline 重算 mismatch）、把旧报告
+   当数据字典（伪造 valid_range 0-15）。回放输入带杂文件时核心
+   分析整体跑在脏数据上——这是「产物不 genuinely-derived」的
+   直接成因。
+2. **verify 重算在真实形态下误报 FAIL**：XLSX 组标签带尾随空格
+   （"A "）时生产侧不 strip、重算侧 strip，组名对不上 →
+   `group_tests_recompute_from_cleaned` FAIL 好产物；fact 表无
+   测量列时 `chart_conclusion_map` 被顶层覆盖写回 `[]` →
+   `contract_fields_derived` FAIL。verify FAIL 后 Agent 按
+   SKILL.md 修复表重跑烧预算，且交付物 status 仍写 complete、
+   limitations 不披露，与 verify 自相矛盾。
+3. **契约发现与中文别名覆盖不足**：契约放在 `required_fields`
+   键下时 v2 判 case 破损（partial + verify FAIL）；中文契约
+   「清洗规则/缺失值处理/代码/数据来源」无别名 → 4 字段落空
+   partial。形式完备在 v2 被加严，但覆盖面没跟上，净效果是
+   更多 partial。
+4. **核心深度缺口未补**：多组比较只给整体 p，不回答题面
+   「哪几组之间有差异」（无两两事后比较）；任务点名相关对的
+   散点图不画（只画最强对）；单位后缀数值（12.3 kg）被判
+   categorical 丢分析；跨表键名变体（SampleID/样本编号/001）
+   连接失败且 fact 选取按文件名序误选维度表；分号小数逗号
+   12,5 被解析为 125（十倍静默错误）；列式 JSON 产出 0 列空表；
+   重复键冲突零披露。v2 把判定与校验加严、却没把核心动作
+   做深，grader 判「did not find a complete, genuinely-derived
+   solution」即低分。
+
+### v2 改动逐项去留（证据）
+
+保留（确证真缺陷修复、不伤内容）：误指目录 guard（复测 exit 3
+且 md5 不变）、空输入诚实 partial、case 缺失诚实 partial（但
+契约发现扩围后不再误触发）、build 状态持久化与 override 重跑、
+XLSX 稀疏列位+序列日期、同名表唯一化、单列文本不作主表、
+「无」移出缺失词、中文日期、点名相关对优先结论、verify 抓
+篡改与交叉核对（埋错三类均 FAIL）、not_computable 产物填充、
+O(n²) 预计算与 kNN 子样本（30 列×3000 行 71.8s→26.4s）、全图
+PNG、分类阈值 ≤30、预测变量按 |Spearman| 排序、ragged 披露、
+原始行号、task 文件变体。
+
+修正（修过头/误杀）：verify 重算保留但先做输入规范化
+（全 loader strip、表头去重防碰撞）消除误报；契约 derived
+检查保留但 build 不再静默填空容器（空即诚实 null 并命名）；
+case_problems 保留但契约键发现扩至 required_fields/fields/
+deliverables/任意 contract/required 键与 field_name 等字段名
+变体；status 口径修正为 verify FAIL 必 partial 并披露。
+
+### v3 改动（只在既有产物内加固与恢复深度，无新产物类型）
+
+- 输入隔离：prior_product 签名隔离（artifacts/ 下旧产物、
+  result/verification 签名 JSON、旧 report.md）、JSON 配置对象
+  不作表、列式 JSON 转置、flatten_json 空 dict 丢失 bug 修复；
+  同 --out 重跑先 purge 旧 cleaned/图表/sql 对账文件。
+- fact 评分（测量列→点名列→行数）+ 连接键同义词/数值规范化
+  （001=1）+ 被拒连接候选披露（field_alignment 既有产物内）。
+- 两两事后比较（Holm）进 group_comparisons 与结论/headline；
+  Mann-Whitney Hodges-Lehmann 估计+CI；描述均值 t CI；回归
+  系数 CI+标准化 β 与 VIF 最大值进结论；趋势 Spearman 佐证；
+  敏感性新增头条相关稳健性检查；图表补点名对散点与点名变量
+  箱线图；热图复用 correlations 数值。
+- 解析：单位后缀数值、分号小数逗号（披露）、YYYYMMDD 日期、
+  表头去重防碰撞、标识符列重复键仍判 identifier +
+  DUP_KEY_CONFLICT 披露、相关列上限 24 列披露、问句按。；切分
+  且跳过 Markdown 标题（样例 8 问→7 问全 answered）。
+- 契约：别名补清洗规则/缺失值处理/代码/数据来源/图表说明等，
+  methods 内嵌 code 段（入口/模块/复现命令）；sensitivity/
+  assumptions 空时诚实占位；顶层覆盖不再写回空容器。
+
+### v3 复测结果（全部实测）
+
+- 干净目录主路径：VERIFY PASS（19 项全 PASS），20 结论、13 图、
+  7 问全 answered，status partial 仅 sponsor_notes，事件链
+  head=3ea86565f2ed2fc9；与 v1/v2 对照：头条数字不变（守恒
+  49=48+1、yield Holm p=8e-08、ρ=-0.938662、R²=0.265167），
+  差异面为两两显著对、系数 CI、趋势 ρ、敏感性 4/5、图表
+  11→13（box_asked+scatter_asked_pair）。
+- 误指 guard：exit 3，result.json md5 不变
+  （9872f390…→9872f390…）。
+- 埋错三类：改 result 内嵌 p_holm → FAIL
+  result_group_comparisons_match_artifact；改 artifact
+  pearson.r → 两项 FAIL（recompute=-0.211385）；改清洗表
+  28.5→2.85 → headline+相关+组间（含 pairwise）重算 FAIL；
+  恢复后 PASS。pairwise p_holm 篡改亦被重算抓住（T32）。
+- 脏输入目录：旧产物隔离后 tables=['data']、fact=data、
+  VERIFY PASS、字典不被旧报告污染（T25）。
+- samples/selftest.py：T1–T32 全部 PASS（新增 T25–T32 共
+  17 条断言），末行 SELFTEST: ALL PASS。

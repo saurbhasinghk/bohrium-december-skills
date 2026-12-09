@@ -183,6 +183,6 @@
   ],
   "global_factors": {
     "independence_warnings": [],
-    "sensitivity_robust": 3
+    "sensitivity_robust": 4
   }
 }

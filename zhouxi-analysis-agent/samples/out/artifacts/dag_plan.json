@@ -220,7 +220,7 @@
       "status": "passed",
       "has_recovery_branch": true,
       "detail": {
-        "charts": 11,
+        "charts": 13,
         "chart_ids": [
           "hist_fertilizer_kg",
           "hist_temp_c",
@@ -228,7 +228,9 @@
           "hist_yield_kg",
           "box_group",
           "errorbar_group",
+          "box_asked",
           "scatter_top_pair",
+          "scatter_asked_pair",
           "heatmap_corr",
           "residuals",
           "class_scatter",
@@ -246,8 +248,8 @@
       "status": "passed",
       "has_recovery_branch": false,
       "detail": {
-        "checks": 4,
-        "robust": 3
+        "checks": 5,
+        "robust": 4
       }
     },
     "conclusions": {
@@ -277,10 +279,10 @@
       "status": "passed",
       "has_recovery_branch": false,
       "detail": {
-        "asks": 8,
+        "asks": 7,
         "answered": 7,
         "partial": 0,
-        "not_computable": 1
+        "not_computable": 0
       }
     },
     "report": {
@@ -292,7 +294,7 @@
       "status": "passed",
       "has_recovery_branch": false,
       "detail": {
-        "report_chars": 12297,
+        "report_chars": 13908,
         "sections": 9
       }
     }

@@ -1,6 +1,6 @@
 {
   "case_id": "zhouxi-greenhouse-sample",
-  "skill_version": "zhouxi-event-notebook-1.1",
+  "skill_version": "zhouxi-event-notebook-1.2",
   "status": "partial",
   "unfilled_contract_fields": [
     "sponsor_notes"
@@ -13,13 +13,7 @@
     "n_conclusions": 20,
     "headline_answers": [
       {
-        "ask": "# 温室番茄灌溉试验分析",
-        "status": "not_computable",
-        "direct_answer": "该问句状态为 not_computable：未能把该问句映射到已实现的分析步",
-        "evidence": []
-      },
-      {
-        "ask": "清洗数据：处理缺失、重复与异常，账目可复核。",
+        "ask": "清洗数据：处理缺失、重复与异常，账目可复核",
         "status": "answered",
         "direct_answer": "清洗按声明规则执行：共 49 行入、48 行保留，排除 1 行（精确重复）；IQR 异常与字典范围违规只标记不删除，缺失值保留并在各分析步用完整案例。",
         "evidence": [
@@ -27,9 +21,9 @@
         ]
       },
       {
-        "ask": "比较三种 irrigation 的 yield_kg 是否有差异，给出效应量与不确定度。",
+        "ask": "比较三种 irrigation 的 yield_kg 是否有差异，给出效应量与不确定度",
         "status": "answered",
-        "direct_answer": "yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。差异大小以效应量与 CI 为准，不等同于因果效应。",
+        "direct_answer": "yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。两两事后比较（Holm 校正）显著对：drip vs sprinkler（p=3.318e-05，rank-biserial r=0.875）；drip vs flood（p=4.47e-06，rank-biserial r=1.0）；sprinkler vs flood（p=4.47e-06，Cohen d=2.261791）。差异大小以效应量与 CI 为准，不等同于因果效应。",
         "evidence": [
           "C05",
           "C06",
@@ -39,7 +33,7 @@
         ]
       },
       {
-        "ask": "分析 yield_kg 与 brix、fertilizer_kg 的相关性。",
+        "ask": "分析 yield_kg 与 brix、fertilizer_kg 的相关性",
         "status": "answered",
         "direct_answer": "yield_kg 与 brix：Spearman ρ=0.815742（95% CI [0.68848, 0.894271]，n=46），BH 校正后仍显著（q=0.0）。相关不等于因果。",
         "evidence": [
@@ -54,33 +48,33 @@
         ]
       },
       {
-        "ask": "预测 yield_kg：建立回归模型并报告诊断。",
+        "ask": "预测 yield_kg：建立回归模型并报告诊断",
         "status": "answered",
-        "direct_answer": "以 yield_kg 为因变量的 ridge_1 回归：R²=0.265167（调整 R²=0.193476，CV RMSE=3.203248，n=46）；VIF 标记共线性：无；Cook 影响点 1 个；Breusch-Pagan p=0.25406037。",
+        "direct_answer": "以 yield_kg 为因变量的 ridge_1 回归：R²=0.265167（调整 R²=0.193476，CV RMSE=3.203248，n=46）；最强标准化系数 humidity_pct：β=-0.64292（95% CI [-1.422924, 0.137083]，p=0.10361506，标准化 β=-0.588253）；VIF 最大 7.548（temp_c），>10 标记：无；Cook 影响点 1 个；Breusch-Pagan p=0.25406037。",
         "evidence": [
           "C18",
           "report.md"
         ]
       },
       {
-        "ask": "按 harvest_date 分析 yield_kg 的时间趋势。",
+        "ask": "按 harvest_date 分析 yield_kg 的时间趋势",
         "status": "answered",
-        "direct_answer": "yield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051。",
+        "direct_answer": "yield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051，Spearman 趋势 ρ=0.142857（p=0.78717201）。",
         "evidence": [
           "C20"
         ]
       },
       {
-        "ask": "画出合适的图表并说明选型理由。",
+        "ask": "画出合适的图表并说明选型理由",
         "status": "answered",
-        "direct_answer": "已生成 11 张图（SVG+PNG 预览），选型理由见 chart_specs.json。",
+        "direct_answer": "已生成 13 张图（SVG+PNG 预览），选型理由见 chart_specs.json。",
         "evidence": [
           "charts:hist_fertilizer_kg,hist_temp_c,hist_humidity_pct",
           "report.md"
         ]
       },
       {
-        "ask": "给出一份可放进组会材料的报告。",
+        "ask": "给出一份可放进组会材料的报告",
         "status": "answered",
         "direct_answer": "报告 report.md 已生成，正文数字与 artifacts 同源。",
         "evidence": [
@@ -113,6 +107,10 @@
       "n": 48,
       "mean": 98.90625,
       "sd": 17.043242,
+      "mean_ci95": [
+        93.957408,
+        103.855092
+      ],
       "median": 96.95,
       "q1": 82.525,
       "q3": 117.8,
@@ -135,6 +133,10 @@
       "n": 48,
       "mean": 24.428125,
       "sd": 1.86567,
+      "mean_ci95": [
+        23.886391,
+        24.969859
+      ],
       "median": 24.37,
       "q1": 22.9925,
       "q3": 25.735,
@@ -157,6 +159,10 @@
       "n": 48,
       "mean": 55.950208,
       "sd": 3.172983,
+      "mean_ci95": [
+        55.02887,
+        56.871547
+      ],
       "median": 55.825,
       "q1": 53.53,
       "q3": 57.8125,
@@ -179,6 +185,10 @@
       "n": 46,
       "mean": 7.448696,
       "sd": 3.379538,
+      "mean_ci95": [
+        6.445097,
+        8.452294
+      ],
       "median": 6.945,
       "q1": 5.9,
       "q3": 8.1275,
@@ -201,6 +211,10 @@
       "n": 48,
       "mean": 4.486042,
       "sd": 0.352099,
+      "mean_ci95": [
+        4.383803,
+        4.58828
+      ],
       "median": 4.555,
       "q1": 4.1775,
       "q3": 4.755,
@@ -239,19 +253,78 @@
           "drip": {
             "n": 16,
             "mean": 101.4375,
-            "median": 97.65
+            "median": 97.65,
+            "skewness": -0.001819,
+            "normality_heuristic_ok": true
           },
           "sprinkler": {
             "n": 16,
             "mean": 99.60625,
-            "median": 96.95
+            "median": 96.95,
+            "skewness": -0.018197,
+            "normality_heuristic_ok": true
           },
           "flood": {
             "n": 16,
             "mean": 95.675,
-            "median": 84.2
+            "median": 84.2,
+            "skewness": 0.423248,
+            "normality_heuristic_ok": true
           }
         },
+        "pairwise": [
+          {
+            "a": "drip",
+            "b": "sprinkler",
+            "test": "Welch t-test",
+            "p_value": 0.76058488,
+            "effect_size_name": "Cohen d",
+            "effect_size": 0.108773,
+            "estimate": 1.83125,
+            "ci95": [
+              -10.352619,
+              14.015119
+            ],
+            "n_a": 16,
+            "n_b": 16,
+            "p_holm": 1.0,
+            "significant_holm": false
+          },
+          {
+            "a": "drip",
+            "b": "flood",
+            "test": "Welch t-test",
+            "p_value": 0.38177178,
+            "effect_size_name": "Cohen d",
+            "effect_size": 0.31385,
+            "estimate": 5.7625,
+            "ci95": [
+              -7.495597,
+              19.020597
+            ],
+            "n_a": 16,
+            "n_b": 16,
+            "p_holm": 1.0,
+            "significant_holm": false
+          },
+          {
+            "a": "sprinkler",
+            "b": "flood",
+            "test": "Welch t-test",
+            "p_value": 0.50484651,
+            "effect_size_name": "Cohen d",
+            "effect_size": 0.238762,
+            "estimate": 3.93125,
+            "ci95": [
+              -7.977043,
+              15.839543
+            ],
+            "n_a": 16,
+            "n_b": 16,
+            "p_holm": 1.0,
+            "significant_holm": false
+          }
+        ],
         "variable": "fertilizer_kg",
         "variance_homogeneity": {
           "test": "Brown-Forsythe",
@@ -259,7 +332,7 @@
           "p_value": 0.42192521,
           "homogeneous": true
         },
-        "selection_rationale": "分布启发式通过，用单因素 ANOVA",
+        "selection_rationale": "分布启发式通过，用单因素 ANOVA，并做两两事后比较（Holm 校正）定位差异对",
         "p_holm": 1.0,
         "significant_raw": false,
         "significant_holm": false
@@ -280,19 +353,78 @@
           "drip": {
             "n": 16,
             "mean": 24.368125,
-            "median": 24.405
+            "median": 24.405,
+            "skewness": -0.232974,
+            "normality_heuristic_ok": true
           },
           "sprinkler": {
             "n": 16,
             "mean": 24.488125,
-            "median": 24.525
+            "median": 24.525,
+            "skewness": -0.06775,
+            "normality_heuristic_ok": true
           },
           "flood": {
             "n": 16,
             "mean": 24.428125,
-            "median": 24.37
+            "median": 24.37,
+            "skewness": -0.019587,
+            "normality_heuristic_ok": true
           }
         },
+        "pairwise": [
+          {
+            "a": "drip",
+            "b": "sprinkler",
+            "test": "Welch t-test",
+            "p_value": 0.86059956,
+            "effect_size_name": "Cohen d",
+            "effect_size": -0.062624,
+            "estimate": -0.12,
+            "ci95": [
+              -1.503663,
+              1.263663
+            ],
+            "n_a": 16,
+            "n_b": 16,
+            "p_holm": 1.0,
+            "significant_holm": false
+          },
+          {
+            "a": "drip",
+            "b": "flood",
+            "test": "Welch t-test",
+            "p_value": 0.92880625,
+            "effect_size_name": "Cohen d",
+            "effect_size": -0.031855,
+            "estimate": -0.06,
+            "ci95": [
+              -1.419997,
+              1.299997
+            ],
+            "n_a": 16,
+            "n_b": 16,
+            "p_holm": 1.0,
+            "significant_holm": false
+          },
+          {
+            "a": "sprinkler",
+            "b": "flood",
+            "test": "Welch t-test",
+            "p_value": 0.93008787,
+            "effect_size_name": "Cohen d",
+            "effect_size": 0.031281,
+            "estimate": 0.06,
+            "ci95": [
+              -1.32505,
+              1.44505
+            ],
+            "n_a": 16,
+            "n_b": 16,
+            "p_holm": 1.0,
+            "significant_holm": false
+          }
+        ],
         "variable": "temp_c",
         "variance_homogeneity": {
           "test": "Brown-Forsythe",
@@ -300,7 +432,7 @@
           "p_value": 0.98110149,
           "homogeneous": true
         },
-        "selection_rationale": "分布启发式通过，用单因素 ANOVA",
+        "selection_rationale": "分布启发式通过，用单因素 ANOVA，并做两两事后比较（Holm 校正）定位差异对",
         "p_holm": 1.0,
         "significant_raw": false,
         "significant_holm": false
@@ -321,19 +453,78 @@
           "drip": {
             "n": 16,
             "mean": 55.893125,
-            "median": 55.815
+            "median": 55.815,
+            "skewness": 0.636021,
+            "normality_heuristic_ok": true
           },
           "sprinkler": {
             "n": 16,
             "mean": 56.20125,
-            "median": 55.875
+            "median": 55.875,
+            "skewness": 0.686182,
+            "normality_heuristic_ok": true
           },
           "flood": {
             "n": 16,
             "mean": 55.75625,
-            "median": 56.03
+            "median": 56.03,
+            "skewness": 0.070221,
+            "normality_heuristic_ok": true
           }
         },
+        "pairwise": [
+          {
+            "a": "drip",
+            "b": "sprinkler",
+            "test": "Welch t-test",
+            "p_value": 0.79225295,
+            "effect_size_name": "Cohen d",
+            "effect_size": -0.093965,
+            "estimate": -0.308125,
+            "ci95": [
+              -2.67696,
+              2.06071
+            ],
+            "n_a": 16,
+            "n_b": 16,
+            "p_holm": 1.0,
+            "significant_holm": false
+          },
+          {
+            "a": "drip",
+            "b": "flood",
+            "test": "Welch t-test",
+            "p_value": 0.90226844,
+            "effect_size_name": "Cohen d",
+            "effect_size": 0.043784,
+            "estimate": 0.136875,
+            "ci95": [
+              -2.120391,
+              2.394141
+            ],
+            "n_a": 16,
+            "n_b": 16,
+            "p_holm": 1.0,
+            "significant_holm": false
+          },
+          {
+            "a": "sprinkler",
+            "b": "flood",
+            "test": "Welch t-test",
+            "p_value": 0.70585761,
+            "effect_size_name": "Cohen d",
+            "effect_size": 0.134729,
+            "estimate": 0.445,
+            "ci95": [
+              -1.940695,
+              2.830695
+            ],
+            "n_a": 16,
+            "n_b": 16,
+            "p_holm": 1.0,
+            "significant_holm": false
+          }
+        ],
         "variable": "humidity_pct",
         "variance_homogeneity": {
           "test": "Brown-Forsythe",
@@ -341,7 +532,7 @@
           "p_value": 0.86098241,
           "homogeneous": true
         },
-        "selection_rationale": "分布启发式通过，用单因素 ANOVA",
+        "selection_rationale": "分布启发式通过，用单因素 ANOVA，并做两两事后比较（Holm 校正）定位差异对",
         "p_holm": 1.0,
         "significant_raw": false,
         "significant_holm": false
@@ -359,19 +550,78 @@
           "drip": {
             "n": 16,
             "mean": 9.515,
-            "median": 8.43
+            "median": 8.43,
+            "skewness": 3.564318,
+            "normality_heuristic_ok": false
           },
           "sprinkler": {
             "n": 15,
             "mean": 6.992,
-            "median": 6.89
+            "median": 6.89,
+            "skewness": 0.265898,
+            "normality_heuristic_ok": true
           },
           "flood": {
             "n": 15,
             "mean": 5.701333,
-            "median": 5.71
+            "median": 5.71,
+            "skewness": 0.403982,
+            "normality_heuristic_ok": true
           }
         },
+        "pairwise": [
+          {
+            "a": "drip",
+            "b": "sprinkler",
+            "test": "Mann-Whitney U",
+            "p_value": 3.318e-05,
+            "effect_size_name": "rank-biserial r",
+            "effect_size": 0.875,
+            "estimate": 1.415,
+            "ci95": [
+              0.85,
+              1.86
+            ],
+            "n_a": 16,
+            "n_b": 15,
+            "p_holm": 3.318e-05,
+            "significant_holm": true
+          },
+          {
+            "a": "drip",
+            "b": "flood",
+            "test": "Mann-Whitney U",
+            "p_value": 2.1e-06,
+            "effect_size_name": "rank-biserial r",
+            "effect_size": 1.0,
+            "estimate": 2.665,
+            "ci95": [
+              2.23,
+              3.03
+            ],
+            "n_a": 16,
+            "n_b": 15,
+            "p_holm": 4.47e-06,
+            "significant_holm": true
+          },
+          {
+            "a": "sprinkler",
+            "b": "flood",
+            "test": "Welch t-test",
+            "p_value": 1.49e-06,
+            "effect_size_name": "Cohen d",
+            "effect_size": 2.261791,
+            "estimate": 1.290667,
+            "ci95": [
+              0.862366,
+              1.718968
+            ],
+            "n_a": 15,
+            "n_b": 15,
+            "p_holm": 4.47e-06,
+            "significant_holm": true
+          }
+        ],
         "variable": "yield_kg",
         "variance_homogeneity": {
           "test": "Brown-Forsythe",
@@ -379,7 +629,7 @@
           "p_value": 0.43084719,
           "homogeneous": true
         },
-        "selection_rationale": "分布启发式未通过，用 Kruskal-Wallis 秩检验",
+        "selection_rationale": "分布启发式未通过，用 Kruskal-Wallis 秩检验，并做两两 Mann-Whitney 事后比较（Holm 校正）定位差异对",
         "p_holm": 8e-08,
         "significant_raw": true,
         "significant_holm": true
@@ -400,19 +650,78 @@
           "drip": {
             "n": 16,
             "mean": 4.739375,
-            "median": 4.77
+            "median": 4.77,
+            "skewness": -0.271045,
+            "normality_heuristic_ok": true
           },
           "sprinkler": {
             "n": 16,
             "mean": 4.588125,
-            "median": 4.62
+            "median": 4.62,
+            "skewness": -0.228241,
+            "normality_heuristic_ok": true
           },
           "flood": {
             "n": 16,
             "mean": 4.130625,
-            "median": 4.075
+            "median": 4.075,
+            "skewness": 0.850396,
+            "normality_heuristic_ok": true
           }
         },
+        "pairwise": [
+          {
+            "a": "drip",
+            "b": "sprinkler",
+            "test": "Welch t-test",
+            "p_value": 0.05710797,
+            "effect_size_name": "Cohen d",
+            "effect_size": 0.699667,
+            "estimate": 0.15125,
+            "ci95": [
+              -0.00487,
+              0.30737
+            ],
+            "n_a": 16,
+            "n_b": 16,
+            "p_holm": 0.05710797,
+            "significant_holm": false
+          },
+          {
+            "a": "drip",
+            "b": "flood",
+            "test": "Welch t-test",
+            "p_value": 2.4e-07,
+            "effect_size_name": "Cohen d",
+            "effect_size": 2.382109,
+            "estimate": 0.60875,
+            "ci95": [
+              0.4238,
+              0.7937
+            ],
+            "n_a": 16,
+            "n_b": 16,
+            "p_holm": 7.2e-07,
+            "significant_holm": true
+          },
+          {
+            "a": "sprinkler",
+            "b": "flood",
+            "test": "Welch t-test",
+            "p_value": 1.717e-05,
+            "effect_size_name": "Cohen d",
+            "effect_size": 1.835915,
+            "estimate": 0.4575,
+            "ci95": [
+              0.276891,
+              0.638109
+            ],
+            "n_a": 16,
+            "n_b": 16,
+            "p_holm": 3.434e-05,
+            "significant_holm": true
+          }
+        ],
         "variable": "brix",
         "variance_homogeneity": {
           "test": "Brown-Forsythe",
@@ -420,7 +729,7 @@
           "p_value": 0.77304803,
           "homogeneous": true
         },
-        "selection_rationale": "分布启发式通过，用单因素 ANOVA",
+        "selection_rationale": "分布启发式通过，用单因素 ANOVA，并做两两事后比较（Holm 校正）定位差异对",
         "p_holm": 5e-08,
         "significant_raw": true,
         "significant_holm": true
@@ -705,6 +1014,11 @@
         "predictor": "fertilizer_kg",
         "coef": 0.037886,
         "se": 0.027573,
+        "ci95": [
+          -0.017799,
+          0.093571
+        ],
+        "std_coef": 0.19195,
         "t": 1.37403,
         "p_value": 0.17689804
       },
@@ -712,6 +1026,11 @@
         "predictor": "brix",
         "coef": 3.466653,
         "se": 1.251564,
+        "ci95": [
+          0.939069,
+          5.994238
+        ],
+        "std_coef": 0.35737,
         "t": 2.769857,
         "p_value": 0.00838715
       },
@@ -719,6 +1038,11 @@
         "predictor": "temp_c",
         "coef": -0.896554,
         "se": 0.653071,
+        "ci95": [
+          -2.215458,
+          0.422351
+        ],
+        "std_coef": -0.486981,
         "t": -1.372826,
         "p_value": 0.17726908
       },
@@ -726,6 +1050,11 @@
         "predictor": "humidity_pct",
         "coef": -0.64292,
         "se": 0.386228,
+        "ci95": [
+          -1.422924,
+          0.137083
+        ],
+        "std_coef": -0.588253,
         "t": -1.664614,
         "p_value": 0.10361506
       }
@@ -980,6 +1309,43 @@
       }
     },
     {
+      "chart_id": "box_asked",
+      "type": "boxplot",
+      "svg": "artifacts/charts/box_asked.svg",
+      "png_preview": "artifacts/charts/box_asked.png",
+      "selection_rationale": "任务点名的分组比较变量单独出箱线图，与组间检验结论同源",
+      "variables": [
+        "fertilizer_kg",
+        "irrigation"
+      ],
+      "data": {
+        "drip": {
+          "q1": 82.6,
+          "median": 97.65,
+          "q3": 119.775,
+          "whisker_low": 77.7,
+          "whisker_high": 124.2,
+          "n": 16
+        },
+        "sprinkler": {
+          "q1": 92.95,
+          "median": 96.95,
+          "q3": 115.225,
+          "whisker_low": 75.1,
+          "whisker_high": 121.9,
+          "n": 16
+        },
+        "flood": {
+          "q1": 81.45,
+          "median": 84.19999999999999,
+          "q3": 117.8,
+          "whisker_low": 77.3,
+          "whisker_high": 120.8,
+          "n": 16
+        }
+      }
+    },
+    {
       "chart_id": "scatter_top_pair",
       "type": "scatter",
       "svg": "artifacts/charts/scatter_top_pair.svg",
@@ -996,11 +1362,27 @@
       }
     },
     {
+      "chart_id": "scatter_asked_pair",
+      "type": "scatter",
+      "svg": "artifacts/charts/scatter_asked_pair.svg",
+      "png_preview": "artifacts/charts/scatter_asked_pair.png",
+      "selection_rationale": "任务点名的相关对单独出散点图，直接回应问句而非只画最强对",
+      "variables": [
+        "yield_kg",
+        "brix"
+      ],
+      "data": {
+        "n": 46,
+        "n_plotted": 46,
+        "label_colors": {}
+      }
+    },
+    {
       "chart_id": "heatmap_corr",
       "type": "correlation_heatmap",
       "svg": "artifacts/charts/heatmap_corr.svg",
       "png_preview": "artifacts/charts/heatmap_corr.png",
-      "selection_rationale": "多变量共线性块用热图一眼定位，与 VIF 诊断互证",
+      "selection_rationale": "多变量共线性块用热图一眼定位，与 VIF 诊断互证（数值复用 correlations 产物）",
       "variables": [
         "fertilizer_kg",
         "temp_c",
@@ -1096,7 +1478,7 @@
   ],
   "report": {
     "path": "report.md",
-    "markdown": "# 数据分析报告 — case zhouxi-greenhouse-sample（事件溯源分析笔记本）\n\n## 0. 任务问题逐条回答（直接答案）\n- **[not_computable] # 温室番茄灌溉试验分析**\n  - 回答：该问句状态为 not_computable：未能把该问句映射到已实现的分析步\n  - 证据：无\n- **[answered] 清洗数据：处理缺失、重复与异常，账目可复核。**\n  - 回答：清洗按声明规则执行：共 49 行入、48 行保留，排除 1 行（精确重复）；IQR 异常与字典范围违规只标记不删除，缺失值保留并在各分析步用完整案例。\n  - 证据：C01\n- **[answered] 比较三种 irrigation 的 yield_kg 是否有差异，给出效应量与不确定度。**\n  - 回答：yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。差异大小以效应量与 CI 为准，不等同于因果效应。\n  - 证据：C05, C06, C07, C08, C09\n- **[answered] 分析 yield_kg 与 brix、fertilizer_kg 的相关性。**\n  - 回答：yield_kg 与 brix：Spearman ρ=0.815742（95% CI [0.68848, 0.894271]，n=46），BH 校正后仍显著（q=0.0）。相关不等于因果。\n  - 证据：C10, C11, C12, C13, C14, C15, C16, C17\n- **[answered] 预测 yield_kg：建立回归模型并报告诊断。**\n  - 回答：以 yield_kg 为因变量的 ridge_1 回归：R²=0.265167（调整 R²=0.193476，CV RMSE=3.203248，n=46）；VIF 标记共线性：无；Cook 影响点 1 个；Breusch-Pagan p=0.25406037。\n  - 证据：C18, report.md\n- **[answered] 按 harvest_date 分析 yield_kg 的时间趋势。**\n  - 回答：yield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051。\n  - 证据：C20\n- **[answered] 画出合适的图表并说明选型理由。**\n  - 回答：已生成 11 张图（SVG+PNG 预览），选型理由见 chart_specs.json。\n  - 证据：charts:hist_fertilizer_kg,hist_temp_c,hist_humidity_pct, report.md\n- **[answered] 给出一份可放进组会材料的报告。**\n  - 回答：报告 report.md 已生成，正文数字与 artifacts 同源。\n  - 证据：report.md\n\n## 1. 数据与口径\n- 表 `greenhouse`：来源 greenhouse.csv，编码 utf-8-sig，48 行（清洗后），列：plot_id, irrigation, fertilizer_kg, temp_c, humidity_pct, yield_kg, brix, harvest_date, cultivar\n- 主分析表（fact）：`greenhouse`；分组列：`irrigation`；回归因变量：`yield_kg`\n\n## 2. 清洗账目（守恒）\n- greenhouse：49 = 48 + 1；排除 {'DUP_EXACT': 1}；标记 3 条（异常/范围/缺失，只标记不静默删除）\n\n## 3. DAG 计划与执行（事件溯源）\n执行顺序：ingest → dictionary → align_join → clean → profile → describe → assumptions → group_tests → correlations → regression → classification → timeseries → charts → sensitivity → conclusions → coverage → report\n- `ingest`（导入与清单）：状态 passed；依赖 无；完成标准：全部输入文件入清单且至少一张表可解析；含恢复分支\n- `dictionary`（数据字典与字段角色）：状态 passed；依赖 ['ingest']；完成标准：字典条目与列角色已产出\n- `align_join`（字段对齐与跨表连接）：状态 passed；依赖 ['dictionary']；完成标准：连接账目（匹配/未匹配/重复键）已记录\n- `clean`（清洗与异常标记）：状态 passed；依赖 ['align_join']；完成标准：逐表守恒 rows_in=rows_cleaned+excluded\n- `profile`（数据剖析与独立性核查）：状态 passed；依赖 ['clean']；完成标准：每表画像与重复键警告已产出\n- `describe`（描述统计）：状态 passed；依赖 ['profile']；完成标准：每个测量列有描述统计\n- `assumptions`（统计前提核查）：状态 passed；依赖 ['describe']；完成标准：正态/方差/独立性/MDE 已测量\n- `group_tests`（组间比较）：状态 passed；依赖 ['assumptions']；完成标准：每对（分组×变量）有结论或 not_computable；含恢复分支\n- `correlations`（相关分析）：状态 passed；依赖 ['assumptions']；完成标准：每对变量有 Pearson/Spearman + BH q\n- `regression`（回归建模与诊断）：状态 passed；依赖 ['assumptions']；完成标准：CV 选模 + VIF/Cook/BP 诊断齐全；含恢复分支\n- `classification`（分类建模）：状态 passed；依赖 ['assumptions']；完成标准：有类别目标时分层 CV 结果齐全，否则 not_computable\n- `timeseries`（时间趋势）：状态 passed；依赖 ['describe']；完成标准：有日期列时趋势结论齐全，否则 not_computable\n- `charts`（可视化与图表选型）：状态 passed；依赖 ['group_tests', 'correlations', 'regression']；完成标准：每图有选型理由且 SVG 有效；含恢复分支\n- `sensitivity`（敏感性分析）：状态 passed；依赖 ['group_tests', 'regression']；完成标准：头条结论在替代口径下有稳健/脆弱判定\n- `conclusions`（结论合成与强度分级）：状态 passed；依赖 ['charts', 'sensitivity']；完成标准：每条结论有解读、强度档、支撑图与溯源\n- `coverage`（任务覆盖与逐条回答）：状态 passed；依赖 ['conclusions']；完成标准：每个任务问句有 answered/partial/not_computable 判定\n- `report`（报告生成）：状态 pending；依赖 ['coverage']；完成标准：报告数字与 artifacts 同源\n\n## 4. 结论（含解读与强度档）\n### C01 [cleaning] 强度：moderate\n清洗按声明规则执行：共 49 行入、48 行保留，排除 1 行（精确重复）；IQR 异常与字典范围违规只标记不删除，缺失值保留并在各分析步用完整案例。\n- 方法：DUP_EXACT removal + IQR/range flagging；理由：精确重复删除、异常标记保留，避免静默丢数据；守恒 rows_in = rows_cleaned + excluded 逐表成立。\n- 量级：None；支撑图：无；背景图：无\n- 溯源：事件序号 [9]；原始记录复核可改变描述性结论的细节。\n### C02 [descriptive] 强度：moderate\nfertilizer_kg：n=48，均值 98.90625，中位数 96.95，SD 17.043242，IQR 异常 0 个（缺失 0）。\n- 方法：descriptive statistics；理由：分布形状（偏度/Jarque-Bera）决定后续检验族选择，见 assumptions。\n- 量级：None；支撑图：['heatmap_corr', 'class_scatter']；背景图：['hist_fertilizer_kg']\n- 溯源：事件序号 [13]；原始记录复核可改变描述性结论的细节。\n### C03 [descriptive] 强度：moderate\ntemp_c：n=48，均值 24.428125，中位数 24.37，SD 1.86567，IQR 异常 0 个（缺失 0）。\n- 方法：descriptive statistics；理由：分布形状（偏度/Jarque-Bera）决定后续检验族选择，见 assumptions。\n- 量级：None；支撑图：['scatter_top_pair', 'heatmap_corr']；背景图：['hist_temp_c']\n- 溯源：事件序号 [13]；原始记录复核可改变描述性结论的细节。\n### C04 [descriptive] 强度：moderate\nhumidity_pct：n=48，均值 55.950208，中位数 55.825，SD 3.172983，IQR 异常 0 个（缺失 0）。\n- 方法：descriptive statistics；理由：分布形状（偏度/Jarque-Bera）决定后续检验族选择，见 assumptions。\n- 量级：None；支撑图：['scatter_top_pair', 'heatmap_corr']；背景图：['hist_humidity_pct']\n- 溯源：事件序号 [13]；原始记录复核可改变描述性结论的细节。\n### C05 [group_comparison] 强度：weak\n未检测到 fertilizer_kg 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.02032）。这是“未检测到”，不是“无效应”的证明。\n- 方法：One-way ANOVA；理由：分布启发式通过，用单因素 ANOVA；方差齐性 Brown-Forsythe p=0.42192521。\n- 量级：small；支撑图：['heatmap_corr', 'class_scatter']；背景图：['hist_fertilizer_kg']\n- 溯源：事件序号 [17]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C06 [group_comparison] 强度：weak\n未检测到 temp_c 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.000704）。这是“未检测到”，不是“无效应”的证明。\n- 方法：One-way ANOVA；理由：分布启发式通过，用单因素 ANOVA；方差齐性 Brown-Forsythe p=0.98110149。\n- 量级：negligible；支撑图：['scatter_top_pair', 'heatmap_corr']；背景图：['hist_temp_c']\n- 溯源：事件序号 [17]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C07 [group_comparison] 强度：weak\n未检测到 humidity_pct 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.003513）。这是“未检测到”，不是“无效应”的证明。\n- 方法：One-way ANOVA；理由：分布启发式通过，用单因素 ANOVA；方差齐性 Brown-Forsythe p=0.86098241。\n- 量级：negligible；支撑图：['scatter_top_pair', 'heatmap_corr']；背景图：['hist_humidity_pct']\n- 溯源：事件序号 [17]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C08 [group_comparison] 强度：strong\nyield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。差异大小以效应量与 CI 为准，不等同于因果效应。\n- 方法：Kruskal-Wallis；理由：分布启发式未通过，用 Kruskal-Wallis 秩检验；方差齐性 Brown-Forsythe p=0.43084719。\n- 量级：large；支撑图：['box_group', 'errorbar_group', 'heatmap_corr', 'residuals', 'trend_line']；背景图：['hist_yield_kg']\n- 溯源：事件序号 [17]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C09 [group_comparison] 强度：strong\nbrix 在 irrigation 各组间存在统计学差异（One-way ANOVA，Holm 校正 p=5e-08，eta-squared=0.551717）。差异大小以效应量与 CI 为准，不等同于因果效应。\n- 方法：One-way ANOVA；理由：分布启发式通过，用单因素 ANOVA；方差齐性 Brown-Forsythe p=0.77304803。\n- 量级：large；支撑图：['heatmap_corr', 'class_scatter']；背景图：无\n- 溯源：事件序号 [17]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C10 [correlation] 强度：strong\nyield_kg 与 brix：Spearman ρ=0.815742（95% CI [0.68848, 0.894271]，n=46），BH 校正后仍显著（q=0.0）。相关不等于因果。\n- 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。\n- 量级：strong；支撑图：['box_group', 'errorbar_group', 'heatmap_corr', 'residuals', 'class_scatter', 'trend_line']；背景图：['hist_yield_kg']\n- 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C11 [correlation] 强度：weak\nfertilizer_kg 与 yield_kg：Spearman ρ=0.328604（95% CI [0.04234, 0.565009]，n=46），仅原始 p 显著、BH 校正后不显著（q=0.0858934）。相关不等于因果。\n- 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。\n- 量级：weak；支撑图：['box_group', 'errorbar_group', 'heatmap_corr', 'residuals', 'class_scatter', 'trend_line']；背景图：['hist_fertilizer_kg', 'hist_yield_kg']\n- 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C12 [correlation] 强度：weak\nfertilizer_kg 与 brix：Spearman ρ=0.20607（95% CI [-0.082925, 0.463094]，n=48），未检测到显著相关（q=0.26660573）。相关不等于因果。\n- 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。\n- 量级：weak；支撑图：['heatmap_corr', 'class_scatter']；背景图：['hist_fertilizer_kg']\n- 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C13 [correlation] 强度：strong\ntemp_c 与 humidity_pct：Spearman ρ=-0.938662（95% CI [-0.965336, -0.892584]，n=48），BH 校正后仍显著（q=0.0）。相关不等于因果。\n- 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。\n- 量级：strong；支撑图：['scatter_top_pair', 'heatmap_corr']；背景图：['hist_temp_c', 'hist_humidity_pct']\n- 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C14 [correlation] 强度：weak\nfertilizer_kg 与 temp_c：Spearman ρ=-0.264962（95% CI [-0.510656, 0.020739]，n=48），未检测到显著相关（q=0.17189598）。相关不等于因果。\n- 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。\n- 量级：weak；支撑图：['scatter_top_pair', 'heatmap_corr', 'class_scatter']；背景图：['hist_fertilizer_kg', 'hist_temp_c']\n- 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C15 [correlation] 强度：weak\nfertilizer_kg 与 humidity_pct：Spearman ρ=0.214646（95% CI [-0.074007, 0.470114]，n=48），未检测到显著相关（q=0.26660573）。相关不等于因果。\n- 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。\n- 量级：weak；支撑图：['scatter_top_pair', 'heatmap_corr', 'class_scatter']；背景图：['hist_fertilizer_kg', 'hist_humidity_pct']\n- 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C16 [correlation] 强度：weak\ntemp_c 与 yield_kg：Spearman ρ=0.133091（95% CI [-0.163531, 0.407644]，n=46），未检测到显著相关（q=0.49927029）。相关不等于因果。\n- 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。\n- 量级：negligible；支撑图：['box_group', 'errorbar_group', 'scatter_top_pair', 'heatmap_corr', 'residuals', 'trend_line']；背景图：['hist_temp_c', 'hist_yield_kg']\n- 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C17 [correlation] 强度：weak\nhumidity_pct 与 yield_kg：Spearman ρ=-0.12724（95% CI [-0.402669, 0.169318]，n=46），未检测到显著相关（q=0.49927029）。相关不等于因果。\n- 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。\n- 量级：negligible；支撑图：['box_group', 'errorbar_group', 'scatter_top_pair', 'heatmap_corr', 'residuals', 'trend_line']；背景图：['hist_humidity_pct', 'hist_yield_kg']\n- 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C18 [regression] 强度：weak\n以 yield_kg 为因变量的 ridge_1 回归：R²=0.265167（调整 R²=0.193476，CV RMSE=3.203248，n=46）；VIF 标记共线性：无；Cook 影响点 1 个；Breusch-Pagan p=0.25406037。\n- 方法：ridge_1 selected by 5-fold CV among OLS/ridge；理由：CV 在 OLS 与岭回归间选模，共线性时自动降级到岭回归；VIF/Cook/BP 诊断随结论交付。\n- 量级：weak fit；支撑图：['box_group', 'errorbar_group', 'heatmap_corr', 'residuals', 'trend_line']；背景图：['hist_yield_kg']\n- 溯源：事件序号 [21]；外部验证集或更贴合的函数形式（如对数变换）可改变 R² 档位。\n### C19 [classification] 强度：weak\nirrigation 分类（centroid，分层 5 折 CV）：平衡准确率 0.541667，准确率 0.541667（n=48，类别 ['drip', 'flood', 'sprinkler']）；最判别特征 brix。\n- 方法：stratified 5-fold CV among centroid/kNN/GNB；理由：分层 CV 保证每折类别比例；平衡准确率避免多数类掩盖少数类失败。\n- 量级：poor；支撑图：['box_group', 'errorbar_group', 'class_scatter']；背景图：无\n- 溯源：事件序号 [23]；独立测试集或更多少数类样本可改变可信档位。\n### C20 [time_trend] 强度：weak\nyield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051。\n- 方法：OLS trend on period means；理由：先按期聚合再拟合，避免逐行日期噪声主导趋势。\n- 量级：None；支撑图：['box_group', 'errorbar_group', 'heatmap_corr', 'residuals', 'trend_line']；背景图：['hist_yield_kg']\n- 溯源：事件序号 [25]；更长的时间跨度或季节调整可改变趋势结论。\n\n## 5. 图表与选型\n- hist_fertilizer_kg（histogram）：连续变量先看分布形状（偏态/双峰）再决定检验族；变量 ['fertilizer_kg']；文件 artifacts/charts/hist_fertilizer_kg.svg\n- hist_temp_c（histogram）：连续变量先看分布形状（偏态/双峰）再决定检验族；变量 ['temp_c']；文件 artifacts/charts/hist_temp_c.svg\n- hist_humidity_pct（histogram）：连续变量先看分布形状（偏态/双峰）再决定检验族；变量 ['humidity_pct']；文件 artifacts/charts/hist_humidity_pct.svg\n- hist_yield_kg（histogram）：连续变量先看分布形状（偏态/双峰）再决定检验族；变量 ['yield_kg']；文件 artifacts/charts/hist_yield_kg.svg\n- box_group（boxplot）：分组分布比较用箱线图呈现中位数/IQR/异常，不被均值误导；变量 ['yield_kg', 'irrigation']；文件 artifacts/charts/box_group.svg\n- errorbar_group（mean_ci_errorbar）：效应精度用均值±95%CI 误差棒，与组间检验同源；变量 ['yield_kg', 'irrigation']；文件 artifacts/charts/errorbar_group.svg\n- scatter_top_pair（scatter）：最强相关对用散点核查单调性与异常点影响；变量 ['temp_c', 'humidity_pct']；文件 artifacts/charts/scatter_top_pair.svg\n- heatmap_corr（correlation_heatmap）：多变量共线性块用热图一眼定位，与 VIF 诊断互证；变量 ['fertilizer_kg', 'temp_c', 'humidity_pct', 'yield_kg', 'brix']；文件 artifacts/charts/heatmap_corr.svg\n- residuals（residual_diagnostics）：残差图核查异方差与非线性，与 BP 检验互证；变量 ['yield_kg']；文件 artifacts/charts/residuals.svg\n- class_scatter（class_scatter）：前两判别特征的类别散点核查可分性；变量 ['brix', 'fertilizer_kg', 'irrigation']；文件 artifacts/charts/class_scatter.svg\n- trend_line（line）：时间趋势用折线呈现期均值，与趋势斜率同源；变量 ['yield_kg', 'harvest_date']；文件 artifacts/charts/trend_line.svg\n\n## 6. 敏感性与不确定性\n- 敏感性检查 4 项，稳健 3 项（排除 IQR 异常 / 中位数填补两种替代口径）。\n- 结论强度分布：{'moderate': 4, 'weak': 12, 'strong': 4}。规则：strong=校正后显著或 R²≥0.7/平衡准确率≥0.9；moderate=校正后显著但有独立性警告或中等模型；weak=仅原始显著或未检测到；not_computable=声明规则下不可算\n\n## 7. 异常、失败分支与限制\n- 无额外限制记录。\n\n## 8. 复现\n运行：`python3 /skills/weekly-skill/scripts/notebook_runner.py --auto --case /input/case.json --input-dir /input --out /app/output --work /app/work`\n事件日志（哈希链）在 work/events.jsonl；result.json 由 build 从 artifacts 投影组装，正文数字与 artifacts 同源。\n"
+    "markdown": "# 数据分析报告 — case zhouxi-greenhouse-sample（事件溯源分析笔记本）\n\n## 0. 任务问题逐条回答（直接答案）\n- **[answered] 清洗数据：处理缺失、重复与异常，账目可复核**\n  - 回答：清洗按声明规则执行：共 49 行入、48 行保留，排除 1 行（精确重复）；IQR 异常与字典范围违规只标记不删除，缺失值保留并在各分析步用完整案例。\n  - 证据：C01\n- **[answered] 比较三种 irrigation 的 yield_kg 是否有差异，给出效应量与不确定度**\n  - 回答：yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。两两事后比较（Holm 校正）显著对：drip vs sprinkler（p=3.318e-05，rank-biserial r=0.875）；drip vs flood（p=4.47e-06，rank-biserial r=1.0）；sprinkler vs flood（p=4.47e-06，Cohen d=2.261791）。差异大小以效应量与 CI 为准，不等同于因果效应。\n  - 证据：C05, C06, C07, C08, C09\n- **[answered] 分析 yield_kg 与 brix、fertilizer_kg 的相关性**\n  - 回答：yield_kg 与 brix：Spearman ρ=0.815742（95% CI [0.68848, 0.894271]，n=46），BH 校正后仍显著（q=0.0）。相关不等于因果。\n  - 证据：C10, C11, C12, C13, C14, C15, C16, C17\n- **[answered] 预测 yield_kg：建立回归模型并报告诊断**\n  - 回答：以 yield_kg 为因变量的 ridge_1 回归：R²=0.265167（调整 R²=0.193476，CV RMSE=3.203248，n=46）；最强标准化系数 humidity_pct：β=-0.64292（95% CI [-1.422924, 0.137083]，p=0.10361506，标准化 β=-0.588253）；VIF 最大 7.548（temp_c），>10 标记：无；Cook 影响点 1 个；Breusch-Pagan p=0.25406037。\n  - 证据：C18, report.md\n- **[answered] 按 harvest_date 分析 yield_kg 的时间趋势**\n  - 回答：yield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051，Spearman 趋势 ρ=0.142857（p=0.78717201）。\n  - 证据：C20\n- **[answered] 画出合适的图表并说明选型理由**\n  - 回答：已生成 13 张图（SVG+PNG 预览），选型理由见 chart_specs.json。\n  - 证据：charts:hist_fertilizer_kg,hist_temp_c,hist_humidity_pct, report.md\n- **[answered] 给出一份可放进组会材料的报告**\n  - 回答：报告 report.md 已生成，正文数字与 artifacts 同源。\n  - 证据：report.md\n\n## 1. 数据与口径\n- 表 `greenhouse`：来源 greenhouse.csv，编码 utf-8-sig，48 行（清洗后），列：plot_id, irrigation, fertilizer_kg, temp_c, humidity_pct, yield_kg, brix, harvest_date, cultivar\n- 主分析表（fact）：`greenhouse`；分组列：`irrigation`；回归因变量：`yield_kg`\n\n## 2. 清洗账目（守恒）\n- greenhouse：49 = 48 + 1；排除 {'DUP_EXACT': 1}；标记 3 条（异常/范围/缺失，只标记不静默删除）\n\n## 3. DAG 计划与执行（事件溯源）\n执行顺序：ingest → dictionary → align_join → clean → profile → describe → assumptions → group_tests → correlations → regression → classification → timeseries → charts → sensitivity → conclusions → coverage → report\n- `ingest`（导入与清单）：状态 passed；依赖 无；完成标准：全部输入文件入清单且至少一张表可解析；含恢复分支\n- `dictionary`（数据字典与字段角色）：状态 passed；依赖 ['ingest']；完成标准：字典条目与列角色已产出\n- `align_join`（字段对齐与跨表连接）：状态 passed；依赖 ['dictionary']；完成标准：连接账目（匹配/未匹配/重复键）已记录\n- `clean`（清洗与异常标记）：状态 passed；依赖 ['align_join']；完成标准：逐表守恒 rows_in=rows_cleaned+excluded\n- `profile`（数据剖析与独立性核查）：状态 passed；依赖 ['clean']；完成标准：每表画像与重复键警告已产出\n- `describe`（描述统计）：状态 passed；依赖 ['profile']；完成标准：每个测量列有描述统计\n- `assumptions`（统计前提核查）：状态 passed；依赖 ['describe']；完成标准：正态/方差/独立性/MDE 已测量\n- `group_tests`（组间比较）：状态 passed；依赖 ['assumptions']；完成标准：每对（分组×变量）有结论或 not_computable；含恢复分支\n- `correlations`（相关分析）：状态 passed；依赖 ['assumptions']；完成标准：每对变量有 Pearson/Spearman + BH q\n- `regression`（回归建模与诊断）：状态 passed；依赖 ['assumptions']；完成标准：CV 选模 + VIF/Cook/BP 诊断齐全；含恢复分支\n- `classification`（分类建模）：状态 passed；依赖 ['assumptions']；完成标准：有类别目标时分层 CV 结果齐全，否则 not_computable\n- `timeseries`（时间趋势）：状态 passed；依赖 ['describe']；完成标准：有日期列时趋势结论齐全，否则 not_computable\n- `charts`（可视化与图表选型）：状态 passed；依赖 ['group_tests', 'correlations', 'regression']；完成标准：每图有选型理由且 SVG 有效；含恢复分支\n- `sensitivity`（敏感性分析）：状态 passed；依赖 ['group_tests', 'regression']；完成标准：头条结论在替代口径下有稳健/脆弱判定\n- `conclusions`（结论合成与强度分级）：状态 passed；依赖 ['charts', 'sensitivity']；完成标准：每条结论有解读、强度档、支撑图与溯源\n- `coverage`（任务覆盖与逐条回答）：状态 passed；依赖 ['conclusions']；完成标准：每个任务问句有 answered/partial/not_computable 判定\n- `report`（报告生成）：状态 pending；依赖 ['coverage']；完成标准：报告数字与 artifacts 同源\n\n## 4. 结论（含解读与强度档）\n### C01 [cleaning] 强度：moderate\n清洗按声明规则执行：共 49 行入、48 行保留，排除 1 行（精确重复）；IQR 异常与字典范围违规只标记不删除，缺失值保留并在各分析步用完整案例。\n- 方法：DUP_EXACT removal + IQR/range flagging；理由：精确重复删除、异常标记保留，避免静默丢数据；守恒 rows_in = rows_cleaned + excluded 逐表成立。\n- 量级：None；支撑图：无；背景图：无\n- 溯源：事件序号 [9]；原始记录复核可改变描述性结论的细节。\n### C02 [descriptive] 强度：moderate\nfertilizer_kg：n=48，均值 98.90625（95% CI [93.957408, 103.855092]），中位数 96.95，SD 17.043242，IQR 异常 0 个（缺失 0）。\n- 方法：descriptive statistics；理由：分布形状（偏度/Jarque-Bera）决定后续检验族选择，见 assumptions；均值 CI 为 t 区间。\n- 量级：None；支撑图：['box_asked', 'heatmap_corr', 'class_scatter']；背景图：['hist_fertilizer_kg']\n- 溯源：事件序号 [13]；原始记录复核可改变描述性结论的细节。\n### C03 [descriptive] 强度：moderate\ntemp_c：n=48，均值 24.428125（95% CI [23.886391, 24.969859]），中位数 24.37，SD 1.86567，IQR 异常 0 个（缺失 0）。\n- 方法：descriptive statistics；理由：分布形状（偏度/Jarque-Bera）决定后续检验族选择，见 assumptions；均值 CI 为 t 区间。\n- 量级：None；支撑图：['scatter_top_pair', 'heatmap_corr']；背景图：['hist_temp_c']\n- 溯源：事件序号 [13]；原始记录复核可改变描述性结论的细节。\n### C04 [descriptive] 强度：moderate\nhumidity_pct：n=48，均值 55.950208（95% CI [55.02887, 56.871547]），中位数 55.825，SD 3.172983，IQR 异常 0 个（缺失 0）。\n- 方法：descriptive statistics；理由：分布形状（偏度/Jarque-Bera）决定后续检验族选择，见 assumptions；均值 CI 为 t 区间。\n- 量级：None；支撑图：['scatter_top_pair', 'heatmap_corr']；背景图：['hist_humidity_pct']\n- 溯源：事件序号 [13]；原始记录复核可改变描述性结论的细节。\n### C05 [group_comparison] 强度：weak\n未检测到 fertilizer_kg 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.02032）。两两事后比较经 Holm 校正后无显著对（整体检验与两两定位口径不同，均已披露）。这是“未检测到”，不是“无效应”的证明。\n- 方法：One-way ANOVA；理由：分布启发式通过，用单因素 ANOVA，并做两两事后比较（Holm 校正）定位差异对；方差齐性 Brown-Forsythe p=0.42192521。\n- 量级：small；支撑图：['box_asked', 'heatmap_corr', 'class_scatter']；背景图：['hist_fertilizer_kg']\n- 溯源：事件序号 [17]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C06 [group_comparison] 强度：weak\n未检测到 temp_c 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.000704）。两两事后比较经 Holm 校正后无显著对（整体检验与两两定位口径不同，均已披露）。这是“未检测到”，不是“无效应”的证明。\n- 方法：One-way ANOVA；理由：分布启发式通过，用单因素 ANOVA，并做两两事后比较（Holm 校正）定位差异对；方差齐性 Brown-Forsythe p=0.98110149。\n- 量级：negligible；支撑图：['scatter_top_pair', 'heatmap_corr']；背景图：['hist_temp_c']\n- 溯源：事件序号 [17]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C07 [group_comparison] 强度：weak\n未检测到 humidity_pct 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.003513）。两两事后比较经 Holm 校正后无显著对（整体检验与两两定位口径不同，均已披露）。这是“未检测到”，不是“无效应”的证明。\n- 方法：One-way ANOVA；理由：分布启发式通过，用单因素 ANOVA，并做两两事后比较（Holm 校正）定位差异对；方差齐性 Brown-Forsythe p=0.86098241。\n- 量级：negligible；支撑图：['scatter_top_pair', 'heatmap_corr']；背景图：['hist_humidity_pct']\n- 溯源：事件序号 [17]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C08 [group_comparison] 强度：strong\nyield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。两两事后比较（Holm 校正）显著对：drip vs sprinkler（p=3.318e-05，rank-biserial r=0.875）；drip vs flood（p=4.47e-06，rank-biserial r=1.0）；sprinkler vs flood（p=4.47e-06，Cohen d=2.261791）。差异大小以效应量与 CI 为准，不等同于因果效应。\n- 方法：Kruskal-Wallis；理由：分布启发式未通过，用 Kruskal-Wallis 秩检验，并做两两 Mann-Whitney 事后比较（Holm 校正）定位差异对；方差齐性 Brown-Forsythe p=0.43084719。\n- 量级：large；支撑图：['box_group', 'errorbar_group', 'scatter_asked_pair', 'heatmap_corr', 'residuals', 'trend_line']；背景图：['hist_yield_kg']\n- 溯源：事件序号 [17]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C09 [group_comparison] 强度：strong\nbrix 在 irrigation 各组间存在统计学差异（One-way ANOVA，Holm 校正 p=5e-08，eta-squared=0.551717）。两两事后比较（Holm 校正）显著对：drip vs flood（p=7.2e-07，Cohen d=2.382109）；sprinkler vs flood（p=3.434e-05，Cohen d=1.835915）。差异大小以效应量与 CI 为准，不等同于因果效应。\n- 方法：One-way ANOVA；理由：分布启发式通过，用单因素 ANOVA，并做两两事后比较（Holm 校正）定位差异对；方差齐性 Brown-Forsythe p=0.77304803。\n- 量级：large；支撑图：['scatter_asked_pair', 'heatmap_corr', 'class_scatter']；背景图：无\n- 溯源：事件序号 [17]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C10 [correlation] 强度：strong\nyield_kg 与 brix：Spearman ρ=0.815742（95% CI [0.68848, 0.894271]，n=46），BH 校正后仍显著（q=0.0）。相关不等于因果。\n- 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。\n- 量级：strong；支撑图：['box_group', 'errorbar_group', 'scatter_asked_pair', 'heatmap_corr', 'residuals', 'class_scatter', 'trend_line']；背景图：['hist_yield_kg']\n- 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C11 [correlation] 强度：weak\nfertilizer_kg 与 yield_kg：Spearman ρ=0.328604（95% CI [0.04234, 0.565009]，n=46），仅原始 p 显著、BH 校正后不显著（q=0.0858934）。相关不等于因果。\n- 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。\n- 量级：weak；支撑图：['box_group', 'errorbar_group', 'box_asked', 'scatter_asked_pair', 'heatmap_corr', 'residuals', 'class_scatter', 'trend_line']；背景图：['hist_fertilizer_kg', 'hist_yield_kg']\n- 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C12 [correlation] 强度：weak\nfertilizer_kg 与 brix：Spearman ρ=0.20607（95% CI [-0.082925, 0.463094]，n=48），未检测到显著相关（q=0.26660573）。相关不等于因果。\n- 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。\n- 量级：weak；支撑图：['box_asked', 'scatter_asked_pair', 'heatmap_corr', 'class_scatter']；背景图：['hist_fertilizer_kg']\n- 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C13 [correlation] 强度：strong\ntemp_c 与 humidity_pct：Spearman ρ=-0.938662（95% CI [-0.965336, -0.892584]，n=48），BH 校正后仍显著（q=0.0）。相关不等于因果。\n- 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。\n- 量级：strong；支撑图：['scatter_top_pair', 'heatmap_corr']；背景图：['hist_temp_c', 'hist_humidity_pct']\n- 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C14 [correlation] 强度：weak\nfertilizer_kg 与 temp_c：Spearman ρ=-0.264962（95% CI [-0.510656, 0.020739]，n=48），未检测到显著相关（q=0.17189598）。相关不等于因果。\n- 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。\n- 量级：weak；支撑图：['box_asked', 'scatter_top_pair', 'heatmap_corr', 'class_scatter']；背景图：['hist_fertilizer_kg', 'hist_temp_c']\n- 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C15 [correlation] 强度：weak\nfertilizer_kg 与 humidity_pct：Spearman ρ=0.214646（95% CI [-0.074007, 0.470114]，n=48），未检测到显著相关（q=0.26660573）。相关不等于因果。\n- 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。\n- 量级：weak；支撑图：['box_asked', 'scatter_top_pair', 'heatmap_corr', 'class_scatter']；背景图：['hist_fertilizer_kg', 'hist_humidity_pct']\n- 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C16 [correlation] 强度：weak\ntemp_c 与 yield_kg：Spearman ρ=0.133091（95% CI [-0.163531, 0.407644]，n=46），未检测到显著相关（q=0.49927029）。相关不等于因果。\n- 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。\n- 量级：negligible；支撑图：['box_group', 'errorbar_group', 'scatter_top_pair', 'scatter_asked_pair', 'heatmap_corr', 'residuals', 'trend_line']；背景图：['hist_temp_c', 'hist_yield_kg']\n- 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C17 [correlation] 强度：weak\nhumidity_pct 与 yield_kg：Spearman ρ=-0.12724（95% CI [-0.402669, 0.169318]，n=46），未检测到显著相关（q=0.49927029）。相关不等于因果。\n- 方法：Spearman (BH-adjusted family)；理由：秩相关对单调非线性与异常值更稳健；全对族用 BH 控制假发现。\n- 量级：negligible；支撑图：['box_group', 'errorbar_group', 'scatter_top_pair', 'scatter_asked_pair', 'heatmap_corr', 'residuals', 'trend_line']；背景图：['hist_humidity_pct', 'hist_yield_kg']\n- 溯源：事件序号 [19]；更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。\n### C18 [regression] 强度：weak\n以 yield_kg 为因变量的 ridge_1 回归：R²=0.265167（调整 R²=0.193476，CV RMSE=3.203248，n=46）；最强标准化系数 humidity_pct：β=-0.64292（95% CI [-1.422924, 0.137083]，p=0.10361506，标准化 β=-0.588253）；VIF 最大 7.548（temp_c），>10 标记：无；Cook 影响点 1 个；Breusch-Pagan p=0.25406037。\n- 方法：ridge_1 selected by 5-fold CV among OLS/ridge；理由：CV 在 OLS 与岭回归间选模，共线性时自动降级到岭回归；VIF/Cook/BP 诊断随结论交付。\n- 量级：weak fit；支撑图：['box_group', 'errorbar_group', 'scatter_asked_pair', 'heatmap_corr', 'residuals', 'trend_line']；背景图：['hist_yield_kg']\n- 溯源：事件序号 [21]；外部验证集或更贴合的函数形式（如对数变换）可改变 R² 档位。\n### C19 [classification] 强度：weak\nirrigation 分类（centroid，分层 5 折 CV）：平衡准确率 0.541667，准确率 0.541667（n=48，类别 ['drip', 'flood', 'sprinkler']）；最判别特征 brix。\n- 方法：stratified 5-fold CV among centroid/kNN/GNB；理由：分层 CV 保证每折类别比例；平衡准确率避免多数类掩盖少数类失败。\n- 量级：poor；支撑图：['box_group', 'errorbar_group', 'box_asked', 'class_scatter']；背景图：无\n- 溯源：事件序号 [23]；独立测试集或更多少数类样本可改变可信档位。\n### C20 [time_trend] 强度：weak\nyield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051，Spearman 趋势 ρ=0.142857（p=0.78717201）。\n- 方法：OLS trend on period means + Spearman monotonic check；理由：先按期聚合再拟合，避免逐行日期噪声主导趋势；秩相关佐证单调性。\n- 量级：None；支撑图：['box_group', 'errorbar_group', 'scatter_asked_pair', 'heatmap_corr', 'residuals', 'trend_line']；背景图：['hist_yield_kg']\n- 溯源：事件序号 [25]；更长的时间跨度或季节调整可改变趋势结论。\n\n## 5. 图表与选型\n- hist_fertilizer_kg（histogram）：连续变量先看分布形状（偏态/双峰）再决定检验族；变量 ['fertilizer_kg']；文件 artifacts/charts/hist_fertilizer_kg.svg\n- hist_temp_c（histogram）：连续变量先看分布形状（偏态/双峰）再决定检验族；变量 ['temp_c']；文件 artifacts/charts/hist_temp_c.svg\n- hist_humidity_pct（histogram）：连续变量先看分布形状（偏态/双峰）再决定检验族；变量 ['humidity_pct']；文件 artifacts/charts/hist_humidity_pct.svg\n- hist_yield_kg（histogram）：连续变量先看分布形状（偏态/双峰）再决定检验族；变量 ['yield_kg']；文件 artifacts/charts/hist_yield_kg.svg\n- box_group（boxplot）：分组分布比较用箱线图呈现中位数/IQR/异常，不被均值误导；变量 ['yield_kg', 'irrigation']；文件 artifacts/charts/box_group.svg\n- errorbar_group（mean_ci_errorbar）：效应精度用均值±95%CI 误差棒，与组间检验同源；变量 ['yield_kg', 'irrigation']；文件 artifacts/charts/errorbar_group.svg\n- box_asked（boxplot）：任务点名的分组比较变量单独出箱线图，与组间检验结论同源；变量 ['fertilizer_kg', 'irrigation']；文件 artifacts/charts/box_asked.svg\n- scatter_top_pair（scatter）：最强相关对用散点核查单调性与异常点影响；变量 ['temp_c', 'humidity_pct']；文件 artifacts/charts/scatter_top_pair.svg\n- scatter_asked_pair（scatter）：任务点名的相关对单独出散点图，直接回应问句而非只画最强对；变量 ['yield_kg', 'brix']；文件 artifacts/charts/scatter_asked_pair.svg\n- heatmap_corr（correlation_heatmap）：多变量共线性块用热图一眼定位，与 VIF 诊断互证（数值复用 correlations 产物）；变量 ['fertilizer_kg', 'temp_c', 'humidity_pct', 'yield_kg', 'brix']；文件 artifacts/charts/heatmap_corr.svg\n- residuals（residual_diagnostics）：残差图核查异方差与非线性，与 BP 检验互证；变量 ['yield_kg']；文件 artifacts/charts/residuals.svg\n- class_scatter（class_scatter）：前两判别特征的类别散点核查可分性；变量 ['brix', 'fertilizer_kg', 'irrigation']；文件 artifacts/charts/class_scatter.svg\n- trend_line（line）：时间趋势用折线呈现期均值，与趋势斜率同源；变量 ['yield_kg', 'harvest_date']；文件 artifacts/charts/trend_line.svg\n\n## 6. 敏感性与不确定性\n- 敏感性检查 5 项，稳健 4 项（排除 IQR 异常 / 中位数填补两种替代口径）。\n- 结论强度分布：{'moderate': 4, 'weak': 12, 'strong': 4}。规则：strong=校正后显著或 R²≥0.7/平衡准确率≥0.9；moderate=校正后显著但有独立性警告或中等模型；weak=仅原始显著或未检测到；not_computable=声明规则下不可算\n\n## 7. 异常、失败分支与限制\n- 无额外限制记录。\n\n## 8. 复现\n运行：`python3 /skills/weekly-skill/scripts/notebook_runner.py --auto --case /input/case.json --input-dir /input --out /app/output --work /app/work`\n事件日志（哈希链）在 work/events.jsonl；result.json 由 build 从 artifacts 投影组装，正文数字与 artifacts 同源。\n"
   },
   "quality_checks": {
     "cleaning_conservation": {
@@ -1147,10 +1529,18 @@
           "base_r2": 0.265167,
           "variant_r2": 0.181858,
           "robust": true
+        },
+        {
+          "check": "correlation temp_c~humidity_pct",
+          "policy": "exclude_iqr",
+          "base_rho": -0.938662,
+          "variant_rho": -0.938768,
+          "variant_p": 0.0,
+          "robust": true
         }
       ],
-      "robust_count": 3,
-      "total_checks": 4
+      "robust_count": 4,
+      "total_checks": 5
     },
     "independence_warnings": []
   },
@@ -1195,7 +1585,7 @@
   ],
   "methods": {
     "pipeline": "event-sourced DAG notebook",
-    "version": "zhouxi-event-notebook-1.1",
+    "version": "zhouxi-event-notebook-1.2",
     "rules": [
       "精确重复删除(DUP_EXACT)",
       "IQR/范围异常只标记保留",
@@ -1204,7 +1594,18 @@
       "回归 OLS/岭 CV 选模 + VIF/Cook/BP 诊断",
       "分类分层 5 折 CV",
       "失败步自动走恢复分支并记事件"
-    ]
+    ],
+    "code": {
+      "entrypoint": "scripts/notebook_runner.py",
+      "modules": {
+        "scripts/stats_core.py": "统计实现（检验/回归/分类/校正）",
+        "scripts/report_builder.py": "图表代码（SVG+PNG 渲染与选型）",
+        "scripts/dag_engine.py": "DAG 编排与恢复语义",
+        "scripts/event_store.py": "哈希链事件存储"
+      },
+      "reproduction_command": "python3 /skills/weekly-skill/scripts/notebook_runner.py --auto --case /input/case.json --input-dir /input --out /app/output --work /app/work",
+      "note": "全部数字由该脚本对 /input 原始数据计算，报告数字与 artifacts 同源；重跑同一命令即复现"
+    }
   },
   "conclusions": [
     {
@@ -1244,18 +1645,22 @@
     {
       "id": "C02",
       "kind": "descriptive",
-      "claim": "fertilizer_kg：n=48，均值 98.90625，中位数 96.95，SD 17.043242，IQR 异常 0 个（缺失 0）。",
+      "claim": "fertilizer_kg：n=48，均值 98.90625（95% CI [93.957408, 103.855092]），中位数 96.95，SD 17.043242，IQR 异常 0 个（缺失 0）。",
       "numbers": {
         "column": "fertilizer_kg",
         "n": 48,
         "mean": 98.90625,
+        "mean_ci95": [
+          93.957408,
+          103.855092
+        ],
         "median": 96.95,
         "sd": 17.043242,
         "n_iqr_outliers": 0,
         "n_missing": 0
       },
       "method": "descriptive statistics",
-      "method_rationale": "分布形状（偏度/Jarque-Bera）决定后续检验族选择，见 assumptions。",
+      "method_rationale": "分布形状（偏度/Jarque-Bera）决定后续检验族选择，见 assumptions；均值 CI 为 t 区间。",
       "traceability": {
         "event_seqs": [
           13
@@ -1272,10 +1677,11 @@
       "what_would_change": "原始记录复核可改变描述性结论的细节。",
       "interpretation": {
         "magnitude_band": null,
-        "direct_answer": "fertilizer_kg：n=48，均值 98.90625，中位数 96.95，SD 17.043242，IQR 异常 0 个（缺失 0）。",
+        "direct_answer": "fertilizer_kg：n=48，均值 98.90625（95% CI [93.957408, 103.855092]），中位数 96.95，SD 17.043242，IQR 异常 0 个（缺失 0）。",
         "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
       },
       "supporting_charts": [
+        "box_asked",
         "heatmap_corr",
         "class_scatter"
       ],
@@ -1286,18 +1692,22 @@
     {
       "id": "C03",
       "kind": "descriptive",
-      "claim": "temp_c：n=48，均值 24.428125，中位数 24.37，SD 1.86567，IQR 异常 0 个（缺失 0）。",
+      "claim": "temp_c：n=48，均值 24.428125（95% CI [23.886391, 24.969859]），中位数 24.37，SD 1.86567，IQR 异常 0 个（缺失 0）。",
       "numbers": {
         "column": "temp_c",
         "n": 48,
         "mean": 24.428125,
+        "mean_ci95": [
+          23.886391,
+          24.969859
+        ],
         "median": 24.37,
         "sd": 1.86567,
         "n_iqr_outliers": 0,
         "n_missing": 0
       },
       "method": "descriptive statistics",
-      "method_rationale": "分布形状（偏度/Jarque-Bera）决定后续检验族选择，见 assumptions。",
+      "method_rationale": "分布形状（偏度/Jarque-Bera）决定后续检验族选择，见 assumptions；均值 CI 为 t 区间。",
       "traceability": {
         "event_seqs": [
           13
@@ -1314,7 +1724,7 @@
       "what_would_change": "原始记录复核可改变描述性结论的细节。",
       "interpretation": {
         "magnitude_band": null,
-        "direct_answer": "temp_c：n=48，均值 24.428125，中位数 24.37，SD 1.86567，IQR 异常 0 个（缺失 0）。",
+        "direct_answer": "temp_c：n=48，均值 24.428125（95% CI [23.886391, 24.969859]），中位数 24.37，SD 1.86567，IQR 异常 0 个（缺失 0）。",
         "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
       },
       "supporting_charts": [
@@ -1328,18 +1738,22 @@
     {
       "id": "C04",
       "kind": "descriptive",
-      "claim": "humidity_pct：n=48，均值 55.950208，中位数 55.825，SD 3.172983，IQR 异常 0 个（缺失 0）。",
+      "claim": "humidity_pct：n=48，均值 55.950208（95% CI [55.02887, 56.871547]），中位数 55.825，SD 3.172983，IQR 异常 0 个（缺失 0）。",
       "numbers": {
         "column": "humidity_pct",
         "n": 48,
         "mean": 55.950208,
+        "mean_ci95": [
+          55.02887,
+          56.871547
+        ],
         "median": 55.825,
         "sd": 3.172983,
         "n_iqr_outliers": 0,
         "n_missing": 0
       },
       "method": "descriptive statistics",
-      "method_rationale": "分布形状（偏度/Jarque-Bera）决定后续检验族选择，见 assumptions。",
+      "method_rationale": "分布形状（偏度/Jarque-Bera）决定后续检验族选择，见 assumptions；均值 CI 为 t 区间。",
       "traceability": {
         "event_seqs": [
           13
@@ -1356,7 +1770,7 @@
       "what_would_change": "原始记录复核可改变描述性结论的细节。",
       "interpretation": {
         "magnitude_band": null,
-        "direct_answer": "humidity_pct：n=48，均值 55.950208，中位数 55.825，SD 3.172983，IQR 异常 0 个（缺失 0）。",
+        "direct_answer": "humidity_pct：n=48，均值 55.950208（95% CI [55.02887, 56.871547]），中位数 55.825，SD 3.172983，IQR 异常 0 个（缺失 0）。",
         "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
       },
       "supporting_charts": [
@@ -1370,7 +1784,7 @@
     {
       "id": "C05",
       "kind": "group_comparison",
-      "claim": "未检测到 fertilizer_kg 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.02032）。这是“未检测到”，不是“无效应”的证明。",
+      "claim": "未检测到 fertilizer_kg 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.02032）。两两事后比较经 Holm 校正后无显著对（整体检验与两两定位口径不同，均已披露）。这是“未检测到”，不是“无效应”的证明。",
       "numbers": {
         "variable": "fertilizer_kg",
         "grouping": "irrigation",
@@ -1385,23 +1799,30 @@
           "drip": {
             "n": 16,
             "mean": 101.4375,
-            "median": 97.65
+            "median": 97.65,
+            "skewness": -0.001819,
+            "normality_heuristic_ok": true
           },
           "sprinkler": {
             "n": 16,
             "mean": 99.60625,
-            "median": 96.95
+            "median": 96.95,
+            "skewness": -0.018197,
+            "normality_heuristic_ok": true
           },
           "flood": {
             "n": 16,
             "mean": 95.675,
-            "median": 84.2
+            "median": 84.2,
+            "skewness": 0.423248,
+            "normality_heuristic_ok": true
           }
         },
+        "pairwise_significant": [],
         "significant_holm": false
       },
       "method": "One-way ANOVA",
-      "method_rationale": "分布启发式通过，用单因素 ANOVA；方差齐性 Brown-Forsythe p=0.42192521。",
+      "method_rationale": "分布启发式通过，用单因素 ANOVA，并做两两事后比较（Holm 校正）定位差异对；方差齐性 Brown-Forsythe p=0.42192521。",
       "traceability": {
         "event_seqs": [
           17
@@ -1420,10 +1841,11 @@
       "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。",
       "interpretation": {
         "magnitude_band": "small",
-        "direct_answer": "未检测到 fertilizer_kg 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.02032）。这是“未检测到”，不是“无效应”的证明。",
+        "direct_answer": "未检测到 fertilizer_kg 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.02032）。两两事后比较经 Holm 校正后无显著对（整体检验与两两定位口径不同，均已披露）。这是“未检测到”，不是“无效应”的证明。",
         "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
       },
       "supporting_charts": [
+        "box_asked",
         "heatmap_corr",
         "class_scatter"
       ],
@@ -1434,7 +1856,7 @@
     {
       "id": "C06",
       "kind": "group_comparison",
-      "claim": "未检测到 temp_c 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.000704）。这是“未检测到”，不是“无效应”的证明。",
+      "claim": "未检测到 temp_c 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.000704）。两两事后比较经 Holm 校正后无显著对（整体检验与两两定位口径不同，均已披露）。这是“未检测到”，不是“无效应”的证明。",
       "numbers": {
         "variable": "temp_c",
         "grouping": "irrigation",
@@ -1449,23 +1871,30 @@
           "drip": {
             "n": 16,
             "mean": 24.368125,
-            "median": 24.405
+            "median": 24.405,
+            "skewness": -0.232974,
+            "normality_heuristic_ok": true
           },
           "sprinkler": {
             "n": 16,
             "mean": 24.488125,
-            "median": 24.525
+            "median": 24.525,
+            "skewness": -0.06775,
+            "normality_heuristic_ok": true
           },
           "flood": {
             "n": 16,
             "mean": 24.428125,
-            "median": 24.37
+            "median": 24.37,
+            "skewness": -0.019587,
+            "normality_heuristic_ok": true
           }
         },
+        "pairwise_significant": [],
         "significant_holm": false
       },
       "method": "One-way ANOVA",
-      "method_rationale": "分布启发式通过，用单因素 ANOVA；方差齐性 Brown-Forsythe p=0.98110149。",
+      "method_rationale": "分布启发式通过，用单因素 ANOVA，并做两两事后比较（Holm 校正）定位差异对；方差齐性 Brown-Forsythe p=0.98110149。",
       "traceability": {
         "event_seqs": [
           17
@@ -1484,7 +1913,7 @@
       "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。",
       "interpretation": {
         "magnitude_band": "negligible",
-        "direct_answer": "未检测到 temp_c 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.000704）。这是“未检测到”，不是“无效应”的证明。",
+        "direct_answer": "未检测到 temp_c 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.000704）。两两事后比较经 Holm 校正后无显著对（整体检验与两两定位口径不同，均已披露）。这是“未检测到”，不是“无效应”的证明。",
         "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
       },
       "supporting_charts": [
@@ -1498,7 +1927,7 @@
     {
       "id": "C07",
       "kind": "group_comparison",
-      "claim": "未检测到 humidity_pct 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.003513）。这是“未检测到”，不是“无效应”的证明。",
+      "claim": "未检测到 humidity_pct 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.003513）。两两事后比较经 Holm 校正后无显著对（整体检验与两两定位口径不同，均已披露）。这是“未检测到”，不是“无效应”的证明。",
       "numbers": {
         "variable": "humidity_pct",
         "grouping": "irrigation",
@@ -1513,23 +1942,30 @@
           "drip": {
             "n": 16,
             "mean": 55.893125,
-            "median": 55.815
+            "median": 55.815,
+            "skewness": 0.636021,
+            "normality_heuristic_ok": true
           },
           "sprinkler": {
             "n": 16,
             "mean": 56.20125,
-            "median": 55.875
+            "median": 55.875,
+            "skewness": 0.686182,
+            "normality_heuristic_ok": true
           },
           "flood": {
             "n": 16,
             "mean": 55.75625,
-            "median": 56.03
+            "median": 56.03,
+            "skewness": 0.070221,
+            "normality_heuristic_ok": true
           }
         },
+        "pairwise_significant": [],
         "significant_holm": false
       },
       "method": "One-way ANOVA",
-      "method_rationale": "分布启发式通过，用单因素 ANOVA；方差齐性 Brown-Forsythe p=0.86098241。",
+      "method_rationale": "分布启发式通过，用单因素 ANOVA，并做两两事后比较（Holm 校正）定位差异对；方差齐性 Brown-Forsythe p=0.86098241。",
       "traceability": {
         "event_seqs": [
           17
@@ -1548,7 +1984,7 @@
       "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。",
       "interpretation": {
         "magnitude_band": "negligible",
-        "direct_answer": "未检测到 humidity_pct 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.003513）。这是“未检测到”，不是“无效应”的证明。",
+        "direct_answer": "未检测到 humidity_pct 在 irrigation 各组间的统计学差异（One-way ANOVA，Holm 校正 p=1.0，eta-squared=0.003513）。两两事后比较经 Holm 校正后无显著对（整体检验与两两定位口径不同，均已披露）。这是“未检测到”，不是“无效应”的证明。",
         "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
       },
       "supporting_charts": [
@@ -1562,7 +1998,7 @@
     {
       "id": "C08",
       "kind": "group_comparison",
-      "claim": "yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。差异大小以效应量与 CI 为准，不等同于因果效应。",
+      "claim": "yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。两两事后比较（Holm 校正）显著对：drip vs sprinkler（p=3.318e-05，rank-biserial r=0.875）；drip vs flood（p=4.47e-06，rank-biserial r=1.0）；sprinkler vs flood（p=4.47e-06，Cohen d=2.261791）。差异大小以效应量与 CI 为准，不等同于因果效应。",
       "numbers": {
         "variable": "yield_kg",
         "grouping": "irrigation",
@@ -1577,23 +2013,49 @@
           "drip": {
             "n": 16,
             "mean": 9.515,
-            "median": 8.43
+            "median": 8.43,
+            "skewness": 3.564318,
+            "normality_heuristic_ok": false
           },
           "sprinkler": {
             "n": 15,
             "mean": 6.992,
-            "median": 6.89
+            "median": 6.89,
+            "skewness": 0.265898,
+            "normality_heuristic_ok": true
           },
           "flood": {
             "n": 15,
             "mean": 5.701333,
-            "median": 5.71
+            "median": 5.71,
+            "skewness": 0.403982,
+            "normality_heuristic_ok": true
           }
         },
+        "pairwise_significant": [
+          {
+            "a": "drip",
+            "b": "sprinkler",
+            "p_holm": 3.318e-05,
+            "effect_size": 0.875
+          },
+          {
+            "a": "drip",
+            "b": "flood",
+            "p_holm": 4.47e-06,
+            "effect_size": 1.0
+          },
+          {
+            "a": "sprinkler",
+            "b": "flood",
+            "p_holm": 4.47e-06,
+            "effect_size": 2.261791
+          }
+        ],
         "significant_holm": true
       },
       "method": "Kruskal-Wallis",
-      "method_rationale": "分布启发式未通过，用 Kruskal-Wallis 秩检验；方差齐性 Brown-Forsythe p=0.43084719。",
+      "method_rationale": "分布启发式未通过，用 Kruskal-Wallis 秩检验，并做两两 Mann-Whitney 事后比较（Holm 校正）定位差异对；方差齐性 Brown-Forsythe p=0.43084719。",
       "traceability": {
         "event_seqs": [
           17
@@ -1612,12 +2074,13 @@
       "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。",
       "interpretation": {
         "magnitude_band": "large",
-        "direct_answer": "yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。差异大小以效应量与 CI 为准，不等同于因果效应。",
+        "direct_answer": "yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。两两事后比较（Holm 校正）显著对：drip vs sprinkler（p=3.318e-05，rank-biserial r=0.875）；drip vs flood（p=4.47e-06，rank-biserial r=1.0）；sprinkler vs flood（p=4.47e-06，Cohen d=2.261791）。差异大小以效应量与 CI 为准，不等同于因果效应。",
         "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
       },
       "supporting_charts": [
         "box_group",
         "errorbar_group",
+        "scatter_asked_pair",
         "heatmap_corr",
         "residuals",
         "trend_line"
@@ -1629,7 +2092,7 @@
     {
       "id": "C09",
       "kind": "group_comparison",
-      "claim": "brix 在 irrigation 各组间存在统计学差异（One-way ANOVA，Holm 校正 p=5e-08，eta-squared=0.551717）。差异大小以效应量与 CI 为准，不等同于因果效应。",
+      "claim": "brix 在 irrigation 各组间存在统计学差异（One-way ANOVA，Holm 校正 p=5e-08，eta-squared=0.551717）。两两事后比较（Holm 校正）显著对：drip vs flood（p=7.2e-07，Cohen d=2.382109）；sprinkler vs flood（p=3.434e-05，Cohen d=1.835915）。差异大小以效应量与 CI 为准，不等同于因果效应。",
       "numbers": {
         "variable": "brix",
         "grouping": "irrigation",
@@ -1644,23 +2107,43 @@
           "drip": {
             "n": 16,
             "mean": 4.739375,
-            "median": 4.77
+            "median": 4.77,
+            "skewness": -0.271045,
+            "normality_heuristic_ok": true
           },
           "sprinkler": {
             "n": 16,
             "mean": 4.588125,
-            "median": 4.62
+            "median": 4.62,
+            "skewness": -0.228241,
+            "normality_heuristic_ok": true
           },
           "flood": {
             "n": 16,
             "mean": 4.130625,
-            "median": 4.075
+            "median": 4.075,
+            "skewness": 0.850396,
+            "normality_heuristic_ok": true
           }
         },
+        "pairwise_significant": [
+          {
+            "a": "drip",
+            "b": "flood",
+            "p_holm": 7.2e-07,
+            "effect_size": 2.382109
+          },
+          {
+            "a": "sprinkler",
+            "b": "flood",
+            "p_holm": 3.434e-05,
+            "effect_size": 1.835915
+          }
+        ],
         "significant_holm": true
       },
       "method": "One-way ANOVA",
-      "method_rationale": "分布启发式通过，用单因素 ANOVA；方差齐性 Brown-Forsythe p=0.77304803。",
+      "method_rationale": "分布启发式通过，用单因素 ANOVA，并做两两事后比较（Holm 校正）定位差异对；方差齐性 Brown-Forsythe p=0.77304803。",
       "traceability": {
         "event_seqs": [
           17
@@ -1679,10 +2162,11 @@
       "what_would_change": "更大样本或独立重复测量可把 weak 结论升级；校正后不显著的结论需要预注册假设的独立验证。",
       "interpretation": {
         "magnitude_band": "large",
-        "direct_answer": "brix 在 irrigation 各组间存在统计学差异（One-way ANOVA，Holm 校正 p=5e-08，eta-squared=0.551717）。差异大小以效应量与 CI 为准，不等同于因果效应。",
+        "direct_answer": "brix 在 irrigation 各组间存在统计学差异（One-way ANOVA，Holm 校正 p=5e-08，eta-squared=0.551717）。两两事后比较（Holm 校正）显著对：drip vs flood（p=7.2e-07，Cohen d=2.382109）；sprinkler vs flood（p=3.434e-05，Cohen d=1.835915）。差异大小以效应量与 CI 为准，不等同于因果效应。",
         "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
       },
       "supporting_charts": [
+        "scatter_asked_pair",
         "heatmap_corr",
         "class_scatter"
       ],
@@ -1732,6 +2216,7 @@
       "supporting_charts": [
         "box_group",
         "errorbar_group",
+        "scatter_asked_pair",
         "heatmap_corr",
         "residuals",
         "class_scatter",
@@ -1785,6 +2270,8 @@
       "supporting_charts": [
         "box_group",
         "errorbar_group",
+        "box_asked",
+        "scatter_asked_pair",
         "heatmap_corr",
         "residuals",
         "class_scatter",
@@ -1837,6 +2324,8 @@
         "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
       },
       "supporting_charts": [
+        "box_asked",
+        "scatter_asked_pair",
         "heatmap_corr",
         "class_scatter"
       ],
@@ -1936,6 +2425,7 @@
         "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
       },
       "supporting_charts": [
+        "box_asked",
         "scatter_top_pair",
         "heatmap_corr",
         "class_scatter"
@@ -1987,6 +2477,7 @@
         "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
       },
       "supporting_charts": [
+        "box_asked",
         "scatter_top_pair",
         "heatmap_corr",
         "class_scatter"
@@ -2041,6 +2532,7 @@
         "box_group",
         "errorbar_group",
         "scatter_top_pair",
+        "scatter_asked_pair",
         "heatmap_corr",
         "residuals",
         "trend_line"
@@ -2095,6 +2587,7 @@
         "box_group",
         "errorbar_group",
         "scatter_top_pair",
+        "scatter_asked_pair",
         "heatmap_corr",
         "residuals",
         "trend_line"
@@ -2107,7 +2600,7 @@
     {
       "id": "C18",
       "kind": "regression",
-      "claim": "以 yield_kg 为因变量的 ridge_1 回归：R²=0.265167（调整 R²=0.193476，CV RMSE=3.203248，n=46）；VIF 标记共线性：无；Cook 影响点 1 个；Breusch-Pagan p=0.25406037。",
+      "claim": "以 yield_kg 为因变量的 ridge_1 回归：R²=0.265167（调整 R²=0.193476，CV RMSE=3.203248，n=46）；最强标准化系数 humidity_pct：β=-0.64292（95% CI [-1.422924, 0.137083]，p=0.10361506，标准化 β=-0.588253）；VIF 最大 7.548（temp_c），>10 标记：无；Cook 影响点 1 个；Breusch-Pagan p=0.25406037。",
       "numbers": {
         "target": "yield_kg",
         "model": "ridge_1",
@@ -2120,6 +2613,11 @@
             "predictor": "fertilizer_kg",
             "coef": 0.037886,
             "se": 0.027573,
+            "ci95": [
+              -0.017799,
+              0.093571
+            ],
+            "std_coef": 0.19195,
             "t": 1.37403,
             "p_value": 0.17689804
           },
@@ -2127,6 +2625,11 @@
             "predictor": "brix",
             "coef": 3.466653,
             "se": 1.251564,
+            "ci95": [
+              0.939069,
+              5.994238
+            ],
+            "std_coef": 0.35737,
             "t": 2.769857,
             "p_value": 0.00838715
           },
@@ -2134,6 +2637,11 @@
             "predictor": "temp_c",
             "coef": -0.896554,
             "se": 0.653071,
+            "ci95": [
+              -2.215458,
+              0.422351
+            ],
+            "std_coef": -0.486981,
             "t": -1.372826,
             "p_value": 0.17726908
           },
@@ -2141,6 +2649,11 @@
             "predictor": "humidity_pct",
             "coef": -0.64292,
             "se": 0.386228,
+            "ci95": [
+              -1.422924,
+              0.137083
+            ],
+            "std_coef": -0.588253,
             "t": -1.664614,
             "p_value": 0.10361506
           }
@@ -2172,12 +2685,13 @@
       "what_would_change": "外部验证集或更贴合的函数形式（如对数变换）可改变 R² 档位。",
       "interpretation": {
         "magnitude_band": "weak fit",
-        "direct_answer": "以 yield_kg 为因变量的 ridge_1 回归：R²=0.265167（调整 R²=0.193476，CV RMSE=3.203248，n=46）；VIF 标记共线性：无；Cook 影响点 1 个；Breusch-Pagan p=0.25406037。",
+        "direct_answer": "以 yield_kg 为因变量的 ridge_1 回归：R²=0.265167（调整 R²=0.193476，CV RMSE=3.203248，n=46）；最强标准化系数 humidity_pct：β=-0.64292（95% CI [-1.422924, 0.137083]，p=0.10361506，标准化 β=-0.588253）；VIF 最大 7.548（temp_c），>10 标记：无；Cook 影响点 1 个；Breusch-Pagan p=0.25406037。",
         "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
       },
       "supporting_charts": [
         "box_group",
         "errorbar_group",
+        "scatter_asked_pair",
         "heatmap_corr",
         "residuals",
         "trend_line"
@@ -2244,6 +2758,7 @@
       "supporting_charts": [
         "box_group",
         "errorbar_group",
+        "box_asked",
         "class_scatter"
       ],
       "context_charts": []
@@ -2251,12 +2766,14 @@
     {
       "id": "C20",
       "kind": "time_trend",
-      "claim": "yield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051。",
+      "claim": "yield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051，Spearman 趋势 ρ=0.142857（p=0.78717201）。",
       "numbers": {
         "value_column": "yield_kg",
         "date_column": "harvest_date",
         "slope_per_period": 0.090087,
         "trend_r2": 0.022051,
+        "spearman_rho": 0.142857,
+        "spearman_p": 0.78717201,
         "periods": [
           "2026-03",
           "2026-04",
@@ -2266,8 +2783,8 @@
           "2026-08"
         ]
       },
-      "method": "OLS trend on period means",
-      "method_rationale": "先按期聚合再拟合，避免逐行日期噪声主导趋势。",
+      "method": "OLS trend on period means + Spearman monotonic check",
+      "method_rationale": "先按期聚合再拟合，避免逐行日期噪声主导趋势；秩相关佐证单调性。",
       "traceability": {
         "event_seqs": [
           25
@@ -2284,12 +2801,13 @@
       "what_would_change": "更长的时间跨度或季节调整可改变趋势结论。",
       "interpretation": {
         "magnitude_band": null,
-        "direct_answer": "yield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051。",
+        "direct_answer": "yield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051，Spearman 趋势 ρ=0.142857（p=0.78717201）。",
         "note": "量级档为声明约定（Cohen/eta²/|ρ|/R²/平衡准确率切点），实际重要性须结合领域语境与原始单位。"
       },
       "supporting_charts": [
         "box_group",
         "errorbar_group",
+        "scatter_asked_pair",
         "heatmap_corr",
         "residuals",
         "trend_line"
@@ -2524,7 +3042,7 @@
         "status": "passed",
         "has_recovery_branch": true,
         "detail": {
-          "charts": 11,
+          "charts": 13,
           "chart_ids": [
             "hist_fertilizer_kg",
             "hist_temp_c",
@@ -2532,7 +3050,9 @@
             "hist_yield_kg",
             "box_group",
             "errorbar_group",
+            "box_asked",
             "scatter_top_pair",
+            "scatter_asked_pair",
             "heatmap_corr",
             "residuals",
             "class_scatter",
@@ -2550,8 +3070,8 @@
         "status": "passed",
         "has_recovery_branch": false,
         "detail": {
-          "checks": 4,
-          "robust": 3
+          "checks": 5,
+          "robust": 4
         }
       },
       "conclusions": {
@@ -2581,10 +3101,10 @@
         "status": "passed",
         "has_recovery_branch": false,
         "detail": {
-          "asks": 8,
+          "asks": 7,
           "answered": 7,
           "partial": 0,
-          "not_computable": 1
+          "not_computable": 0
         }
       },
       "report": {
@@ -2596,7 +3116,7 @@
         "status": "passed",
         "has_recovery_branch": false,
         "detail": {
-          "report_chars": 12297,
+          "report_chars": 13908,
           "sections": 9
         }
       }
@@ -2611,7 +3131,7 @@
   "event_log": {
     "events_file": "work/events.jsonl",
     "n_events": 36,
-    "head_hash": "93aea3dba641fa51b454e713d6197ad551f9d1026929b521fb24d13db19391c1",
+    "head_hash": "3ea86565f2ed2fc9befaa4b3d8605f50b4c6ec2b2a3fe2600fb23095be714592",
     "inventory": [
       {
         "path": "case.json",
@@ -2691,10 +3211,18 @@
         "base_r2": 0.265167,
         "variant_r2": 0.181858,
         "robust": true
+      },
+      {
+        "check": "correlation temp_c~humidity_pct",
+        "policy": "exclude_iqr",
+        "base_rho": -0.938662,
+        "variant_rho": -0.938768,
+        "variant_p": 0.0,
+        "robust": true
       }
     ],
-    "robust_count": 3,
-    "total_checks": 4
+    "robust_count": 4,
+    "total_checks": 5
   },
   "assumptions": {
     "per_column": {
@@ -2734,14 +3262,7 @@
   "task_coverage": [
     {
       "ask_index": 1,
-      "ask": "# 温室番茄灌溉试验分析",
-      "status": "not_computable",
-      "evidence": [],
-      "reason": "未能把该问句映射到已实现的分析步"
-    },
-    {
-      "ask_index": 2,
-      "ask": "清洗数据：处理缺失、重复与异常，账目可复核。",
+      "ask": "清洗数据：处理缺失、重复与异常，账目可复核",
       "status": "answered",
       "evidence": [
         "C01"
@@ -2749,8 +3270,8 @@
       "reason": ""
     },
     {
-      "ask_index": 3,
-      "ask": "比较三种 irrigation 的 yield_kg 是否有差异，给出效应量与不确定度。",
+      "ask_index": 2,
+      "ask": "比较三种 irrigation 的 yield_kg 是否有差异，给出效应量与不确定度",
       "status": "answered",
       "evidence": [
         "C05",
@@ -2762,8 +3283,8 @@
       "reason": ""
     },
     {
-      "ask_index": 4,
-      "ask": "分析 yield_kg 与 brix、fertilizer_kg 的相关性。",
+      "ask_index": 3,
+      "ask": "分析 yield_kg 与 brix、fertilizer_kg 的相关性",
       "status": "answered",
       "evidence": [
         "C10",
@@ -2778,8 +3299,8 @@
       "reason": ""
     },
     {
-      "ask_index": 5,
-      "ask": "预测 yield_kg：建立回归模型并报告诊断。",
+      "ask_index": 4,
+      "ask": "预测 yield_kg：建立回归模型并报告诊断",
       "status": "answered",
       "evidence": [
         "C18",
@@ -2788,8 +3309,8 @@
       "reason": ""
     },
     {
-      "ask_index": 6,
-      "ask": "按 harvest_date 分析 yield_kg 的时间趋势。",
+      "ask_index": 5,
+      "ask": "按 harvest_date 分析 yield_kg 的时间趋势",
       "status": "answered",
       "evidence": [
         "C20"
@@ -2797,8 +3318,8 @@
       "reason": ""
     },
     {
-      "ask_index": 7,
-      "ask": "画出合适的图表并说明选型理由。",
+      "ask_index": 6,
+      "ask": "画出合适的图表并说明选型理由",
       "status": "answered",
       "evidence": [
         "charts:hist_fertilizer_kg,hist_temp_c,hist_humidity_pct",
@@ -2807,8 +3328,8 @@
       "reason": ""
     },
     {
-      "ask_index": 8,
-      "ask": "给出一份可放进组会材料的报告。",
+      "ask_index": 7,
+      "ask": "给出一份可放进组会材料的报告",
       "status": "answered",
       "evidence": [
         "report.md"
@@ -3001,7 +3522,7 @@
     ],
     "global_factors": {
       "independence_warnings": [],
-      "sensitivity_robust": 3
+      "sensitivity_robust": 4
     }
   },
   "chart_conclusion_map": [
@@ -3218,6 +3739,44 @@
       ]
     },
     {
+      "chart_id": "box_asked",
+      "type": "boxplot",
+      "variables": [
+        "fertilizer_kg",
+        "irrigation"
+      ],
+      "linked_conclusions": [
+        {
+          "conclusion_id": "C02",
+          "support": "direct"
+        },
+        {
+          "conclusion_id": "C05",
+          "support": "direct"
+        },
+        {
+          "conclusion_id": "C11",
+          "support": "direct"
+        },
+        {
+          "conclusion_id": "C12",
+          "support": "direct"
+        },
+        {
+          "conclusion_id": "C14",
+          "support": "direct"
+        },
+        {
+          "conclusion_id": "C15",
+          "support": "direct"
+        },
+        {
+          "conclusion_id": "C19",
+          "support": "direct"
+        }
+      ]
+    },
+    {
       "chart_id": "scatter_top_pair",
       "type": "scatter",
       "variables": [
@@ -3259,6 +3818,52 @@
         },
         {
           "conclusion_id": "C17",
+          "support": "direct"
+        }
+      ]
+    },
+    {
+      "chart_id": "scatter_asked_pair",
+      "type": "scatter",
+      "variables": [
+        "yield_kg",
+        "brix"
+      ],
+      "linked_conclusions": [
+        {
+          "conclusion_id": "C08",
+          "support": "direct"
+        },
+        {
+          "conclusion_id": "C09",
+          "support": "direct"
+        },
+        {
+          "conclusion_id": "C10",
+          "support": "direct"
+        },
+        {
+          "conclusion_id": "C11",
+          "support": "direct"
+        },
+        {
+          "conclusion_id": "C12",
+          "support": "direct"
+        },
+        {
+          "conclusion_id": "C16",
+          "support": "direct"
+        },
+        {
+          "conclusion_id": "C17",
+          "support": "direct"
+        },
+        {
+          "conclusion_id": "C18",
+          "support": "direct"
+        },
+        {
+          "conclusion_id": "C20",
           "support": "direct"
         }
       ]
@@ -3480,13 +4085,7 @@
     "n_conclusions": 20,
     "headline_answers": [
       {
-        "ask": "# 温室番茄灌溉试验分析",
-        "status": "not_computable",
-        "direct_answer": "该问句状态为 not_computable：未能把该问句映射到已实现的分析步",
-        "evidence": []
-      },
-      {
-        "ask": "清洗数据：处理缺失、重复与异常，账目可复核。",
+        "ask": "清洗数据：处理缺失、重复与异常，账目可复核",
         "status": "answered",
         "direct_answer": "清洗按声明规则执行：共 49 行入、48 行保留，排除 1 行（精确重复）；IQR 异常与字典范围违规只标记不删除，缺失值保留并在各分析步用完整案例。",
         "evidence": [
@@ -3494,9 +4093,9 @@
         ]
       },
       {
-        "ask": "比较三种 irrigation 的 yield_kg 是否有差异，给出效应量与不确定度。",
+        "ask": "比较三种 irrigation 的 yield_kg 是否有差异，给出效应量与不确定度",
         "status": "answered",
-        "direct_answer": "yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。差异大小以效应量与 CI 为准，不等同于因果效应。",
+        "direct_answer": "yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。两两事后比较（Holm 校正）显著对：drip vs sprinkler（p=3.318e-05，rank-biserial r=0.875）；drip vs flood（p=4.47e-06，rank-biserial r=1.0）；sprinkler vs flood（p=4.47e-06，Cohen d=2.261791）。差异大小以效应量与 CI 为准，不等同于因果效应。",
         "evidence": [
           "C05",
           "C06",
@@ -3506,7 +4105,7 @@
         ]
       },
       {
-        "ask": "分析 yield_kg 与 brix、fertilizer_kg 的相关性。",
+        "ask": "分析 yield_kg 与 brix、fertilizer_kg 的相关性",
         "status": "answered",
         "direct_answer": "yield_kg 与 brix：Spearman ρ=0.815742（95% CI [0.68848, 0.894271]，n=46），BH 校正后仍显著（q=0.0）。相关不等于因果。",
         "evidence": [
@@ -3521,33 +4120,33 @@
         ]
       },
       {
-        "ask": "预测 yield_kg：建立回归模型并报告诊断。",
+        "ask": "预测 yield_kg：建立回归模型并报告诊断",
         "status": "answered",
-        "direct_answer": "以 yield_kg 为因变量的 ridge_1 回归：R²=0.265167（调整 R²=0.193476，CV RMSE=3.203248，n=46）；VIF 标记共线性：无；Cook 影响点 1 个；Breusch-Pagan p=0.25406037。",
+        "direct_answer": "以 yield_kg 为因变量的 ridge_1 回归：R²=0.265167（调整 R²=0.193476，CV RMSE=3.203248，n=46）；最强标准化系数 humidity_pct：β=-0.64292（95% CI [-1.422924, 0.137083]，p=0.10361506，标准化 β=-0.588253）；VIF 最大 7.548（temp_c），>10 标记：无；Cook 影响点 1 个；Breusch-Pagan p=0.25406037。",
         "evidence": [
           "C18",
           "report.md"
         ]
       },
       {
-        "ask": "按 harvest_date 分析 yield_kg 的时间趋势。",
+        "ask": "按 harvest_date 分析 yield_kg 的时间趋势",
         "status": "answered",
-        "direct_answer": "yield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051。",
+        "direct_answer": "yield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051，Spearman 趋势 ρ=0.142857（p=0.78717201）。",
         "evidence": [
           "C20"
         ]
       },
       {
-        "ask": "画出合适的图表并说明选型理由。",
+        "ask": "画出合适的图表并说明选型理由",
         "status": "answered",
-        "direct_answer": "已生成 11 张图（SVG+PNG 预览），选型理由见 chart_specs.json。",
+        "direct_answer": "已生成 13 张图（SVG+PNG 预览），选型理由见 chart_specs.json。",
         "evidence": [
           "charts:hist_fertilizer_kg,hist_temp_c,hist_humidity_pct",
           "report.md"
         ]
       },
       {
-        "ask": "给出一份可放进组会材料的报告。",
+        "ask": "给出一份可放进组会材料的报告",
         "status": "answered",
         "direct_answer": "报告 report.md 已生成，正文数字与 artifacts 同源。",
         "evidence": [
@@ -3848,6 +4447,43 @@
       }
     },
     {
+      "chart_id": "box_asked",
+      "type": "boxplot",
+      "svg": "artifacts/charts/box_asked.svg",
+      "png_preview": "artifacts/charts/box_asked.png",
+      "selection_rationale": "任务点名的分组比较变量单独出箱线图，与组间检验结论同源",
+      "variables": [
+        "fertilizer_kg",
+        "irrigation"
+      ],
+      "data": {
+        "drip": {
+          "q1": 82.6,
+          "median": 97.65,
+          "q3": 119.775,
+          "whisker_low": 77.7,
+          "whisker_high": 124.2,
+          "n": 16
+        },
+        "sprinkler": {
+          "q1": 92.95,
+          "median": 96.95,
+          "q3": 115.225,
+          "whisker_low": 75.1,
+          "whisker_high": 121.9,
+          "n": 16
+        },
+        "flood": {
+          "q1": 81.45,
+          "median": 84.19999999999999,
+          "q3": 117.8,
+          "whisker_low": 77.3,
+          "whisker_high": 120.8,
+          "n": 16
+        }
+      }
+    },
+    {
       "chart_id": "scatter_top_pair",
       "type": "scatter",
       "svg": "artifacts/charts/scatter_top_pair.svg",
@@ -3864,11 +4500,27 @@
       }
     },
     {
+      "chart_id": "scatter_asked_pair",
+      "type": "scatter",
+      "svg": "artifacts/charts/scatter_asked_pair.svg",
+      "png_preview": "artifacts/charts/scatter_asked_pair.png",
+      "selection_rationale": "任务点名的相关对单独出散点图，直接回应问句而非只画最强对",
+      "variables": [
+        "yield_kg",
+        "brix"
+      ],
+      "data": {
+        "n": 46,
+        "n_plotted": 46,
+        "label_colors": {}
+      }
+    },
+    {
       "chart_id": "heatmap_corr",
       "type": "correlation_heatmap",
       "svg": "artifacts/charts/heatmap_corr.svg",
       "png_preview": "artifacts/charts/heatmap_corr.png",
-      "selection_rationale": "多变量共线性块用热图一眼定位，与 VIF 诊断互证",
+      "selection_rationale": "多变量共线性块用热图一眼定位，与 VIF 诊断互证（数值复用 correlations 产物）",
       "variables": [
         "fertilizer_kg",
         "temp_c",
@@ -4147,7 +4799,7 @@
     ],
     "global_factors": {
       "independence_warnings": [],
-      "sensitivity_robust": 3
+      "sensitivity_robust": 4
     }
   },
   "failure_branches": {
@@ -4357,7 +5009,13 @@
     },
     "trend_slope_per_period": 0.090087,
     "trend_r2": 0.022051,
-    "direction": "上升"
+    "direction": "上升",
+    "spearman_trend": {
+      "rho": 0.142857,
+      "p_value": 0.78717201,
+      "n_periods": 6,
+      "note": "期序号与期均值的秩相关，单调趋势的非参数佐证"
+    }
   },
   "verification": {
     "checks": [
@@ -4379,7 +5037,7 @@
       {
         "check": "event_hash_chain",
         "pass": true,
-        "detail": "chain ok, 36 events, head=93aea3dba641fa51"
+        "detail": "chain ok, 36 events, head=3ea86565f2ed2fc9"
       },
       {
         "check": "event_log_matches_result",
@@ -4429,7 +5087,7 @@
       {
         "check": "group_tests_recompute_from_cleaned",
         "pass": true,
-        "detail": "tests=5 p/effect/Holm recompute from cleaned table (tol 1e-3)"
+        "detail": "tests=5 p/effect/Holm/pairwise recompute from cleaned table (tol 1e-3)"
       },
       {
         "check": "conclusions_graded",
@@ -4439,12 +5097,12 @@
       {
         "check": "charts_valid",
         "pass": true,
-        "detail": "charts=11 node=passed"
+        "detail": "charts=13 node=passed"
       },
       {
         "check": "report_contains_conclusions",
         "pass": true,
-        "detail": "report_chars=12297"
+        "detail": "report_chars=13908"
       },
       {
         "check": "multiplicity_consistency",
@@ -4454,20 +5112,14 @@
       {
         "check": "headline_answers_present",
         "pass": true,
-        "detail": "asks=8"
+        "detail": "asks=7"
       }
     ],
     "verdict": "PASS"
   },
   "headline_answers": [
     {
-      "ask": "# 温室番茄灌溉试验分析",
-      "status": "not_computable",
-      "direct_answer": "该问句状态为 not_computable：未能把该问句映射到已实现的分析步",
-      "evidence": []
-    },
-    {
-      "ask": "清洗数据：处理缺失、重复与异常，账目可复核。",
+      "ask": "清洗数据：处理缺失、重复与异常，账目可复核",
       "status": "answered",
       "direct_answer": "清洗按声明规则执行：共 49 行入、48 行保留，排除 1 行（精确重复）；IQR 异常与字典范围违规只标记不删除，缺失值保留并在各分析步用完整案例。",
       "evidence": [
@@ -4475,9 +5127,9 @@
       ]
     },
     {
-      "ask": "比较三种 irrigation 的 yield_kg 是否有差异，给出效应量与不确定度。",
+      "ask": "比较三种 irrigation 的 yield_kg 是否有差异，给出效应量与不确定度",
       "status": "answered",
-      "direct_answer": "yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。差异大小以效应量与 CI 为准，不等同于因果效应。",
+      "direct_answer": "yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。两两事后比较（Holm 校正）显著对：drip vs sprinkler（p=3.318e-05，rank-biserial r=0.875）；drip vs flood（p=4.47e-06，rank-biserial r=1.0）；sprinkler vs flood（p=4.47e-06，Cohen d=2.261791）。差异大小以效应量与 CI 为准，不等同于因果效应。",
       "evidence": [
         "C05",
         "C06",
@@ -4487,7 +5139,7 @@
       ]
     },
     {
-      "ask": "分析 yield_kg 与 brix、fertilizer_kg 的相关性。",
+      "ask": "分析 yield_kg 与 brix、fertilizer_kg 的相关性",
       "status": "answered",
       "direct_answer": "yield_kg 与 brix：Spearman ρ=0.815742（95% CI [0.68848, 0.894271]，n=46），BH 校正后仍显著（q=0.0）。相关不等于因果。",
       "evidence": [
@@ -4502,33 +5154,33 @@
       ]
     },
     {
-      "ask": "预测 yield_kg：建立回归模型并报告诊断。",
+      "ask": "预测 yield_kg：建立回归模型并报告诊断",
       "status": "answered",
-      "direct_answer": "以 yield_kg 为因变量的 ridge_1 回归：R²=0.265167（调整 R²=0.193476，CV RMSE=3.203248，n=46）；VIF 标记共线性：无；Cook 影响点 1 个；Breusch-Pagan p=0.25406037。",
+      "direct_answer": "以 yield_kg 为因变量的 ridge_1 回归：R²=0.265167（调整 R²=0.193476，CV RMSE=3.203248，n=46）；最强标准化系数 humidity_pct：β=-0.64292（95% CI [-1.422924, 0.137083]，p=0.10361506，标准化 β=-0.588253）；VIF 最大 7.548（temp_c），>10 标记：无；Cook 影响点 1 个；Breusch-Pagan p=0.25406037。",
       "evidence": [
         "C18",
         "report.md"
       ]
     },
     {
-      "ask": "按 harvest_date 分析 yield_kg 的时间趋势。",
+      "ask": "按 harvest_date 分析 yield_kg 的时间趋势",
       "status": "answered",
-      "direct_answer": "yield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051。",
+      "direct_answer": "yield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051，Spearman 趋势 ρ=0.142857（p=0.78717201）。",
       "evidence": [
         "C20"
       ]
     },
     {
-      "ask": "画出合适的图表并说明选型理由。",
+      "ask": "画出合适的图表并说明选型理由",
       "status": "answered",
-      "direct_answer": "已生成 11 张图（SVG+PNG 预览），选型理由见 chart_specs.json。",
+      "direct_answer": "已生成 13 张图（SVG+PNG 预览），选型理由见 chart_specs.json。",
       "evidence": [
         "charts:hist_fertilizer_kg,hist_temp_c,hist_humidity_pct",
         "report.md"
       ]
     },
     {
-      "ask": "给出一份可放进组会材料的报告。",
+      "ask": "给出一份可放进组会材料的报告",
       "status": "answered",
       "direct_answer": "报告 report.md 已生成，正文数字与 artifacts 同源。",
       "evidence": [

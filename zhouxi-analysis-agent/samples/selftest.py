@@ -410,6 +410,134 @@ check("T24 unparseable artifact fails cleanly",
       and "Traceback" not in (r24b.stdout + r24b.stderr), (r24b.stdout + r24b.stderr)[-300:])
 json.dump(json.load(open(rp9))["correlations"], open(cp9, "w"), ensure_ascii=False)
 
+# --- T25 dirty input isolation: prior products never become data (v3) ---
+random.seed(42)
+rows25 = [[f"S{i}", ["drip", "flood"][i % 2], round(5 + (i % 2) * 3 + random.gauss(0, 1), 2)] for i in range(40)]
+d25 = tempfile.mkdtemp(prefix="zx_selftest_"); in25 = os.path.join(d25, "in"); os.makedirs(os.path.join(in25, "artifacts"))
+open(os.path.join(in25, "data.csv"), "w").write(csv_text(["id", "grp", "yield_kg"], rows25))
+open(os.path.join(in25, "artifacts/cleaned_data.csv"), "w").write(csv_text(["id", "grp", "yield_kg"], [[f"S{i}", "drip", 99.9] for i in range(60)]))
+json.dump({"case_id": "old", "skill_version": "zhouxi-event-notebook-1.1", "conclusions": [{"id": "C01"}],
+           "unfilled_contract_fields": []}, open(os.path.join(in25, "result.json"), "w"))
+open(os.path.join(in25, "report.md"), "w").write("# 数据分析报告 — case old（事件溯源分析笔记本）\n- yield_kg 范围 100-200。\n")
+json.dump({"case_id": "t25-dirty", "output_contract": CONTRACT}, open(os.path.join(in25, "case.json"), "w"))
+open(os.path.join(in25, "task.md"), "w").write("- 比较 grp 两组的 yield_kg 差异。\n")
+out25, work25 = os.path.join(d25, "out"), os.path.join(d25, "work")
+r25 = subprocess.run([sys.executable, RUNNER, "--auto", "--case", os.path.join(in25, "case.json"),
+                      "--input-dir", in25, "--out", out25, "--work", work25], capture_output=True, text=True)
+prof25 = json.load(open(os.path.join(out25, "artifacts/profile.json")))
+check("T25 stale cleaned table does not become fact/data", list(prof25) == ["data"], str(list(prof25)))
+check("T25 dirty input VERIFY PASS", "VERIFY: PASS" in r25.stdout, r25.stdout[-300:])
+dic25 = json.load(open(os.path.join(out25, "artifacts/data_dictionary.json")))
+check("T25 prior report does not poison dictionary", "yield_kg" not in dic25, str(dic25)[:120])
+
+# --- T26 XLSX whitespace labels round-trip (verify recompute must pass) ---
+import zipfile as _zf2, io as _io
+rowsxml = '<row r="1"><c r="A1" t="inlineStr"><is><t>grp</t></is></c><c r="B1" t="inlineStr"><is><t>val</t></is></c></row>'
+for i in range(2, 22):
+    rowsxml += f'<row r="{i}"><c r="A{i}" t="inlineStr"><is><t>{"A " if i % 2 else "B"}</t></is></c><c r="B{i}"><v>{10 + i % 5}</v></c></row>'
+buf26 = _io.BytesIO()
+with _zf2.ZipFile(buf26, "w") as z: z.writestr("xl/worksheets/sheet1.xml", f'<?xml version="1.0"?><worksheet><sheetData>{rowsxml}</sheetData></worksheet>')
+d26, out26, work26, r26, res26 = run_case({"b.xlsx": buf26.getvalue()}, {"case_id": "t26-xlsx", "output_contract": CONTRACT},
+                                         task="- 比较 grp 的 val 差异。")
+check("T26 xlsx space labels VERIFY PASS", "VERIFY: PASS" in r26.stdout, r26.stdout[-300:])
+
+# --- T27 wide Chinese contract + required_fields discovery ---
+cn27 = ["分析摘要", "清洗数据", "清洗规则", "统计结果", "组间比较", "相关分析", "回归模型", "图表", "图表说明", "报告",
+        "质量检查", "异常说明", "缺失值处理", "分析方法", "代码", "结论", "限制", "分析计划", "事件日志", "数据字典",
+        "敏感性分析", "假设校验", "逐条回答", "不确定性汇总", "图表结论对应", "失败分支", "数据来源"]
+d27, out27, work27, r27, res27 = run_case(
+    {"data.csv": csv_text(["id", "grp", "yield_kg", "x"], rows25)},
+    {"case_id": "t27-cn", "output_contract": cn27}, task="- 比较 grp 的 yield_kg 差异。")
+check("T27 wide Chinese contract fully filled", res27["unfilled_contract_fields"] == [], str(res27["unfilled_contract_fields"]))
+d27b, out27b, work27b, r27b, res27b = run_case(
+    {"data.csv": csv_text(["id", "grp", "yield_kg", "x"], rows25)},
+    {"case_id": "t27b", "required_fields": CONTRACT}, task="- 比较 grp 的 yield_kg 差异。")
+check("T27 required_fields contract discovered", "VERIFY: PASS" in r27b.stdout and res27b["status"] == "complete",
+      r27b.stdout[-200:])
+
+# --- T28 pairwise post-hoc answers "which groups differ" ---
+random.seed(3)
+rows28 = [[f"S{i}", ["A", "B", "C", "D"][i % 4], round([10, 10, 20, 20][i % 4] + random.gauss(0, 1), 2)] for i in range(60)]
+d28, out28, work28, r28, res28 = run_case({"g.csv": csv_text(["id", "grp", "score"], rows28)},
+                                         {"case_id": "t28-pw", "output_contract": CONTRACT},
+                                         task="- 比较 grp 四组的 score 差异，哪几组之间有差异？")
+gc28 = json.load(open(os.path.join(out28, "artifacts/group_comparisons.json")))["tests"][0]
+pw_sig = {(p["a"], p["b"]) for p in gc28.get("pairwise", []) if p.get("significant_holm")}
+check("T28 pairwise finds A~C, A~D, B~C, B~D only",
+      pw_sig == {("A", "C"), ("A", "D"), ("B", "C"), ("B", "D")}, str(pw_sig))
+check("T28 headline names significant pairs", "A vs C" in res28["headline_answers"][0]["direct_answer"],
+      res28["headline_answers"][0]["direct_answer"][:120])
+
+# --- T29 unit-suffix numerics + synonym/numeric key join ---
+rows29 = [[f"S{i}", ["a", "b"][i % 2], f"{10 + i % 7} kg"] for i in range(30)]
+d29, out29, work29, r29, res29 = run_case({"u.csv": csv_text(["id", "grp", "weight"], rows29)},
+                                         {"case_id": "t29-unit", "output_contract": CONTRACT},
+                                         task="- 比较 grp 的 weight 差异。")
+prof29 = json.load(open(os.path.join(out29, "artifacts/profile.json")))
+check("T29 unit-suffixed column is measurement", prof29["u"]["roles"]["weight"]["role"] == "measurement",
+      str(prof29["u"]["roles"]["weight"]))
+d29b, out29b, work29b, r29b, res29b = run_case(
+    {"fact.csv": csv_text(["id", "y"], [[i, 5 + i % 4] for i in range(1, 21)]),
+     "dim.csv": csv_text(["样本编号", "region"], [[f"{i:03d}", ["n", "s"][i % 2]] for i in range(1, 21)])},
+    {"case_id": "t29-join", "output_contract": CONTRACT}, task="- 比较 region 的 y 差异。")
+fa29 = json.load(open(os.path.join(out29b, "artifacts/field_alignment.json")))
+check("T29 synonym+001 keys join onto fact", fa29["fact_table"] == "fact" and fa29["joins"] and fa29["joins"][0]["matched"] == 20,
+      str(fa29)[:200])
+
+# --- T30 semicolon decimal commas + columnar JSON ---
+txt30 = "id;grp;val\n" + "\n".join(f"S{i};{'a' if i % 2 else 'b'};{10 + i % 5},5" for i in range(20)) + "\n"
+d30, out30, work30, r30, res30 = run_case({"eu.csv": txt30}, {"case_id": "t30-eu", "output_contract": CONTRACT},
+                                         task="- 比较 grp 的 val 差异。")
+desc30 = json.load(open(os.path.join(out30, "artifacts/describe.json")))
+check("T30 decimal comma parsed as 12.5 not 125", desc30["val"]["mean"] == 12.5, str(desc30["val"]["mean"]))
+col30 = json.dumps({"id": [f"S{i}" for i in range(20)], "grp": ["a" if i % 2 else "b" for i in range(20)],
+                    "y": [5 + i % 4 for i in range(20)]})
+d30b, out30b, work30b, r30b, res30b = run_case({"col.json": col30}, {"case_id": "t30-json", "output_contract": CONTRACT},
+                                               task="- 比较 grp 的 y 差异。")
+prof30 = json.load(open(os.path.join(out30b, "artifacts/profile.json")))
+check("T30 columnar JSON transposed", prof30["col"]["rows"] == 20 and prof30["col"]["columns"] == ["id", "grp", "y"],
+      str(prof30["col"]))
+
+# --- T31 stale artifacts purged on rerun; dup-key conflict disclosed ---
+d31, out31, work31, r31, res31 = run_case({"alpha.csv": csv_text(["id", "grp", "y"], rows25)},
+                                         {"case_id": "t31", "output_contract": CONTRACT}, task="- 比较 grp 的 yield_kg 差异。")
+inp31 = os.path.join(d31, "in2"); os.makedirs(inp31)
+open(os.path.join(inp31, "beta.csv"), "w").write(csv_text(["id", "grp", "y"], rows25))
+json.dump({"case_id": "t31", "output_contract": CONTRACT}, open(os.path.join(inp31, "case.json"), "w"))
+open(os.path.join(inp31, "task.md"), "w").write("- 比较 grp 的 y 差异。\n")
+subprocess.run([sys.executable, RUNNER, "--auto", "--case", os.path.join(inp31, "case.json"),
+                "--input-dir", inp31, "--out", out31, "--work", work31], capture_output=True, text=True)
+check("T31 stale cleaned_alpha purged", not os.path.exists(os.path.join(out31, "artifacts/cleaned_alpha.csv"))
+      and os.path.exists(os.path.join(out31, "artifacts/cleaned_beta.csv")))
+rows31 = [[f"S{i // 2}", ["a", "b"][i % 2], round(5 + i, 2)] for i in range(20)]
+d31b, out31b, work31b, r31b, res31b = run_case({"dup.csv": csv_text(["sample_id", "grp", "y"], rows31)},
+                                              {"case_id": "t31-dup", "output_contract": CONTRACT},
+                                              task="- 比较 grp 的 y 差异。")
+anom31 = json.load(open(os.path.join(out31b, "artifacts/anomalies.json")))
+check("T31 dup-key conflict disclosed", any(a.get("code") == "DUP_KEY_CONFLICT" for a in anom31), str(anom31)[:160])
+
+# --- T32 asked-pair scatter exists; pairwise tamper caught by verify ---
+random.seed(1)
+rows32 = []
+for i in range(50):
+    base = random.uniform(0, 10); wx = random.uniform(0, 10)
+    rows32.append([round(base, 2), round(base * 2 + random.gauss(0, .2), 2), round(wx, 2), round(wx * .5 + random.gauss(0, 2), 2)])
+d32, out32, work32, r32, res32 = run_case({"t.csv": csv_text(["a1", "b1", "weak_x", "weak_y"], rows32)},
+                                         {"case_id": "t32-chart", "output_contract": CONTRACT},
+                                         task="- 分析 weak_x 与 weak_y 的相关性并画散点图。")
+specs32 = json.load(open(os.path.join(out32, "artifacts/chart_specs.json")))
+check("T32 asked-pair scatter charted", any(s["chart_id"] == "scatter_asked_pair" for s in specs32),
+      str([s["chart_id"] for s in specs32]))
+gp28 = os.path.join(out28, "artifacts/group_comparisons.json")
+gc32 = json.load(open(gp28)); orig_pw = gc32["tests"][0]["pairwise"][0]["p_holm"]
+gc32["tests"][0]["pairwise"][0]["p_holm"] = 0.999
+json.dump(gc32, open(gp28, "w"), ensure_ascii=False)
+r32b = _verify(out28, os.path.join(d28, "in"), work28)
+check("T32 tampered pairwise p fails verify", "FAIL group_tests_recompute_from_cleaned" in r32b.stdout,
+      r32b.stdout[-250:])
+gc32["tests"][0]["pairwise"][0]["p_holm"] = orig_pw
+json.dump(gc32, open(gp28, "w"), ensure_ascii=False)
+
 print()
 if FAIL:
     print(f"SELFTEST: FAIL ({len(FAIL)}): {FAIL}"); sys.exit(1)

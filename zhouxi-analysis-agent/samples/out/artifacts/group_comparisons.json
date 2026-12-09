@@ -17,19 +17,78 @@
         "drip": {
           "n": 16,
           "mean": 101.4375,
-          "median": 97.65
+          "median": 97.65,
+          "skewness": -0.001819,
+          "normality_heuristic_ok": true
         },
         "sprinkler": {
           "n": 16,
           "mean": 99.60625,
-          "median": 96.95
+          "median": 96.95,
+          "skewness": -0.018197,
+          "normality_heuristic_ok": true
         },
         "flood": {
           "n": 16,
           "mean": 95.675,
-          "median": 84.2
+          "median": 84.2,
+          "skewness": 0.423248,
+          "normality_heuristic_ok": true
         }
       },
+      "pairwise": [
+        {
+          "a": "drip",
+          "b": "sprinkler",
+          "test": "Welch t-test",
+          "p_value": 0.76058488,
+          "effect_size_name": "Cohen d",
+          "effect_size": 0.108773,
+          "estimate": 1.83125,
+          "ci95": [
+            -10.352619,
+            14.015119
+          ],
+          "n_a": 16,
+          "n_b": 16,
+          "p_holm": 1.0,
+          "significant_holm": false
+        },
+        {
+          "a": "drip",
+          "b": "flood",
+          "test": "Welch t-test",
+          "p_value": 0.38177178,
+          "effect_size_name": "Cohen d",
+          "effect_size": 0.31385,
+          "estimate": 5.7625,
+          "ci95": [
+            -7.495597,
+            19.020597
+          ],
+          "n_a": 16,
+          "n_b": 16,
+          "p_holm": 1.0,
+          "significant_holm": false
+        },
+        {
+          "a": "sprinkler",
+          "b": "flood",
+          "test": "Welch t-test",
+          "p_value": 0.50484651,
+          "effect_size_name": "Cohen d",
+          "effect_size": 0.238762,
+          "estimate": 3.93125,
+          "ci95": [
+            -7.977043,
+            15.839543
+          ],
+          "n_a": 16,
+          "n_b": 16,
+          "p_holm": 1.0,
+          "significant_holm": false
+        }
+      ],
       "variable": "fertilizer_kg",
       "variance_homogeneity": {
         "test": "Brown-Forsythe",
@@ -37,7 +96,7 @@
         "p_value": 0.42192521,
         "homogeneous": true
       },
-      "selection_rationale": "分布启发式通过，用单因素 ANOVA",
+      "selection_rationale": "分布启发式通过，用单因素 ANOVA，并做两两事后比较（Holm 校正）定位差异对",
       "p_holm": 1.0,
       "significant_raw": false,
       "significant_holm": false
@@ -58,19 +117,78 @@
         "drip": {
           "n": 16,
           "mean": 24.368125,
-          "median": 24.405
+          "median": 24.405,
+          "skewness": -0.232974,
+          "normality_heuristic_ok": true
         },
         "sprinkler": {
           "n": 16,
           "mean": 24.488125,
-          "median": 24.525
+          "median": 24.525,
+          "skewness": -0.06775,
+          "normality_heuristic_ok": true
         },
         "flood": {
           "n": 16,
           "mean": 24.428125,
-          "median": 24.37
+          "median": 24.37,
+          "skewness": -0.019587,
+          "normality_heuristic_ok": true
         }
       },
+      "pairwise": [
+        {
+          "a": "drip",
+          "b": "sprinkler",
+          "test": "Welch t-test",
+          "p_value": 0.86059956,
+          "effect_size_name": "Cohen d",
+          "effect_size": -0.062624,
+          "estimate": -0.12,
+          "ci95": [
+            -1.503663,
+            1.263663
+          ],
+          "n_a": 16,
+          "n_b": 16,
+          "p_holm": 1.0,
+          "significant_holm": false
+        },
+        {
+          "a": "drip",
+          "b": "flood",
+          "test": "Welch t-test",
+          "p_value": 0.92880625,
+          "effect_size_name": "Cohen d",
+          "effect_size": -0.031855,
+          "estimate": -0.06,
+          "ci95": [
+            -1.419997,
+            1.299997
+          ],
+          "n_a": 16,
+          "n_b": 16,
+          "p_holm": 1.0,
+          "significant_holm": false
+        },
+        {
+          "a": "sprinkler",
+          "b": "flood",
+          "test": "Welch t-test",
+          "p_value": 0.93008787,
+          "effect_size_name": "Cohen d",
+          "effect_size": 0.031281,
+          "estimate": 0.06,
+          "ci95": [
+            -1.32505,
+            1.44505
+          ],
+          "n_a": 16,
+          "n_b": 16,
+          "p_holm": 1.0,
+          "significant_holm": false
+        }
+      ],
       "variable": "temp_c",
       "variance_homogeneity": {
         "test": "Brown-Forsythe",
@@ -78,7 +196,7 @@
         "p_value": 0.98110149,
         "homogeneous": true
       },
-      "selection_rationale": "分布启发式通过，用单因素 ANOVA",
+      "selection_rationale": "分布启发式通过，用单因素 ANOVA，并做两两事后比较（Holm 校正）定位差异对",
       "p_holm": 1.0,
       "significant_raw": false,
       "significant_holm": false
@@ -99,19 +217,78 @@
         "drip": {
           "n": 16,
           "mean": 55.893125,
-          "median": 55.815
+          "median": 55.815,
+          "skewness": 0.636021,
+          "normality_heuristic_ok": true
         },
         "sprinkler": {
           "n": 16,
           "mean": 56.20125,
-          "median": 55.875
+          "median": 55.875,
+          "skewness": 0.686182,
+          "normality_heuristic_ok": true
         },
         "flood": {
           "n": 16,
           "mean": 55.75625,
-          "median": 56.03
+          "median": 56.03,
+          "skewness": 0.070221,
+          "normality_heuristic_ok": true
         }
       },
+      "pairwise": [
+        {
+          "a": "drip",
+          "b": "sprinkler",
+          "test": "Welch t-test",
+          "p_value": 0.79225295,
+          "effect_size_name": "Cohen d",
+          "effect_size": -0.093965,
+          "estimate": -0.308125,
+          "ci95": [
+            -2.67696,
+            2.06071
+          ],
+          "n_a": 16,
+          "n_b": 16,
+          "p_holm": 1.0,
+          "significant_holm": false
+        },
+        {
+          "a": "drip",
+          "b": "flood",
+          "test": "Welch t-test",
+          "p_value": 0.90226844,
+          "effect_size_name": "Cohen d",
+          "effect_size": 0.043784,
+          "estimate": 0.136875,
+          "ci95": [
+            -2.120391,
+            2.394141
+          ],
+          "n_a": 16,
+          "n_b": 16,
+          "p_holm": 1.0,
+          "significant_holm": false
+        },
+        {
+          "a": "sprinkler",
+          "b": "flood",
+          "test": "Welch t-test",
+          "p_value": 0.70585761,
+          "effect_size_name": "Cohen d",
+          "effect_size": 0.134729,
+          "estimate": 0.445,
+          "ci95": [
+            -1.940695,
+            2.830695
+          ],
+          "n_a": 16,
+          "n_b": 16,
+          "p_holm": 1.0,
+          "significant_holm": false
+        }
+      ],
       "variable": "humidity_pct",
       "variance_homogeneity": {
         "test": "Brown-Forsythe",
@@ -119,7 +296,7 @@
         "p_value": 0.86098241,
         "homogeneous": true
       },
-      "selection_rationale": "分布启发式通过，用单因素 ANOVA",
+      "selection_rationale": "分布启发式通过，用单因素 ANOVA，并做两两事后比较（Holm 校正）定位差异对",
       "p_holm": 1.0,
       "significant_raw": false,
       "significant_holm": false
@@ -137,19 +314,78 @@
         "drip": {
           "n": 16,
           "mean": 9.515,
-          "median": 8.43
+          "median": 8.43,
+          "skewness": 3.564318,
+          "normality_heuristic_ok": false
         },
         "sprinkler": {
           "n": 15,
           "mean": 6.992,
-          "median": 6.89
+          "median": 6.89,
+          "skewness": 0.265898,
+          "normality_heuristic_ok": true
         },
         "flood": {
           "n": 15,
           "mean": 5.701333,
-          "median": 5.71
+          "median": 5.71,
+          "skewness": 0.403982,
+          "normality_heuristic_ok": true
         }
       },
+      "pairwise": [
+        {
+          "a": "drip",
+          "b": "sprinkler",
+          "test": "Mann-Whitney U",
+          "p_value": 3.318e-05,
+          "effect_size_name": "rank-biserial r",
+          "effect_size": 0.875,
+          "estimate": 1.415,
+          "ci95": [
+            0.85,
+            1.86
+          ],
+          "n_a": 16,
+          "n_b": 15,
+          "p_holm": 3.318e-05,
+          "significant_holm": true
+        },
+        {
+          "a": "drip",
+          "b": "flood",
+          "test": "Mann-Whitney U",
+          "p_value": 2.1e-06,
+          "effect_size_name": "rank-biserial r",
+          "effect_size": 1.0,
+          "estimate": 2.665,
+          "ci95": [
+            2.23,
+            3.03
+          ],
+          "n_a": 16,
+          "n_b": 15,
+          "p_holm": 4.47e-06,
+          "significant_holm": true
+        },
+        {
+          "a": "sprinkler",
+          "b": "flood",
+          "test": "Welch t-test",
+          "p_value": 1.49e-06,
+          "effect_size_name": "Cohen d",
+          "effect_size": 2.261791,
+          "estimate": 1.290667,
+          "ci95": [
+            0.862366,
+            1.718968
+          ],
+          "n_a": 15,
+          "n_b": 15,
+          "p_holm": 4.47e-06,
+          "significant_holm": true
+        }
+      ],
       "variable": "yield_kg",
       "variance_homogeneity": {
         "test": "Brown-Forsythe",
@@ -157,7 +393,7 @@
         "p_value": 0.43084719,
         "homogeneous": true
       },
-      "selection_rationale": "分布启发式未通过，用 Kruskal-Wallis 秩检验",
+      "selection_rationale": "分布启发式未通过，用 Kruskal-Wallis 秩检验，并做两两 Mann-Whitney 事后比较（Holm 校正）定位差异对",
       "p_holm": 8e-08,
       "significant_raw": true,
       "significant_holm": true
@@ -178,19 +414,78 @@
         "drip": {
           "n": 16,
           "mean": 4.739375,
-          "median": 4.77
+          "median": 4.77,
+          "skewness": -0.271045,
+          "normality_heuristic_ok": true
         },
         "sprinkler": {
           "n": 16,
           "mean": 4.588125,
-          "median": 4.62
+          "median": 4.62,
+          "skewness": -0.228241,
+          "normality_heuristic_ok": true
         },
         "flood": {
           "n": 16,
           "mean": 4.130625,
-          "median": 4.075
+          "median": 4.075,
+          "skewness": 0.850396,
+          "normality_heuristic_ok": true
         }
       },
+      "pairwise": [
+        {
+          "a": "drip",
+          "b": "sprinkler",
+          "test": "Welch t-test",
+          "p_value": 0.05710797,
+          "effect_size_name": "Cohen d",
+          "effect_size": 0.699667,
+          "estimate": 0.15125,
+          "ci95": [
+            -0.00487,
+            0.30737
+          ],
+          "n_a": 16,
+          "n_b": 16,
+          "p_holm": 0.05710797,
+          "significant_holm": false
+        },
+        {
+          "a": "drip",
+          "b": "flood",
+          "test": "Welch t-test",
+          "p_value": 2.4e-07,
+          "effect_size_name": "Cohen d",
+          "effect_size": 2.382109,
+          "estimate": 0.60875,
+          "ci95": [
+            0.4238,
+            0.7937
+          ],
+          "n_a": 16,
+          "n_b": 16,
+          "p_holm": 7.2e-07,
+          "significant_holm": true
+        },
+        {
+          "a": "sprinkler",
+          "b": "flood",
+          "test": "Welch t-test",
+          "p_value": 1.717e-05,
+          "effect_size_name": "Cohen d",
+          "effect_size": 1.835915,
+          "estimate": 0.4575,
+          "ci95": [
+            0.276891,
+            0.638109
+          ],
+          "n_a": 16,
+          "n_b": 16,
+          "p_holm": 3.434e-05,
+          "significant_holm": true
+        }
+      ],
       "variable": "brix",
       "variance_homogeneity": {
         "test": "Brown-Forsythe",
@@ -198,7 +493,7 @@
         "p_value": 0.77304803,
         "homogeneous": true
       },
-      "selection_rationale": "分布启发式通过，用单因素 ANOVA",
+      "selection_rationale": "分布启发式通过，用单因素 ANOVA，并做两两事后比较（Holm 校正）定位差异对",
       "p_holm": 5e-08,
       "significant_raw": true,
       "significant_holm": true

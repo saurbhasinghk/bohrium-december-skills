@@ -33,6 +33,14 @@ nothing — fix `--case`/`--input-dir` and rerun (or move the old
 broken inputs still produce an honest partial `result.json` (exit 0)
 with every gap named in `limitations`.
 
+**Input isolation**: the input dir may carry this skill's own earlier
+outputs (a stale `result.json`, `artifacts/cleaned_*.csv`, a previous
+`report.md`). Ingest inventories them as `prior_product` and never
+parses them as data tables or dictionary sources, so a stale cleaned
+table can never outrank the real input as the fact table. Rerunning
+into the same `--out` also purges stale `cleaned_*.csv`/chart files
+from the previous run before writing new ones.
+
 ## Then verify (mandatory gate)
 
 ```bash
@@ -130,18 +138,27 @@ never matches `response_time`).
   ends with a conclusion, never a pending bucket.
 - **Ingest**: recursive inventory with SHA-256 per file; CSV/TSV/TXT/
   DAT/SSV with delimiter sniffing and UTF-8 → GB18030 → latin-1
-  decoding (encoding and corrupt-char count recorded); XLSX all
-  sheets; SQLite tables+views read-only with schema and a
-  `SELECT` reconciliation log; JSON/JSONL flattened. `case.json`
-  itself is the contract carrier, never ingested as a data table.
+  decoding (encoding and corrupt-char count recorded); semicolon
+  files parse decimal commas as decimals; XLSX all sheets; SQLite
+  tables+views read-only with schema and a `SELECT` reconciliation
+  log; JSON records/columnar JSON/JSONL flattened (a lone JSON
+  config object is a document, not a table). Unit-suffixed numbers
+  (`12.3 kg`, `5%`) parse as measurements. `case.json` itself is the
+  contract carrier, never ingested as a data table; prior skill
+  outputs in the input dir are isolated as `prior_product`.
 - **Dictionary, roles, alignment**: dictionary documents are matched
   line-by-line to columns by exact name (unit, valid range, key flag,
-  source line kept). Roles (identifier / datetime / categorical /
+  source line kept; a range is accepted only with a range keyword or
+  unit on the line). Roles (identifier / datetime / categorical /
   measurement / text) keep IDs and dates out of measurement
-  statistics; continuous floats stay measurements even at 100%
-  distinct values. Cross-table joins require exact key-name match
-  plus ≥50% value containment, left-join onto the largest fact table,
-  and report matched/unmatched/duplicate-key counts.
+  statistics; identifier-named columns stay identifiers even when
+  keys repeat (repeated measures). The fact table is scored by
+  measurement columns, then task-mentioned columns, then rows.
+  Cross-table joins match keys by exact, normalized, or synonym
+  names (`sample_id` = `SampleID` = `样本编号`) with numeric key
+  canonicalization (`001` = `1`), require ≥50% value containment,
+  left-join onto the fact table, and report matched/unmatched/
+  duplicate-key counts plus rejected join candidates.
 - **Cleaning**: exact duplicates removed (`DUP_EXACT`); IQR outliers
   and dictionary range violations flagged and kept; missing values
   kept and handled per-step by complete cases, with counts disclosed.
@@ -150,26 +167,32 @@ never matches `response_time`).
   ≤ 2, Jarque-Bera alongside) selects Welch t vs Mann-Whitney and
   ANOVA vs Kruskal-Wallis; Brown-Forsythe variance homogeneity and
   per-comparison MDE (Cohen d at 80% power) are measured, and each
-  conclusion's `method_rationale` cites them. Group tests get Holm
-  family correction; correlations (Pearson + Spearman) get
-  Benjamini-Hochberg q-values over all pairs. Every result carries
+  conclusion's `method_rationale` cites them. Multi-group tests add
+  pairwise post-hoc comparisons (Holm within the variable) so the
+  conclusion names exactly which groups differ; Mann-Whitney carries
+  a Hodges-Lehmann estimate with CI; descriptive means carry t CIs.
+  Group tests get Holm family correction; correlations (Pearson +
+  Spearman) get Benjamini-Hochberg q-values over all pairs (capped
+  at 24 measurement columns with disclosure). Every result carries
   effect size, 95% CI where defined, and n. Non-significant results
   say "未检测到…差异" (not detected) with the CI — never "no effect".
   Repeated identifier keys raise an independence warning that
-  downgrades conclusion grades.
+  downgrades conclusion grades, and duplicate keys with conflicting
+  values are disclosed as `DUP_KEY_CONFLICT`.
 - **Models**: regression compares OLS and ridge (λ=1/10/100) by
   deterministic 5-fold CV, so collinear designs degrade to ridge;
-  diagnostics include VIF (inverse correlation matrix), Cook's
-  distance influence points, Breusch-Pagan, residual Jarque-Bera, and
-  a log1p transform screen for right-skewed predictors (adopted as a
-  sensitivity headline only on ≥2% CV-RMSE improvement).
-  Classification compares centroid / kNN-3 / kNN-5 / GaussianNB by
-  stratified 5-fold CV (accuracy, balanced accuracy, confusion
-  matrix, ANOVA-F feature ranking) with the regression target
-  excluded from features as a leakage guard. Time trends aggregate by
-  period from parsed dates only — `year_provenance` records the
-  source column and years seen; years are never taken from file
-  metadata or outside information.
+  coefficients carry SE, 95% CI, p, and standardized β; diagnostics
+  include VIF (inverse correlation matrix), Cook's distance influence
+  points, Breusch-Pagan, residual Jarque-Bera, and a log1p transform
+  screen for right-skewed predictors (adopted as a sensitivity
+  headline only on ≥2% CV-RMSE improvement). Classification compares
+  centroid / kNN-3 / kNN-5 / GaussianNB by stratified 5-fold CV
+  (accuracy, balanced accuracy, confusion matrix, ANOVA-F feature
+  ranking) with the regression target excluded from features as a
+  leakage guard. Time trends aggregate by period from parsed dates
+  only — `year_provenance` records the source column and years seen;
+  years are never taken from file metadata or outside information —
+  and add a Spearman monotonic-trend check beside the OLS slope.
 - **Synthesis**: conclusions carry a magnitude band (Cohen d / eta² /
   epsilon² / |ρ| / R² / balanced-accuracy cutoffs), a strength grade
   (strong / moderate / weak) from declared rules combining adjusted
@@ -177,9 +200,12 @@ never matches `response_time`).
   evidence would change the grade. `chart_conclusion_map.json` links
   each chart to the conclusions it directly evidences vs distribution
   context. `headline_answers.json` answers each task ask directly
-  with numbers inline. Sensitivity recomputes headline group tests
-  and regression R² under exclude-IQR and median-impute policies and
-  labels each check robust or fragile.
+  with numbers inline. Sensitivity recomputes headline group tests,
+  regression R², and the strongest BH-significant correlation under
+  exclude-IQR and median-impute policies and labels each check
+  robust or fragile. Charts include the task-asked correlation pair
+  and task-asked grouping variable beside the strongest-pair and
+  target charts.
 - **Deliverables** under `/app/output`: `result.json` (`case_id` +
   every contract field; Chinese and English names map by
   longest-alias, boundary-safe matching), `report.md` (opens with
@@ -204,14 +230,18 @@ never matches `response_time`).
   `limitations`, forces `status: partial`, and fails `verify` on
   `case_id_present` so a wrong `--case` path cannot pass silently);
   `status` is `partial` when a contract field is honestly unfillable,
-  a DAG node failed without recovery, the case file is broken, or no
-  table was analyzable. The only nonzero `--auto` exit is the
-  misdirect guard (exit 3, nothing written). Large tables stay
-  tractable: classification CV uses a disclosed deterministic
-  stratified subsample above 3000 rows, scatter plots cap plotted
-  points at 2000 (totals recorded), SQLite reads cap at 200000 rows
-  with the truncation disclosed, and every chart ships a PNG preview
-  rendered from its own data alongside the SVG.
+  a DAG node failed without recovery, the case file is broken, no
+  table was analyzable, or the self-verification gate failed (the
+  failed checks are named in `limitations` — a deliverable never
+  claims `complete` while its own verify says FAIL). The only
+  nonzero `--auto` exit is the misdirect guard (exit 3, nothing
+  written). Large tables stay tractable: classification CV uses a
+  disclosed deterministic stratified subsample above 1200 rows,
+  scatter plots cap plotted points at 2000 (totals recorded),
+  correlations cap at 24 measurement columns with disclosure,
+  SQLite reads cap at 200000 rows with the truncation disclosed,
+  and every chart ships a PNG preview rendered from its own data
+  alongside the SVG.
 
 ## Worked example (bundled sample)
 
@@ -223,11 +253,14 @@ dictionary range of 0–15), its `dictionary.md`, `case.json` (21
 contract fields including an intentionally unfillable
 `sponsor_notes`), and `task.md`. Running `--auto` on it produces:
 conservation `49 = 48 + 1`, yield-by-irrigation significant after
-Holm correction, temp/humidity VIF ≈ 7.5 recorded in diagnostics,
-sensitivity checks 3/4 robust (regression R² fragile under outlier
-exclusion: 0.265 → 0.686, disclosed), 11 charts (each with a PNG
-preview), 20 graded conclusions, `VERIFY: PASS`, status `partial`
-solely for `sponsor_notes`. `samples/selftest.py` verifies on synthetic
+Holm correction with pairwise post-hoc naming the differing pairs
+(drip vs sprinkler, drip vs flood, sprinkler vs flood), temp/humidity
+VIF ≈ 7.5 recorded in diagnostics, sensitivity checks 4/5 robust
+(regression R² fragile under outlier exclusion: 0.265 → 0.686,
+disclosed; the temp~humidity correlation is robust), 13 charts
+(each with a PNG preview, including the task-asked yield~brix
+scatter), 20 graded conclusions, all 7 task asks answered,
+`VERIFY: PASS`, status `partial` solely for `sponsor_notes`. `samples/selftest.py` verifies on synthetic
 ground-truth cases: Concrete-shaped collinearity (VIF slag/ash
 > 1000) and log(age) screen, null-effect wording, empty-table
 partial delivery, the `response`/`response_time` substring trap,

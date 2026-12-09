@@ -1,12 +1,6 @@
 [
   {
-    "ask": "# 温室番茄灌溉试验分析",
-    "status": "not_computable",
-    "direct_answer": "该问句状态为 not_computable：未能把该问句映射到已实现的分析步",
-    "evidence": []
-  },
-  {
-    "ask": "清洗数据：处理缺失、重复与异常，账目可复核。",
+    "ask": "清洗数据：处理缺失、重复与异常，账目可复核",
     "status": "answered",
     "direct_answer": "清洗按声明规则执行：共 49 行入、48 行保留，排除 1 行（精确重复）；IQR 异常与字典范围违规只标记不删除，缺失值保留并在各分析步用完整案例。",
     "evidence": [
@@ -14,9 +8,9 @@
     ]
   },
   {
-    "ask": "比较三种 irrigation 的 yield_kg 是否有差异，给出效应量与不确定度。",
+    "ask": "比较三种 irrigation 的 yield_kg 是否有差异，给出效应量与不确定度",
     "status": "answered",
-    "direct_answer": "yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。差异大小以效应量与 CI 为准，不等同于因果效应。",
+    "direct_answer": "yield_kg 在 irrigation 各组间存在统计学差异（Kruskal-Wallis，Holm 校正 p=8e-08，epsilon-squared=0.792056）。两两事后比较（Holm 校正）显著对：drip vs sprinkler（p=3.318e-05，rank-biserial r=0.875）；drip vs flood（p=4.47e-06，rank-biserial r=1.0）；sprinkler vs flood（p=4.47e-06，Cohen d=2.261791）。差异大小以效应量与 CI 为准，不等同于因果效应。",
     "evidence": [
       "C05",
       "C06",
@@ -26,7 +20,7 @@
     ]
   },
   {
-    "ask": "分析 yield_kg 与 brix、fertilizer_kg 的相关性。",
+    "ask": "分析 yield_kg 与 brix、fertilizer_kg 的相关性",
     "status": "answered",
     "direct_answer": "yield_kg 与 brix：Spearman ρ=0.815742（95% CI [0.68848, 0.894271]，n=46），BH 校正后仍显著（q=0.0）。相关不等于因果。",
     "evidence": [
@@ -41,33 +35,33 @@
     ]
   },
   {
-    "ask": "预测 yield_kg：建立回归模型并报告诊断。",
+    "ask": "预测 yield_kg：建立回归模型并报告诊断",
     "status": "answered",
-    "direct_answer": "以 yield_kg 为因变量的 ridge_1 回归：R²=0.265167（调整 R²=0.193476，CV RMSE=3.203248，n=46）；VIF 标记共线性：无；Cook 影响点 1 个；Breusch-Pagan p=0.25406037。",
+    "direct_answer": "以 yield_kg 为因变量的 ridge_1 回归：R²=0.265167（调整 R²=0.193476，CV RMSE=3.203248，n=46）；最强标准化系数 humidity_pct：β=-0.64292（95% CI [-1.422924, 0.137083]，p=0.10361506，标准化 β=-0.588253）；VIF 最大 7.548（temp_c），>10 标记：无；Cook 影响点 1 个；Breusch-Pagan p=0.25406037。",
     "evidence": [
       "C18",
       "report.md"
     ]
   },
   {
-    "ask": "按 harvest_date 分析 yield_kg 的时间趋势。",
+    "ask": "按 harvest_date 分析 yield_kg 的时间趋势",
     "status": "answered",
-    "direct_answer": "yield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051。",
+    "direct_answer": "yield_kg 按月（harvest_date，2026-03 至 2026-08）呈上升趋势：斜率 0.090087/期，趋势 R²=0.022051，Spearman 趋势 ρ=0.142857（p=0.78717201）。",
     "evidence": [
       "C20"
     ]
   },
   {
-    "ask": "画出合适的图表并说明选型理由。",
+    "ask": "画出合适的图表并说明选型理由",
     "status": "answered",
-    "direct_answer": "已生成 11 张图（SVG+PNG 预览），选型理由见 chart_specs.json。",
+    "direct_answer": "已生成 13 张图（SVG+PNG 预览），选型理由见 chart_specs.json。",
     "evidence": [
       "charts:hist_fertilizer_kg,hist_temp_c,hist_humidity_pct",
       "report.md"
     ]
   },
   {
-    "ask": "给出一份可放进组会材料的报告。",
+    "ask": "给出一份可放进组会材料的报告",
     "status": "answered",
     "direct_answer": "报告 report.md 已生成，正文数字与 artifacts 同源。",
     "evidence": [

@@ -536,6 +536,58 @@ def _json_records(obj, path=""):
     return out
 
 
+def _md_table_segments(text):
+    """Markdown pipe tables -> header-labelled row segments (the
+    XLSX/CSV treatment): each data row becomes one segment
+    'header=value header=value' with a table/row locator, so a row
+    value binds its row label and column header. Non-table text
+    passes through as plain segments. Returns None when the text
+    holds no pipe table."""
+    lines = (text or "").splitlines()
+    segs = []
+    buf = []
+    table_no = 0
+    i = 0
+    found = False
+
+    def _cells(line):
+        s = line.strip()
+        if s.startswith("|"):
+            s = s[1:]
+        if s.endswith("|"):
+            s = s[:-1]
+        return [c.strip() for c in s.split("|")]
+
+    def _is_separator(line):
+        s = line.strip()
+        return bool(s) and "-" in s and all(ch in "|-: " for ch in s) and s.count("-") >= 3
+
+    while i < len(lines):
+        if "|" in lines[i] and i + 1 < len(lines) and _is_separator(lines[i + 1]):
+            if buf:
+                segs.append(({}, "\n".join(buf)))
+                buf = []
+            found = True
+            table_no += 1
+            header = _cells(lines[i])
+            segs.append(({"table": table_no, "row": 1}, " | ".join(header)))
+            i += 2
+            row_no = 1
+            while i < len(lines) and "|" in lines[i] and lines[i].strip():
+                row_no += 1
+                cells = _cells(lines[i])
+                labelled = ["%s=%s" % (h, v) for h, v in zip(header, cells) if v != ""]
+                if labelled:
+                    segs.append(({"table": table_no, "row": row_no}, " ".join(labelled)))
+                i += 1
+            continue
+        buf.append(lines[i])
+        i += 1
+    if buf:
+        segs.append(({}, "\n".join(buf)))
+    return segs if found else None
+
+
 def extract_segments(path, data):
     """Return (segments, status). status: indexed|no_text_layer|empty|unsupported|error:..."""
     ext = path.rsplit(".", 1)[-1].lower() if "." in path else ""
@@ -583,7 +635,13 @@ def extract_segments(path, data):
         if ext in ("txt", "md", "markdown", "xml", "log", ""):
             if ext == "xml":
                 text = strip_html(text)
-            return ([({}, text)], "indexed") if text.strip() else ([], "empty")
+            if not text.strip():
+                return [], "empty"
+            if ext in ("txt", "md", "markdown", ""):
+                table_segs = _md_table_segments(text)
+                if table_segs:
+                    return table_segs, "indexed"
+            return [({}, text)], "indexed"
         # unknown binary-ish: try text decode ratio
         printable = sum(1 for ch in text[:2000] if ch.isprintable() or ch in "\n\t\r")
         if text.strip() and printable / max(1, len(text[:2000])) > 0.9:

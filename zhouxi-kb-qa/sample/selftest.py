@@ -543,5 +543,76 @@ _, _, _, _, _, _, _a = run_case({"a.md": "# A\n\n计划湖滨站采集30份，�
 check("T63 stage-named sum counts only that stage (68, not 98)",
       _a["Q1"]["verdict"] == "answered" and "68" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
 
+# v5 last-attempt fixes: every check below failed on v4 (wrong answer,
+# honest miss on a stated fact, or SELF_CHECK FAIL on a correct answer).
+_, _, _, _, _r64, _, _a = run_case({"a.md": "# 说明\n\n溶解氧阈值见附表说明。\n\n该值为6.0 mg/L。\n"}, ["溶解氧阈值是多少？"])
+check("T64 cross-paragraph anaphora binds previous chunk and passes verify",
+      _a["Q1"]["verdict"] == "answered" and "6.0" in _a["Q1"]["direct_answer"]
+      and "SELF_CHECK: PASS" in _r64.stdout, _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# 说明\n\n溶解氧阈值见附表说明。\n\n溶解氧为6.0 mg/L。\n"}, ["溶解氧阈值是多少？"])
+check("T65 bare measured value in next paragraph does not borrow the binding",
+      _a["Q1"]["verdict"] == "not_in_kb", _a["Q1"]["direct_answer"])
+_, _, _, _, _r66, _, _a = run_case({"a.md": "# 协议\n\n样品在冷藏条件下保存，其温度为4°C。湖水温度为18°C。\n"},
+                                   ["保存温度是多少？", "水温是多少？"])
+check("T66 distant storage modifier settles and passes verify (v4 SELF_CHECK FAIL)",
+      _a["Q1"]["verdict"] == "answered" and "4" in _a["Q1"]["direct_answer"]
+      and _a["Q2"]["verdict"] == "answered" and "18" in _a["Q2"]["direct_answer"]
+      and "SELF_CHECK: PASS" in _r66.stdout, _a["Q1"]["direct_answer"] + " | " + _a["Q2"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# 记录\n\n水温为-5°C。\n"}, ["水温是多少？"])
+check("T67 negative value keeps its sign (-5, not 5)",
+      _a["Q1"]["verdict"] == "answered" and "-5" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# 记录\n\n铅浓度为1.2e-3 mg/L。\n"}, ["铅浓度是多少？"])
+check("T68 exponent notation is one value (1.2e-3, not 1)",
+      _a["Q1"]["verdict"] == "answered" and "1.2e-3" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# 记录\n\n第1组水温为18°C，第2组水温为20°C。\n"},
+                                ["第2组水温是多少？", "水温是多少？"])
+check("T69 group label binds its own value; plain question gets a labelled composite",
+      _a["Q1"]["verdict"] == "answered" and "20" in _a["Q1"]["direct_answer"]
+      and _a["Q2"]["verdict"] == "answered" and "第1组" in _a["Q2"]["direct_answer"] and "第2组" in _a["Q2"]["direct_answer"],
+      _a["Q1"]["direct_answer"] + " | " + _a["Q2"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# 记录\n\n处理前溶解氧为5.0 mg/L，处理后溶解氧为6.0 mg/L。\n"},
+                                ["处理后溶解氧提高了多少？", "处理后溶解氧提高到多少？"])
+check("T70 change amount computes the diff; raise-to asks the final value",
+      _a["Q1"]["verdict"] == "answered" and "1" in _a["Q1"]["direct_answer"]
+      and _a["Q2"]["verdict"] == "answered" and "6.0" in _a["Q2"]["direct_answer"],
+      _a["Q1"]["direct_answer"] + " | " + _a["Q2"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# 记录\n\n进水温度为20°C。出水温度为22°C。\n"}, ["出水温度是多少？"])
+check("T71 inlet temperature does not contradict outlet temperature",
+      _a["Q1"]["verdict"] == "answered" and "22" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# 记录\n\n溶解氧为6.8 mg/L，总氮为1.2 mg/L。\n"},
+                                ["溶解氧浓度是多少？", "总氮浓度是多少？", "溶解氧阈值是多少？"])
+check("T72 bare measured value states its concentration but never a threshold",
+      _a["Q1"]["verdict"] == "answered" and "6.8" in _a["Q1"]["direct_answer"]
+      and _a["Q2"]["verdict"] == "answered" and "1.2" in _a["Q2"]["direct_answer"]
+      and _a["Q3"]["verdict"] == "not_in_kb",
+      _a["Q1"]["direct_answer"] + " | " + _a["Q2"]["direct_answer"] + " | " + _a["Q3"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# 记录\n\n水温不是18°C，而是17°C。\n"}, ["水温是多少？"])
+check("T73 contrastive negation affirms the post-contrast value (17, not a miss)",
+      _a["Q1"]["verdict"] == "answered" and "17" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+_, _, _, _, _r74, _, _a = run_case({"a.md": "# 结果表\n\n| 站点 | 样本量 |\n|---|---|\n| 湖滨站 | 30 |\n| 河口站 | 40 |\n"},
+                                   ["湖滨站样本量是多少？", "两个站点合计样本量是多少？"])
+check("T74 markdown table rows bind label+header and sum as operands",
+      _a["Q1"]["verdict"] == "answered" and "30" in _a["Q1"]["direct_answer"]
+      and _a["Q2"]["verdict"] == "answered" and "70" in _a["Q2"]["direct_answer"]
+      and "SELF_CHECK: PASS" in _r74.stdout, _a["Q1"]["direct_answer"] + " | " + _a["Q2"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# 结果\n\n组间差异P<0.05。\n"}, ["p值是多少？"])
+check("T75 uppercase P<0.05 settles a bare p-value question",
+      _a["Q1"]["verdict"] == "answered" and "0.05" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# 记录\n\n样本量为九十七份。\n"}, ["样本量是多少？"])
+check("T76 chinese numeral with measure word is a value （九十七份 = 97)",
+      _a["Q1"]["verdict"] == "answered" and "97" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# 协议\n\n溶解氧阈值不低于6.0 mg/L且不高于8.0 mg/L。\n"}, ["溶解氧阈值是多少？"])
+check("T77 compound bounds keep both ends (6.0-8.0, not only ≥6.0)",
+      _a["Q1"]["verdict"] == "answered" and "6.0-8.0" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# 记录\n\n上午采集30份。下午采集40份。\n"}, ["全天合计采集了多少样本？"])
+check("T78 time-of-day labels are sum operands （上午/下午 = 70)",
+      _a["Q1"]["verdict"] == "answered" and "70" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# 协议\n\n溶氧量下限为6.0 mg/L。\n"}, ["溶解氧阈值是多少？"])
+check("T79 synonym subject + lower-limit facet settles as a bound （溶氧量下限）",
+      _a["Q1"]["verdict"] == "answered" and "6.0" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"a.md": "# 记录\n\n三次水温分别为18°C、20°C和22°C。\n"}, ["平均水温是多少？"])
+check("T80 run count 三次 is not a temperature operand (mean 20)",
+      _a["Q1"]["verdict"] == "answered" and "20" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+
 print("\n%d/%d passed" % (sum(PASS), len(PASS)))
 sys.exit(0 if all(PASS) else 1)

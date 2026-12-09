@@ -22,8 +22,8 @@ STOP_EN = {"what", "which", "how", "many", "much", "does", "did", "do", "is", "a
            "the", "a", "an", "of", "in", "on", "at", "for", "to", "and", "or", "per", "according",
            "current", "please", "tell", "give", "list", "show", "when", "where", "who", "why"}
 SYNONYMS = {
-    "样本量": ["样本量", "样本数", "样本数量", "样本", "sample size", "samples", "specimens"],
-    "溶解氧": ["溶解氧", "dissolved oxygen", "do"],
+    "样本量": ["样本量", "样本数", "样本数量", "样本", "标本", "sample size", "samples", "specimens"],
+    "溶解氧": ["溶解氧", "溶氧量", "含氧量", "溶氧", "dissolved oxygen", "do"],
     "水温": ["水温", "水体温度", "water temperature", "temperature"],
     "温度": ["温度", "temperature"],
     "孵育": ["孵育", "培养", "incubation", "incubated"],
@@ -39,7 +39,7 @@ SYNONYMS = {
     "氨氮": ["氨氮", "ammonia nitrogen", "ammonia"],
     "采样": ["采样", "sampling", "sampled", "collection"],
     "日期": ["日期", "date"],
-    "保存温度": ["保存温度", "存储温度", "storage temperature"],
+    "保存温度": ["保存温度", "存储温度", "冷藏温度", "storage temperature"],
     "检出限": ["检出限", "检测限", "detection limit"],
     "检测限": ["检测限", "检出限", "detection limit"],
     "排放": ["排放", "discharge", "emission", "effluent"],
@@ -81,8 +81,8 @@ STAGE_PLANNED = ["计划", "规定", "设定", "拟", "planned", "specified", "s
 STAGE_ACTUAL = ["实际", "实测", "测得", "执行", "performed", "measured", "actual", "recorded", "监测值"]
 CORRECTION_MARKERS = ["更正", "以此为准", "以最新为准", "修正为", "更正为", "corrected", "correction", "supersedes", "取代", "替代"]
 UNIT_FAMILIES = {
-    "temperature": ["°c", "℃", "degrees celsius", "degrees", "度", "°f", "degrees fahrenheit", "fahrenheit", "华氏度"],
-    "count": ["例", "个", "samples", "sample", "specimens", "份", "株", "只"],
+    "temperature": ["°c", "℃", "degrees celsius", "degrees", "度", "摄氏度", "°f", "degrees fahrenheit", "fahrenheit", "华氏度"],
+    "count": ["例", "个", "samples", "sample", "specimens", "份", "株", "只", "次", "组", "人", "台", "套", "件"],
     "concentration": ["mg/l", "μg/l", "ug/l", "mg", "μg", "g/l", "ppm", "μmol", "mol/l"],
     "duration": ["小时", "分钟", "秒", "天", "周", "个月", "年", "hours", "hour", "minutes", "minute", "mins", "seconds", "days", "weeks", "months", "years"],
     "ratio": ["%", "倍", "fold", "percent"],
@@ -93,11 +93,11 @@ UNIT_FAMILIES = {
     "ph": ["ph"],
 }
 FACT_RE = re.compile(
-    r"(?P<num>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*"
+    r"(?P<num>(?<![0-9])-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|(?<![0-9])-?\d+(?:\.\d+)?(?:[eE]-?\d+)?)\s*"
     r"(?P<unit>°C|℃|degrees Celsius|°F|degrees Fahrenheit|Fahrenheit|degrees|mg/L|μg/L|ug/L|g/L|ppm|mg/kg|μg/kg|"
     r"mg|μg|kg|g|mL|μL|uL|L|mm|cm|km|m|%|倍|fold|percent|"
     r"samples|sample|specimens|hours|hour|minutes|minute|mins|seconds|days|weeks|months|years|"
-    r"例|个|份|株|只|小时|分钟|秒|天|周|个月|年|毫米|厘米|米|升|毫升|微升|克|千克|度|华氏度)?(?![A-Za-z])",
+    r"例|个|份|株|只|小时|分钟|秒|天|周|个月|年|毫米|厘米|米|升|毫升|微升|克|千克|摄氏度|度|华氏度)?(?![A-Za-z])",
     re.I)
 
 # canonical-unit conversion: unit -> (canonical unit, factor, offset)
@@ -105,7 +105,7 @@ _UNIT_NORM = {
     "mg/l": ("mg/L", 1.0, 0.0), "μg/l": ("mg/L", 0.001, 0.0), "ug/l": ("mg/L", 0.001, 0.0),
     "g/l": ("mg/L", 1000.0, 0.0), "ppm": ("mg/L", 1.0, 0.0),
     "°c": ("°C", 1.0, 0.0), "℃": ("°C", 1.0, 0.0), "degrees celsius": ("°C", 1.0, 0.0),
-    "degrees": ("°C", 1.0, 0.0), "度": ("°C", 1.0, 0.0),
+    "degrees": ("°C", 1.0, 0.0), "度": ("°C", 1.0, 0.0), "摄氏度": ("°C", 1.0, 0.0),
     "°f": ("°C", 5.0 / 9.0, -32.0 * 5.0 / 9.0), "degrees fahrenheit": ("°C", 5.0 / 9.0, -32.0 * 5.0 / 9.0),
     "fahrenheit": ("°C", 5.0 / 9.0, -32.0 * 5.0 / 9.0), "华氏度": ("°C", 5.0 / 9.0, -32.0 * 5.0 / 9.0),
     "m": ("m", 1.0, 0.0), "米": ("m", 1.0, 0.0), "cm": ("m", 0.01, 0.0), "厘米": ("m", 0.01, 0.0),
@@ -152,8 +152,8 @@ def _fmt_num(x):
 
 
 _BOUND_PATTERNS = [
-    (re.compile(r"(不得低于|不低于|至少|≥|>=|at\s+least)\s*$", re.I), "≥"),
-    (re.compile(r"(不得超过|不超过|未超过|至多|≤|<=|at\s+most)\s*$", re.I), "≤"),
+    (re.compile(r"(不得低于|不低于|至少|不得少于|不少于|下限\s*(?:为|是)?|≥|>=|at\s+least)\s*$", re.I), "≥"),
+    (re.compile(r"(不得超过|不超过|未超过|不高于|至多|不得多于|不多于|上限\s*(?:为|是)?|≤|<=|at\s+most)\s*$", re.I), "≤"),
 ]
 
 
@@ -239,6 +239,12 @@ def question_concepts(question):
     # not the compound plus its parts (denominator inflation).
     concepts = [c for c in concepts
                 if sum(1 for o in concepts if o != c and o in c) < 2]
+    # a bare p-value question (p值是多少) yields no >=2-char concept
+    # from the generic rules; give it its concept explicitly so a
+    # passage stating P<0.05 can bind (a bare significance level
+    # still never settles: extract_values only accepts p-forms)
+    if re.search(r"(?<![A-Za-z])p\s*值|p\s*[- ]?value", question or "", re.I) and "p值" not in concepts:
+        concepts.append("p值")
     # expand synonyms
     expanded = []
     for c in concepts:
@@ -246,6 +252,12 @@ def question_concepts(question):
         for key, syns in SYNONYMS.items():
             if c == key or c in syns:
                 forms.extend(s for s in syns if s not in forms)
+        if c == "p值":
+            forms.extend(f for f in ("p-value", "p value", "p<", "p=", "p>", "p≤", "p≥") if f not in forms)
+        if c.endswith("保存"):
+            # storage facet synonyms without a SYNONYMS key (a key
+            # would pollute concept extraction for 保存温度 questions)
+            forms.extend(f for f in ("保存", "冷藏", "存储", "储存", "storage") if f not in forms)
         expanded.append({"concept": c, "forms": forms})
     return expanded
 
@@ -412,13 +424,39 @@ def _list_values(s):
 
 
 _RANGE_RE = re.compile(
-    r"(?P<lo>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:[-~～—–]|至)\s*"
-    r"(?P<hi>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*"
+    r"(?P<lo>(?<![0-9])-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|(?<![0-9])-?\d+(?:\.\d+)?)\s*(?:[-~～—–]|至)\s*"
+    r"(?P<hi>-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?\d+(?:\.\d+)?)\s*"
     r"(?P<unit>°C|℃|degrees Celsius|°F|degrees Fahrenheit|degrees|mg/L|μg/L|ug/L|g/L|ppm|mg/kg|μg/kg|"
     r"mg|μg|kg|g|mL|μL|uL|L|mm|cm|km|m|%|倍|fold|percent|"
     r"samples|sample|specimens|hours|hour|minutes|minute|mins|seconds|days|weeks|months|years|"
-    r"例|个|份|株|只|小时|分钟|秒|天|周|个月|年|毫米|厘米|米|升|毫升|微升|克|千克|度)(?![A-Za-z])",
+    r"例|个|份|株|只|小时|分钟|秒|天|周|个月|年|毫米|厘米|米|升|毫升|微升|克|千克|摄氏度|度)(?![A-Za-z])",
     re.I)
+
+_CN_DIGITS = {"零": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+_CN_UNITS = {"十": 10, "百": 100, "千": 1000, "万": 10000}
+_SUPERSCRIPT = {"⁻": "-", "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9"}
+
+
+def _cn_number(text):
+    """Chinese numeral -> int （九十七 -> 97, 三十 -> 30, 一百二十 -> 120).
+    Returns None for strings that are not plain numerals."""
+    if not text or any(ch not in _CN_DIGITS and ch not in _CN_UNITS for ch in text):
+        return None
+    total, section = 0, 0
+    pending = None
+    for ch in text:
+        if ch in _CN_DIGITS:
+            pending = _CN_DIGITS[ch]
+        else:
+            unit = _CN_UNITS[ch]
+            if unit == 10000:
+                section = (section + (pending or 0)) * unit
+                total += section
+                section, pending = 0, None
+            else:
+                section += (pending if pending is not None else 1) * unit
+                pending = None
+    return total + section + (pending or 0)
 
 
 def extract_values(sentence, kind, concepts=None):
@@ -497,6 +535,25 @@ def extract_values(sentence, kind, concepts=None):
                        "unit": m.group("unit").lower(), "start": m.start(), "raw": m.group(0).strip(),
                        "norm_lo": nlo, "norm_hi": nhi, "norm_unit": nunit})
         range_spans.append((m.start(), m.end()))
+    # scientific notation in ×10 form: 1.2×10^-3 / 1.2×10⁻³ (the e-form
+    # is handled by FACT_RE); spans excluded so FACT_RE cannot also
+    # read the mantissa, the 10 and the exponent as separate values
+    for m in re.finditer(r"(?<![0-9])(\d+(?:\.\d+)?)\s*[×xX]\s*10\s*(?:\^\s*)?([⁻-]?\d+|[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)\s*"
+                         r"(°C|℃|mg/L|μg/L|ug/L|g/L|ppm|mg/kg|μg/kg|mg|μg|kg|g|mL|μL|uL|L|mm|cm|km|m|%|mol/L)?(?![A-Za-z])", s):
+        if _overlaps((m.start(), m.end()), dspans) or _overlaps((m.start(), m.end()), range_spans):
+            continue
+        exp_txt = "".join(_SUPERSCRIPT.get(ch, ch) for ch in m.group(2))
+        try:
+            sci = float(m.group(1)) * (10 ** int(exp_txt))
+        except Exception:
+            continue
+        unit = (m.group(3) or "").lower()
+        nval, nunit = _norm_value(_fmt_num(sci), unit)
+        if nval is None:
+            nval = sci
+        values.append({"value": _fmt_num(sci), "unit": unit, "start": m.start(),
+                       "raw": m.group(0).strip(), "norm_value": nval, "norm_unit": nunit})
+        range_spans.append((m.start(), m.end()))
     for m in FACT_RE.finditer(s):
         num = m.group("num")
         unit = (m.group("unit") or "").strip()
@@ -519,6 +576,38 @@ def extract_values(sentence, kind, concepts=None):
         values.append({"value": bound + num.replace(",", ""), "unit": unit.lower(), "start": start,
                        "raw": (bound + m.group(0).strip()) if bound else m.group(0).strip(),
                        "bound": bound, "norm_value": nval, "norm_unit": nunit})
+    # Chinese numerals with a measure word （九十七份 / 三十个 / 两组）:
+    # 一+measure is an article, not a value; 第N ordinals are labels
+    taken = [(v["start"], v["start"] + len(str(v.get("raw", "")))) for v in values]
+    for m in re.finditer(r"([零一二三四五六七八九十百千万两]+)\s*(份|个|组|次|天|人|例|株|只|台|套|件|倍|小时|分钟|秒)", s):
+        num_txt, unit = m.group(1), m.group(2)
+        if num_txt == "一" or (m.start() > 0 and s[m.start() - 1] == "第"):
+            continue
+        if _overlaps((m.start(), m.end()), dspans) or _overlaps((m.start(), m.end()), taken):
+            continue
+        cn = _cn_number(num_txt)
+        if cn is None:
+            continue
+        bound = _bound_prefix(s, m.start())
+        nval, nunit = _norm_value(str(cn), unit)
+        values.append({"value": bound + str(cn), "unit": unit.lower(), "start": m.start(),
+                       "raw": (bound + m.group(0).strip()) if bound else m.group(0).strip(),
+                       "bound": bound, "norm_value": nval, "norm_unit": nunit})
+    # compound bounds in one clause （不低于6.0且不高于8.0) state an
+    # acceptable range; merge the pair so both bounds survive into
+    # the answer instead of silently keeping only the first
+    lo_vals = [v for v in values if v.get("bound") == "≥" and v.get("norm_value") is not None]
+    hi_vals = [v for v in values if v.get("bound") == "≤" and v.get("norm_value") is not None]
+    if len(lo_vals) == 1 and len(hi_vals) == 1:
+        lo_v, hi_v = lo_vals[0], hi_vals[0]
+        if lo_v.get("norm_unit") == hi_v.get("norm_unit") and lo_v["norm_value"] < hi_v["norm_value"] \
+                and _clause_of(s, lo_v["start"]) == _clause_of(s, hi_v["start"]):
+            merged = {"value": "%s-%s" % (lo_v["value"].lstrip("≥"), hi_v["value"].lstrip("≤")),
+                      "unit": lo_v["unit"], "start": min(lo_v["start"], hi_v["start"]),
+                      "raw": "%s %s" % (lo_v["raw"], hi_v["raw"]),
+                      "norm_lo": lo_v["norm_value"], "norm_hi": hi_v["norm_value"],
+                      "norm_unit": lo_v.get("norm_unit"), "bound_pair": True, "bound": "≥≤"}
+            values = [v for v in values if v is not lo_v and v is not hi_v] + [merged]
     # detection-limit semantics: 未检出 with a stated limit is a bound
     # answer (< limit), never the limit value itself and never zero
     if re.search(r"未检出|未测出|not detected|below (?:the )?detection", s, re.I):
@@ -631,6 +720,16 @@ def polarity(sentence, values, concepts=None):
     for comp in NEG_COMPOUNDS:
         clause = clause.replace(comp, "〇" * len(comp))
     low = clause.lower()
+    # contrastive negation （不是18而是17 / not 18 but 17): the negation
+    # binds the pre-contrast value; a value after 而是/but is affirmed
+    v_in_clause0 = vpos - clause_off
+    for marker in ("而是", "反而是"):
+        mp = clause.find(marker)
+        if mp >= 0 and v_in_clause0 > mp and any(n in clause[:mp] for n in ("不", "未", "没", "非")):
+            return "affirmed"
+    bm = re.search(r"(?<![A-Za-z])but(?![A-Za-z])", low)
+    if bm and v_in_clause0 > bm.start() and re.search(r"(?<![A-Za-z])(not|n't|no|never)(?![A-Za-z])", low[:bm.start()]):
+        return "affirmed"
     concept_forms = []
     for c in concepts or []:
         concept_forms.extend(c["forms"])
@@ -931,13 +1030,115 @@ def _clause_of(sentence, pos):
     return s
 
 
-def condition_of(sentence, value_start):
-    clause = _clause_of(sentence, value_start)
-    low = clause.lower()
+def _season_condition(text):
+    low = (text or "").lower()
     for mk in CONDITION_MARKERS:
-        if mk in clause or mk in low:
+        if mk in (text or "") or mk in low:
             return mk
     return ""
+
+
+_FLOW_MARKERS = ["进水", "出水"]
+_LABEL_GENERIC = {"站点", "站名", "监测站", "观测站", "本站", "各站", "站", "组"}
+
+
+def _labels_in(text):
+    """Named partition labels in a text: station names （湖滨站）,
+    group ordinals （第2组 / 第二组 / A组）, run ordinals （第3次）.
+    Generic or quantified mentions （站点 / 三个站 / 各站） are not
+    labels. Chinese-numeral ordinals normalize to digits."""
+    labels = set()
+    t = text or ""
+    for m in re.finditer(r"第([一二三四五六七八九十百\d]+)(组|次|期|批)", t):
+        num = m.group(1)
+        n = int(num) if num.isdigit() else _cn_number(num)
+        if n is not None:
+            labels.add("第%d%s" % (n, m.group(2)))
+    for m in re.finditer(r"(?<![A-Za-z])([A-Za-z])\s?组", t):
+        labels.add(m.group(1).upper() + "组")
+    for m in re.finditer(r"([^\s，。；;、,=：:]{1,8}?站)", t):
+        lab = re.sub(r"^(其中|共|在|于|和|与|及)", "", m.group(1))
+        if lab in _LABEL_GENERIC or any(q in lab for q in ("个", "各", "全部", "所有", "每", "几", "多")):
+            continue
+        labels.add(lab)
+    return labels
+
+
+_MODIFIER_GROUPS = {
+    "storage": ["保存", "存储", "冷藏", "储存", "storage"],
+    "incubation": ["孵育", "培养", "incubation"],
+    "inlet": ["进水", "inlet"],
+    "outlet": ["出水", "outlet"],
+    "ambient": ["室温", "ambient", "room temperature"],
+    "air": ["气温", "air temperature"],
+    "body": ["体温"],
+    "oil": ["油温"],
+    "oven": ["烘箱", "oven"],
+}
+
+
+def _modifier_groups(text):
+    low = (text or "").lower()
+    return {g for g, forms in _MODIFIER_GROUPS.items()
+            if any(f in (text or "") or f in low for f in forms)}
+
+
+def _contrast_pos(text):
+    """Start of the affirmed segment in a contrastive negation
+    （不是X而是Y / not X but Y), or None."""
+    t = text or ""
+    for marker in ("而是", "反而是"):
+        mp = t.find(marker)
+        if mp >= 0 and any(n in t[:mp] for n in ("不", "未", "没", "非")):
+            return mp + len(marker)
+    low = t.lower()
+    bm = re.search(r"(?<![A-Za-z])but(?![A-Za-z])", low)
+    if bm and re.search(r"(?<![A-Za-z])(not|n't|no|never)(?![A-Za-z])", low[:bm.start()]):
+        return bm.end()
+    return None
+
+
+_COMPETING_FACET_FORMS = ["阈值", "限值", "饱和", "检出限", "检测限", "上限", "下限",
+                          "threshold", "limit", "saturation", "detection limit"]
+
+
+def _facet_implicit_ok(facet, sentence, value):
+    """浓度 is the default facet of a bare measured value: 溶解氧为
+    6.8 mg/L states a concentration. Satisfied when the value unit
+    is concentration-family and the value clause names no competing
+    facet （阈值/饱和度/检出限…), so a threshold or saturation value
+    can never borrow it."""
+    if facet != "浓度" or not value:
+        return False
+    if unit_family(value.get("unit")) != "concentration":
+        return False
+    clause = _clause_of(sentence, value["start"])
+    low = clause.lower()
+    return not any(f in clause or f in low for f in _COMPETING_FACET_FORMS)
+
+
+def _position_of(text):
+    """Before/after position of a clause or question （处理前/处理后）."""
+    if re.search(r"处理后|干预后|治疗后|实验后|用药后|after", text or "", re.I):
+        return "after"
+    if re.search(r"处理前|干预前|治疗前|实验前|用药前|before", text or "", re.I):
+        return "before"
+    return ""
+
+
+def condition_of(sentence, value_start):
+    clause = _clause_of(sentence, value_start)
+    labels = _labels_in(clause)
+    for lab in sorted(labels):
+        if re.match(r"第\d+组$|[A-Z]组$", lab):
+            return lab
+    for mk in _FLOW_MARKERS:
+        if mk in clause:
+            return mk
+    pos = _position_of(clause)
+    if pos:
+        return "处理后" if pos == "after" else "处理前"
+    return _season_condition(clause)
 
 
 def _respectively_pick(prop, text, compatible):
@@ -965,7 +1166,30 @@ def _respectively_pick(prop, text, compatible):
     return None
 
 
-def _edge_for(prop, sent_entry, matched, heading_matched, chunk_bound_facets=None):
+def chunk_context_for(prop, chunk_texts, prev_chunk_texts=None):
+    """Binding context of one chunk for a proposition: facet concepts
+    co-occurring with a subject concept in some sentence of the chunk
+    (same-chunk binding), the same for the immediately preceding
+    chunk of the same document (cross-paragraph anaphora binding),
+    and the named partition labels present in the chunk."""
+    subj_forms = [f for c in prop["concepts"] if not _is_facet_concept(c["concept"]) for f in c["forms"]]
+
+    def _bound(texts):
+        facets = set()
+        for t in texts or []:
+            m_all, _ = concept_match(prop["concepts"], t)
+            here = [c for c in m_all if _is_facet_concept(c)]
+            if here and (not subj_forms or any(form_matches(f, t) for f in subj_forms)):
+                facets.update(here)
+        return facets
+
+    labels = set()
+    for t in chunk_texts or []:
+        labels |= _labels_in(t)
+    return {"facets": _bound(chunk_texts), "prev_facets": _bound(prev_chunk_texts), "labels": labels}
+
+
+def _edge_for(prop, sent_entry, matched, heading_matched, chunk_ctx=None):
     doc = sent_entry["doc"]
     text = sent_entry["text"]
     concepts = prop["concepts"]
@@ -991,9 +1215,28 @@ def _edge_for(prop, sent_entry, matched, heading_matched, chunk_bound_facets=Non
         compatible = [resp] + [v for v in compatible if v is not resp]
     elif compatible:
         corr_end = _correction_pos(text)
+        contrast_at = _contrast_pos(text)
+        prop_labels = _labels_in(prop["text"])
+        prop_cond = _season_condition(prop["text"])
+        prop_mods = _modifier_groups(prop["text"])
 
         def _rank(v):
             corr_rank = 0 if (corr_end is not None and v["start"] >= corr_end) else 1
+            contrast_rank = 0 if (contrast_at is None or v["start"] >= contrast_at) else 1
+            vclause = _clause_of(text, v["start"])
+            label_rank = 0
+            if prop_labels:
+                label_rank = 0 if (_labels_in(vclause) & prop_labels) else 1
+            cond_rank = 0
+            if prop_cond:
+                cond_rank = 0 if _season_condition(vclause) in (prop_cond, "") else 1
+            prop_pos = _position_of(prop["text"])
+            pos_rank = 0
+            if prop_pos:
+                pos_rank = 0 if _position_of(vclause) == prop_pos else 1
+            mod_rank = 0
+            if prop_mods:
+                mod_rank = 0 if prop_mods <= _modifier_groups(vclause) else 1
             vstage = _stage_for_value(text, v["start"])
             stage_rank = 0 if (prop_stage is None or vstage in (prop_stage, "unspecified")) else 1
             # for faceted quantities the value whose own clause names
@@ -1013,7 +1256,7 @@ def _edge_for(prop, sent_entry, matched, heading_matched, chunk_bound_facets=Non
                     idx = text.lower().find(f.lower())
                     if idx >= 0:
                         best = min(best, abs(idx - v["start"]))
-            return (corr_rank, stage_rank, facet_rank, clause_rank, best)
+            return (corr_rank, contrast_rank, label_rank, cond_rank, pos_rank, mod_rank, stage_rank, facet_rank, clause_rank, best)
 
         compatible.sort(key=_rank)
     chosen = compatible[0] if compatible else None
@@ -1044,23 +1287,50 @@ def _edge_for(prop, sent_entry, matched, heading_matched, chunk_bound_facets=Non
                      if not any(mk in fc.lower() for mk in ("实际", "计划", "actual", "planned"))]
     facet_ok = all(fc in matched_all for fc in strict_facets)
     subject_ok = (not subject_concepts) or any(sc in matched_all for sc in subject_concepts)
+    # a temperature subject is also bound by a temperature-unit value
+    # （水样在4°C下冷藏保存 states a storage temperature without the
+    # word 温度）; unit forms are not concept forms, so a neighbouring
+    # 水温 sentence in the same chunk cannot borrow the facet binding
+    if chosen and "温度" in subject_concepts and "温度" not in matched_all \
+            and unit_family(chosen.get("unit")) == "temperature":
+        matched_all = matched_all + ["温度"]
+        coverage = len(matched_all) / total
+        subject_ok = True
     # chunk-level facet binding (v4): a sibling sentence in the same
     # chunk binds subject+facet （溶解氧阈值见表1。表1列出溶解氧6.0 /
     # 溶解氧阈值已更新。该值为6.0); counts only when this sentence
     # names the subject or refers back to the value anaphorically.
+    # Cross-paragraph binding (v5): the immediately preceding chunk
+    # of the same document may bind subject+facet for an anaphoric
+    # value sentence （阈值见附表说明。¶ 该值为6.0); a bare measured
+    # value in the next paragraph never borrows the binding.
     chunk_ok = False
-    if strict_facets and chunk_bound_facets and all(fc in chunk_bound_facets for fc in strict_facets):
+    chunk_facets = (chunk_ctx or {}).get("facets") or set()
+    prev_facets = (chunk_ctx or {}).get("prev_facets") or set()
+    if strict_facets and (chunk_facets or prev_facets):
         # chunk binding is for cross-sentence references only: when
         # the facet already appears in this sentence, clause rules
         # govern （溶解氧报告共12页，阈值见附件 must not settle 12)
         facet_forms_all = [f for c in concepts if c["concept"] in strict_facets for f in c["forms"]]
         facet_in_sentence = any(form_matches(f, text) for f in facet_forms_all)
         subj_forms_all = [f for c in concepts if not _is_facet_concept(c["concept"]) for f in c["forms"]]
-        if not facet_in_sentence and (any(form_matches(f, text) for f in subj_forms_all) or \
-                re.search(r"该值|此值|其值|该阈值|该限值|该浓度|该温度|该数值|this value|the value", text or "", re.I)):
+        anaphoric = bool(re.search(r"该值|此值|其值|该阈值|该限值|该浓度|该温度|该数值|该结果|此结果|this value|the value", text or "", re.I))
+        if not facet_in_sentence and all(fc in chunk_facets for fc in strict_facets) and \
+                (any(form_matches(f, text) for f in subj_forms_all) or anaphoric):
             chunk_ok = True
             facet_ok = True
             subject_ok = True
+        elif not facet_in_sentence and prev_facets and all(fc in prev_facets for fc in strict_facets) and anaphoric:
+            chunk_ok = True
+            facet_ok = True
+            subject_ok = True
+    # 浓度 implicit facet: a bare measured value with a concentration
+    # unit states the concentration （溶解氧为6.8 mg/L answers 溶解氧
+    # 浓度）; competing facets in the clause block the borrowing
+    implicit_facets = [fc for fc in strict_facets
+                       if fc not in matched_all and _facet_implicit_ok(fc, text, chosen)]
+    if implicit_facets and all(fc in matched_all or fc in implicit_facets for fc in strict_facets):
+        facet_ok = True
     # a bound assertion （不得低于/不超过） states a limit even without
     # the word 阈值； a detection-limit value operationalizes 浓度
     if chosen and chosen.get("bound") and strict_facets and \
@@ -1079,6 +1349,25 @@ def _edge_for(prop, sent_entry, matched, heading_matched, chunk_bound_facets=Non
             facet_forms = [f for c in concepts if c["concept"] in strict_facets for f in c["forms"]]
             clause_ok = bool(heading_matched) or any(form_matches(f, clause) for f in facet_forms) \
                 or bool(chosen.get("bound"))
+            if not clause_ok and implicit_facets and \
+                    all(fc in matched_all or fc in implicit_facets for fc in strict_facets):
+                # implicit 浓度： the subject in the value clause binds,
+                # or in the immediately preceding clause when the value
+                # clause carries a relation/contrast cue （溶解氧不是
+                # 6.5，而是6.0)
+                subj_forms_imp = [f for c in concepts if not _is_facet_concept(c["concept"]) for f in c["forms"]]
+                clause_ok = any(form_matches(f, clause) for f in subj_forms_imp)
+                if not clause_ok and _relation_present(clause):
+                    clauses = _clauses(text)
+                    ci, p = None, 0
+                    for i, c in enumerate(clauses):
+                        idx = text.find(c, p)
+                        if idx <= chosen["start"] <= idx + len(c):
+                            ci = i
+                            break
+                        p = idx + len(c)
+                    if ci and ci > 0 and any(form_matches(f, clauses[ci - 1]) for f in subj_forms_imp):
+                        clause_ok = True
             if not clause_ok:
                 # facet in the immediately preceding clause with a
                 # relation cue in the value clause still binds
@@ -1114,6 +1403,45 @@ def _edge_for(prop, sent_entry, matched, heading_matched, chunk_bound_facets=Non
                     clause_ok = True
         if not clause_ok and resp is not None:
             clause_ok = True
+    # named-label / asked-condition / distinguishing-modifier binding:
+    # a proposition naming 第2组 / 湖滨站 / 夏季 / 出水 is answered only
+    # by a value whose clause carries that label, condition or
+    # modifier (chunk-level label counts when the chunk names exactly
+    # the asked label, e.g. a table row split across sentences)
+    label_ok, cond_ok, mod_ok = True, True, True
+    if chosen:
+        vclause = _clause_of(text, chosen["start"])
+        prop_labels = _labels_in(prop["text"])
+        if prop_labels:
+            clause_labels = _labels_in(vclause)
+            chunk_labels = (chunk_ctx or {}).get("labels") or set()
+            label_ok = bool(clause_labels & prop_labels) or \
+                (not clause_labels and chunk_labels == prop_labels)
+        prop_cond = _season_condition(prop["text"])
+        if prop_cond:
+            cond_ok = _season_condition(vclause) in (prop_cond, "")
+        prop_pos = _position_of(prop["text"])
+        if prop_pos:
+            # a 处理后 question is not answered by the 处理前 value;
+            # an unmarked value still answers (only value available)
+            cond_ok = cond_ok and _position_of(vclause) in (prop_pos, "")
+        prop_mods = _modifier_groups(prop["text"])
+        if prop_mods:
+            # the modifier may sit in the immediately preceding clause
+            # of the same sentence （样品在冷藏条件下保存，其温度为4°C)
+            mods_here = _modifier_groups(vclause)
+            if not prop_mods <= mods_here:
+                clauses = _clauses(text)
+                ci, p = None, 0
+                for i, c in enumerate(clauses):
+                    idx = text.find(c, p)
+                    if idx <= chosen["start"] <= idx + len(c):
+                        ci = i
+                        break
+                    p = idx + len(c)
+                if ci and ci > 0:
+                    mods_here = mods_here | _modifier_groups(clauses[ci - 1])
+            mod_ok = prop_mods <= mods_here
     # exception clause: 除X外其余… does not answer a question about X
     exception = ""
     exc_m = re.search(r"除(.{1,16}?)外", text or "")
@@ -1145,6 +1473,7 @@ def _edge_for(prop, sent_entry, matched, heading_matched, chunk_bound_facets=Non
         "doc_date": (doc.get("metadata") or {}).get("date"),
         "relation": relation, "stage_ok": stage_ok,
         "facet_ok": facet_ok, "subject_ok": subject_ok, "clause_ok": clause_ok,
+        "label_ok": label_ok, "cond_ok": cond_ok, "mod_ok": mod_ok,
     }
     if is_absence(text, concepts) and not compatible:
         edge["type"] = "ABSENCE"
@@ -1152,7 +1481,7 @@ def _edge_for(prop, sent_entry, matched, heading_matched, chunk_bound_facets=Non
         edge["support_strength"] = "absence"
         return edge
     strong = (coverage >= 0.5 or chunk_ok) and (matched_all or chunk_ok) and compatible and relation and stage_ok \
-        and facet_ok and subject_ok and clause_ok and not exception_excludes
+        and facet_ok and subject_ok and clause_ok and label_ok and cond_ok and mod_ok and not exception_excludes
     if strong:
         if pol == "negated":
             edge["type"] = "CONTRADICTS"
@@ -1177,6 +1506,12 @@ def _edge_for(prop, sent_entry, matched, heading_matched, chunk_bound_facets=Non
         reasons.append("no answer-bearing value for kind '%s'" % prop["kind"])
     if compatible and not clause_ok:
         reasons.append("value sits in a clause that does not name the proposition concepts")
+    if compatible and not label_ok:
+        reasons.append("value clause does not name the asked label (%s)" % ", ".join(sorted(_labels_in(prop["text"]))))
+    if compatible and not cond_ok:
+        reasons.append("value is stated under a different condition than asked (%s)" % _season_condition(prop["text"]))
+    if compatible and not mod_ok:
+        reasons.append("value clause does not carry the asked distinguishing modifier (%s)" % ", ".join(sorted(_modifier_groups(prop["text"]))))
     if not relation:
         reasons.append("no relation cue binding the value")
     if not stage_ok:
@@ -1228,21 +1563,19 @@ def _backward_contradictions(prop, support_edges, sentences):
             if not shared:
                 continue
             # distinguishing-modifier guard: 保存温度 (storage) is not 水温
-            # (water temperature); 孵育温度 is not 保存温度. If exactly one
-            # side carries a distinguishing modifier, they are different
-            # quantities and must not contradict each other.
-            modifiers = ["保存", "存储", "冷藏", "孵育", "培养", "烘箱", "室温", "storage", "incubation"]
-            sup_mods = {m for m in modifiers if m in sup_qual or m in sup["sentence"][:sup["values"][0]["start"] + 12]}
-            cand_mods = {m for m in modifiers if m in qual or m in s["text"][:vals[0]["start"] + 12]}
-            if sup_mods != cand_mods and (sup_mods or cand_mods):
-                # same quantity only if the modifier sets agree on the
-                # storage/incubation distinction
-                if ("保存" in sup_mods or "存储" in sup_mods or "冷藏" in sup_mods or "storage" in sup_mods) != \
-                   ("保存" in cand_mods or "存储" in cand_mods or "冷藏" in cand_mods or "storage" in cand_mods):
-                    continue
-                if ("孵育" in sup_mods or "培养" in sup_mods or "incubation" in sup_mods) != \
-                   ("孵育" in cand_mods or "培养" in cand_mods or "incubation" in cand_mods):
-                    continue
+            # (water temperature); 进水温度 is not 出水温度. Modifier
+            # groups are read from each value's own clause; sides whose
+            # groups differ are different quantities and must not
+            # contradict each other.
+            sup_mods = _modifier_groups(_clause_of(sup["sentence"], sup["values"][0]["start"]))
+            cand_mods = _modifier_groups(_clause_of(s["text"], vals[0]["start"]))
+            if sup_mods != cand_mods:
+                continue
+            # a proposition naming a label （湖滨站 / 第2组） is contradicted
+            # only by a value carrying the same label
+            prop_labels = _labels_in(prop["text"])
+            if prop_labels and not (_labels_in(_clause_of(s["text"], vals[0]["start"])) & prop_labels):
+                continue
             for v in vals:
                 if not _values_compatible(prop["kind"], v["value"], sup_val, v.get("unit"), sup["values"][0].get("unit")) and unit_family(v["unit"]) == sup_fam:
                     if polarity(s["text"], [v], concepts) == "negated" and not v.get("bound"):
@@ -1259,9 +1592,12 @@ def _backward_contradictions(prop, support_edges, sentences):
                         continue
                     # ... and, for faceted quantities, the facet too:
                     # a measured dissolved-oxygen value does not
-                    # contradict a threshold
+                    # contradict a threshold （浓度 may be implicit in
+                    # a concentration-unit value, as on the support side)
+                    facet_concepts_c = [c["concept"] for c in concepts if _is_facet_concept(c["concept"])]
                     facet_forms = [f for c in concepts if _is_facet_concept(c["concept"]) for f in c["forms"]]
-                    if facet_forms and not v.get("bound") and not any(form_matches(f, s["text"]) for f in facet_forms):
+                    if facet_forms and not v.get("bound") and not any(form_matches(f, s["text"]) for f in facet_forms) \
+                            and not all(_facet_implicit_ok(fc, s["text"], v) for fc in facet_concepts_c):
                         continue
                     contradictions.append({
                         "type": "CONTRADICTS", "doc_id": s["doc_id"], "anchor": s["anchor"],
@@ -1293,7 +1629,9 @@ OPERATION_PATTERNS = [
     ("mean", re.compile(r"平均|average|mean", re.I)),
     ("sum", re.compile(r"合计|总计|总共|一共|总和|sum|total", re.I)),
     ("compare_max", re.compile(r"更高|更低|更大|更小|最高|最低|最大|最小|higher|larger|greater|highest|maximum", re.I)),
-    ("diff", re.compile(r"相差|差多少|差值|高出|低了|多多少|少多少|differ|difference", re.I)),
+    ("diff", re.compile(r"相差|差多少|差值|高出|低了|多多少|少多少|differ|difference"
+                        r"|(提高|降低|增加|减少|提升|下降|上升|增长|回落|变化)了多少"
+                        r"|how much (?:did|has|have).*(?:increase|decrease|change|rise|fall)", re.I)),
 ]
 
 
@@ -1306,6 +1644,8 @@ def detect_operation(text):
 
 _OP_STOP_WORDS = ["实际", "计划", "合计", "总计", "总共", "一共", "平均", "几倍", "比值", "相差", "增幅",
                   "占比", "百分点", "相比", "多少", "什么", "采集了", "采集", "提升了", "增加了",
+                  "提高了", "降低了", "减少了", "下降了", "上升了", "增长了", "变化了",
+                  "处理后", "处理前", "干预后", "干预前", "治疗后", "治疗前",
                   "三个", "两个", "各站点", "各站", "站点", "更高", "列出", "全部", "时间顺序",
                   "顺序", "三次", "两次", "总样本", "总", "是", "的", "了", "为", "在", "与", "和"]
 
@@ -1345,15 +1685,18 @@ def _operand_label(clause, doc_id):
     m = re.search(r"(第[一二三四五六七八九十\d]+次)", clause)
     if m:
         return m.group(1)
+    m = re.search(r"(上午|下午|早上|中午|晚上|夜间|白天|凌晨)", clause)
+    if m:
+        return m.group(1)
     m = re.search(r"(Site\s+[A-Za-z0-9]+|Station\s+[A-Za-z0-9]+)", clause)
     if m:
         return m.group(1)
-    m = re.search(r"([^\s，。；;、,]{1,8}?站)", clause)
-    if m:
-        return re.sub(r"^(其中|共|在|于)", "", m.group(1))
-    m = re.search(r"([^\s，。；;、,]{1,8}?组)", clause)
-    if m:
-        return m.group(1)
+    labels = _labels_in(clause)
+    for lab in sorted(labels):
+        if lab.endswith("站"):
+            return lab
+    for lab in sorted(labels):
+        return lab
     return doc_id
 
 
@@ -1403,8 +1746,9 @@ def collect_operands(prop, sentences, history_q=False):
                 continue
             # operands must belong to the asked quantity family:
             # a staged dissolved-oxygen value is not a sample-count
-            # operand for a diff over samples
-            if op != "timeline" and asked_fam and fam and fam != "other" and fam != asked_fam:
+            # operand for a diff over samples, and a run count （三次）
+            # is not a temperature operand for a mean over temperatures
+            if op != "timeline" and asked_fam and fam and fam != asked_fam:
                 continue
             # a stage-named aggregate （实际合计） sums only that stage
             if prop_stage and op in ("sum", "mean", "share", "compare_max") \
@@ -1419,14 +1763,37 @@ def collect_operands(prop, sentences, history_q=False):
                 continue
             if op != "share" and not labeled and re.search(r"共[^，。；;]{0,6}$", s["text"][:v["start"]]):
                 continue
-            if op != "timeline" and v.get("norm_value") is None:
+            # a stated change （溶解氧提高了1.0) is a result, not an operand
+            if op in ("diff", "ratio", "pct_points", "pct_change") and \
+                    re.search(r"(提高|降低|增加|减少|提升|下降|上升|增长|回落)了?\s*$", s["text"][:v["start"]]):
                 continue
+            if op != "timeline" and v.get("norm_value") is None:
+                # unitless values whose clause names the subject take
+                # the asked family's canonical unit （样本量=30 table
+                # cells, 水温=18 rows); unbound unitless numbers stay
+                # unnormalized and are skipped
+                canon = {"count": "count", "temperature": "°C", "concentration": "mg/L",
+                          "ratio": "%", "length": "m", "volume": "L", "mass": "g",
+                          "duration": "h"}.get(asked_fam or "")
+                if canon and subject_form is not None:
+                    try:
+                        v = dict(v, norm_value=float(str(v["value"]).replace(",", "")), norm_unit=canon)
+                    except Exception:
+                        continue
+                else:
+                    continue
             # 由X提升到Y: position labels distinguish the two operands
             before_v = s["text"][:v["start"]]
             if re.search(r"(?:提升到|增加到|降到|到|至)[^，。；;]*$", before_v) and op in ("pct_points", "pct_change", "diff", "ratio"):
                 label = "__to__"
             elif re.search(r"由[^，。；;]*$", before_v) and op in ("pct_points", "pct_change", "diff", "ratio"):
                 label = "__from__"
+            # 处理前/处理后 (before/after) operands for change questions
+            if op in ("pct_points", "pct_change", "diff", "ratio"):
+                if re.search(r"处理后|干预后|治疗后|实验后|用药后|after", clause, re.I):
+                    label = "__to__"
+                elif re.search(r"处理前|干预前|治疗前|实验前|用药前|before", clause, re.I):
+                    label = "__from__"
             if stage in ("planned", "actual") and op in ("ratio", "diff"):
                 label = stage
             if re.search(r"共|总计|合计|总共|total", clause, re.I) and op == "share":
@@ -1509,7 +1876,9 @@ def compute_operation(op, operands, prop_text=""):
             # stage labels （实际/计划） order first: both operands may
             # share a generic subject form （样本量）, which must not
             # flatten the actual-vs-planned order
-            keys = {"actual": ["实际", "actual"], "planned": ["计划", "planned"]}
+            keys = {"actual": ["实际", "actual"], "planned": ["计划", "planned"],
+                    "__to__": ["处理后", "干预后", "治疗后", "after", "到"],
+                    "__from__": ["处理前", "干预前", "治疗前", "before", "由"]}
             if o["label"] in keys:
                 for k in keys[o["label"]]:
                     idx = prop_text.find(k)
@@ -1565,7 +1934,7 @@ def _stated_aggregate(op, supports):
         "mean": r"平均|average|mean",
         "sum": r"合计|总计|总共|共计|共|total|sum",
         "compare_max": r"最高|最低|最大|最小|highest|maximum|lowest|minimum",
-        "diff": r"相差|差值|differ",
+        "diff": r"相差|差值|differ|提高了|降低了|增加了|减少了|提升了|下降了",
     }.get(op)
     if not markers:
         return None
@@ -1836,25 +2205,38 @@ def answer_question(qid, question, ledger, all_sentences=None):
     asked_unit = _asked_unit(question)
     prop_results = []
     searches = []
+    # chunk order per document (for previous-chunk anaphora binding)
+    chunk_order = []
+    chunk_texts = {}
+    for s in sentences:
+        key = (s["doc_id"], s["anchor"])
+        if key not in chunk_texts:
+            chunk_texts[key] = []
+            chunk_order.append(key)
+        chunk_texts[key].append(s["text"])
+    prev_chunk = {}
+    last_by_doc = {}
+    for key in chunk_order:
+        if key[0] in last_by_doc:
+            prev_chunk[key] = last_by_doc[key[0]]
+        last_by_doc[key[0]] = key
     for prop in props:
         candidates = _route_candidates(sentences, prop, ledger)
-        # chunk-level subject+facet bindings for this proposition:
-        # facet concepts that co-occur with a subject concept in some
-        # sentence of the chunk (cross-sentence table/anaphora refs)
-        subj_forms_prop = [f for c in prop["concepts"] if not _is_facet_concept(c["concept"]) for f in c["forms"]]
-        chunk_bound = {}
-        for s in sentences:
-            m_all, _ = concept_match(prop["concepts"], s["text"])
-            facets_here = [c for c in m_all if _is_facet_concept(c)]
-            if facets_here and (not subj_forms_prop or any(form_matches(f, s["text"]) for f in subj_forms_prop)):
-                chunk_bound.setdefault((s["doc_id"], s["anchor"]), set()).update(facets_here)
+        # chunk-level binding context for this proposition: facets
+        # bound in the chunk itself, facets bound in the immediately
+        # preceding chunk of the same document, and chunk labels
+        chunk_ctxs = {}
+        for key in chunk_order:
+            prev_texts = chunk_texts.get(prev_chunk[key]) if key in prev_chunk else None
+            chunk_ctxs[key] = chunk_context_for(prop, chunk_texts[key], prev_texts)
         edges = []
         routed_ids = {id(s) for _sc, s, _m, _f, _h in candidates}
         for s in sentences:
             # R3 chunk route: a value sentence in a subject+facet-bound
-            # chunk is a candidate even when it only refers back
-            # anaphorically （该值为6.0 mg/L)
-            if id(s) in routed_ids or (s["doc_id"], s["anchor"]) not in chunk_bound:
+            # chunk (or following one, anaphorically) is a candidate
+            # even when it only refers back （该值为6.0 mg/L)
+            ctx = chunk_ctxs.get((s["doc_id"], s["anchor"])) or {}
+            if id(s) in routed_ids or not (ctx.get("facets") or ctx.get("prev_facets")):
                 continue
             if not extract_values(s["text"], prop["kind"], prop["concepts"]):
                 continue
@@ -1869,7 +2251,7 @@ def answer_question(qid, question, ledger, all_sentences=None):
             if not history_q and doc.get("superseded") and not doc.get("is_searchable_latest"):
                 continue
             edges.append(_edge_for(prop, s, matched, heading_matched,
-                                   chunk_bound.get((s["doc_id"], s["anchor"]))))
+                                   chunk_ctxs.get((s["doc_id"], s["anchor"]))))
         supports = [e for e in edges if e["type"] == "SUPPORTS"]
         absences = [e for e in edges if e["type"] == "ABSENCE"]
         mentions = [e for e in edges if e["type"] == "MENTIONS"]
@@ -1909,6 +2291,11 @@ def answer_question(qid, question, ledger, all_sentences=None):
             status = "conflicting"
         elif supports and contradictions and not adjudication:
             status = "conflicting"
+        elif operation and op_value is None and supports:
+            # an operation question whose computation failed (and no
+            # stated aggregate governs) must not settle on a single
+            # operand value: 提高了多少 is not answered by 处理前的值
+            status = "weak"
         elif supports:
             status = "settled"
         elif absences:

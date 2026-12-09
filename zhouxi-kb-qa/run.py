@@ -793,10 +793,14 @@ def _num_key(num_str):
         return None
 
 
-def _recompute_edge(prop, cit, doc_by_id):
+def _recompute_edge(prop, cit, doc_by_id, chunk=None, prev_chunk=None):
     """Re-type one cited quote against its proposition (support
     re-check, not mere presence): value + subject/facet concepts +
-    polarity + stage/version binding, with heading context."""
+    polarity + stage/version binding, with heading context. The
+    re-typing runs under the same chunk binding context as the
+    graph pass (same-chunk siblings + previous-chunk anaphora +
+    chunk labels), so a legitimate cross-sentence support is not
+    false-failed for lacking context the scorer-side quote omits."""
     doc = doc_by_id.get(cit.get("doc_id"), {})
     sent_entry = {"doc_id": cit.get("doc_id"), "anchor": cit.get("anchor"),
                   "locator": cit.get("locator") or {}, "text": cit.get("quote", ""),
@@ -806,7 +810,12 @@ def _recompute_edge(prop, cit, doc_by_id):
     heading_matched = []
     if sent_entry["heading"]:
         heading_matched, _ = graph.concept_match(prop["concepts"], sent_entry["heading"])
-    return graph._edge_for(prop, sent_entry, matched, heading_matched)
+    chunk_ctx = None
+    if chunk is not None:
+        chunk_ctx = graph.chunk_context_for(
+            prop, chunk.get("sentences") or [],
+            (prev_chunk or {}).get("sentences") if prev_chunk else None)
+    return graph._edge_for(prop, sent_entry, matched, heading_matched, chunk_ctx)
 
 
 def _operation_arithmetic_ok(claim, prop_public):
@@ -838,6 +847,19 @@ def _operation_arithmetic_ok(claim, prop_public):
         return "operand citations carry no operand values"
     labels = claim.get("operand_labels") or []
     recorded_vals = claim.get("computed_from") or []
+    known_units = {v.get("norm_unit") for v, _c in pool if v.get("norm_unit")}
+
+    def _operand_norm(v):
+        # mirror collect_operands: unitless table cells take the
+        # operands' canonical unit so the arithmetic recomputes on
+        # the same operands
+        if v.get("norm_value") is not None:
+            return v.get("norm_value"), v.get("norm_unit")
+        try:
+            return float(str(v["value"]).replace(",", "")), (next(iter(known_units)) if len(known_units) == 1 else "count")
+        except Exception:
+            return None, None
+
     operands = []
     if recorded_vals:
         for i, rec in enumerate(recorded_vals):
@@ -849,14 +871,16 @@ def _operation_arithmetic_ok(claim, prop_public):
             if hit is None:
                 return "recorded operand %s not extractable from cited quotes" % rec
             v, cit = hit
+            nv, nu = _operand_norm(v)
             operands.append({"label": labels[i] if i < len(labels) else cit["doc_id"],
                              "value": v["value"], "unit": v.get("unit", ""),
-                             "norm_value": v.get("norm_value"), "norm_unit": v.get("norm_unit"),
+                             "norm_value": nv, "norm_unit": nu,
                              "stage": graph._stage_for_value(cit.get("quote", ""), v["start"])})
     else:
         for v, cit in pool:
+            nv, nu = _operand_norm(v)
             operands.append({"label": cit["doc_id"], "value": v["value"], "unit": v.get("unit", ""),
-                             "norm_value": v.get("norm_value"), "norm_unit": v.get("norm_unit"),
+                             "norm_value": nv, "norm_unit": nu,
                              "stage": graph._stage_for_value(cit.get("quote", ""), v["start"])})
     uniq, seen = [], set()
     for o in operands:
@@ -886,11 +910,16 @@ def _operation_arithmetic_ok(claim, prop_public):
 
 def check_claims(ledger, answers):
     chunk_by_anchor = {}
+    prev_chunk_by_anchor = {}
     doc_by_id = {}
     for d in ledger["documents"]:
         doc_by_id[d["doc_id"]] = d
+        prev = None
         for ch in d["chunks"]:
             chunk_by_anchor[ch["anchor"]] = ch
+            if prev is not None:
+                prev_chunk_by_anchor[ch["anchor"]] = prev
+            prev = ch
     results, unanchored = [], []
     for ans in answers:
         props_by_id = {p["proposition_id"]: p for p in graph.split_propositions(ans.get("question", ""))}
@@ -919,7 +948,9 @@ def check_claims(ledger, answers):
             prop = props_by_id.get(claim.get("proposition_id"))
             if prop is not None and claim.get("citations"):
                 for cit in claim["citations"]:
-                    edge = _recompute_edge(prop, cit, doc_by_id)
+                    edge = _recompute_edge(prop, cit, doc_by_id,
+                                           chunk_by_anchor.get(cit.get("anchor")),
+                                           prev_chunk_by_anchor.get(cit.get("anchor")))
                     if claim.get("absence_evidence"):
                         if edge["type"] != "ABSENCE":
                             problems.append("absence claim recomputes as %s: %s" % (edge["type"], edge.get("why", "")))

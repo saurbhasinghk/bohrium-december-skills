@@ -304,7 +304,7 @@ basis; storage 4 °C excluded), Q5 answered （湖滨湿地站）, Q6
 not_in_kb with absence evidence, Q7 answered (storage 4 °C);
 direct answers carry units; contract fills 11 of 12 fields
 (`journal_submission_id` deliberately unfillable → status 部分完成）;
-`SELF_CHECK: PASS`. `sample/selftest.py` (88/88) additionally locks
+`SELF_CHECK: PASS`. `sample/selftest.py` (116/116) additionally locks
 in the trap classes: PDF TJ/hex/CMap/ASCII85+Flate and nested-dict
 variants generated at runtime (the package ships no PDF), polarity
 binding both ways incl. same-clause unrelated negation, CJK ≥3-char
@@ -323,7 +323,18 @@ composites, correction-of-correction chains, respectively binding,
 version-specific questions, hand-settled-conflict tamper
 detection, and result-only `directAnswers` tamper detection
 (editing the scored answer in `result.json` alone fails verify
-and the build drift gate, naming the question and field).
+and the build drift gate, naming the question and field), and the
+v5 last-attempt classes: cross-paragraph anaphora binding that
+never borrows another subject's facet or a bare measured value,
+verify recomputing edges with the same chunk context the graph
+used, negative/exponent/chinese-numeral value forms, compound
+two-sided bounds, entity/group/position label binding （第2组，
+处理后， 进水/出水）, modifier-group conflict separation,
+contrastive negation （不是18而是17), concentration stated by a
+bare measured value but never by a threshold or saturation value,
+change-amount computation （提高了多少 vs 提高到多少） that never
+settles on a lone operand, markdown-table rows as labelled
+records and sum operands, and time-of-day operand labels.
 
 ## Tool reference
 
@@ -365,9 +376,14 @@ not-in-KB rule, or the verify gate.
   concepts, but synonym-distant paraphrases can still miss and
   surface only as MENTIONS nearest evidence rather than hidden.
 - Conflict qualifiers are lexical: quantities distinguished only by
-  a distant modifier can still merge despite the
-  storage/incubation modifier guard; absence of a CONTRADICTS edge
-  is not proof of consistency.
+  a distant modifier can still merge despite the modifier-group
+  guard (storage/incubation/inlet/outlet/ambient/air/body/oil/oven);
+  absence of a CONTRADICTS edge is not proof of consistency.
+- Anaphora binding crosses at most one paragraph boundary within a
+  document, and only for anaphoric value sentences （该值/此值…): a
+  facet stated in another file, or two paragraphs away, still
+  surfaces as MENTIONS nearest evidence — an honest miss, never a
+  borrowed settlement.
 - PDF extraction covers Flate/ASCII85/ASCIIHex streams with
   operator-stack Tj/TJ parsing and ToUnicode CMaps; LZWDecode
   streams and image-only scans yield recorded coverage gaps, not

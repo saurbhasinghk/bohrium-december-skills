@@ -13,9 +13,13 @@ description: Answer questions from a research knowledge base (mixed-format file 
 python3 /skills/weekly-skill/run.py run --case /input/case.json --task /input/task.md --input-dir /input --out-dir /app/output --work-dir /app/work --auto
 ```
 
-Exit-code semantics: exit 0 whenever `result.json` is written (a partial
-result with honest MISSING items included); nonzero only when no result
-could be written or the built-in verify fails.
+Exit-code semantics: exit 0 whenever `result.json` is written and the
+built-in verify passes (a partial result with honest MISSING items
+included); exit 1 only on verify FAIL; exit 2 on bad input. Guard:
+if a good result already exists in `/app/output` and the input paths
+look mispointed (unreadable case, missing/empty input dir, no
+questions, different case_id), the run refuses to overwrite it,
+prints `GUARD: …`, and exits 2 with the previous result untouched.
 
 This writes a contract-complete provisional set to `/app/output` first
 (so a deliverable exists even if you stop here), then: discovers the
@@ -23,7 +27,8 @@ corpus, manifest, questions and operation requests under `/input`;
 inventories every file across six dimensions (file type, metadata
 fields with sources, directory hierarchy, duplicates by SHA-256 +
 normalized text, version chains with supersession edges, permissions
-+ provenance); extracts text from text/CSV/JSON/HTML/XML, PDF
++ provenance); extracts text from text/CSV/JSON/HTML/XML (UTF-8,
+GB18030 and UTF-16 decoding, delimiter-sniffed CSV), PDF
 (operator-stack Tj/TJ parsing, Flate/ASCII85/ASCIIHex stream decoding
 by declared filter, block-scoped ToUnicode CMaps incl. array-form
 bfrange, page locators), DOCX (paragraphs, tables, footnotes,
@@ -52,13 +57,29 @@ Every other field is derived by the build command.
 python3 /skills/weekly-skill/run.py build --case /input/case.json --work-dir /app/work --out-dir /app/output
 ```
 
-Build applies the flat edits, honestly downgrades verdicts the
-remaining evidence cannot support, re-derives direct answers,
-proposition tables, gaps, follow-ups, confidence (written rules,
-auditable basis) and the baseline comparison, refills the contract,
-prints the MISSING list, and must print `SELF_CHECK: PASS`. Exit
-codes: 0 complete, 1 partial deliverable written (limits named in
-`result.json`), 2 bad input.
+Build applies the flat edits, re-derives proposition statuses and
+verdicts from the claims that remain (dropping every support
+unsettles the proposition; dropping every counter-claim settles it),
+re-derives direct answers, proposition tables, gaps, follow-ups,
+confidence (written rules, auditable basis) and the baseline
+comparison, refills the contract, prints the MISSING list, and must
+print `SELF_CHECK: PASS`. Build first cross-checks the existing
+output set: a drifted or tampered `result.json` fails with
+`FAIL: pre-existing output drift: …` and is never silently
+overwritten — re-run Step 1 to regenerate from input. Exit codes: 0
+whenever `result.json` is written and verify passes (partial results
+included), 1 verify FAIL, 2 bad input / guard refusal. A standalone
+cross-check is also available at any time:
+
+```bash
+python3 /skills/weekly-skill/run.py verify --case /input/case.json --out-dir /app/output --work-dir /app/work
+```
+
+Verify compares `result.json` against `answers.json`,
+`citation-check.json`, `conflicts.json` and `kb-index.json`,
+recomputes citation support from the work ledger, checks that every
+settled value is traceable to its cited quotes, and that verdicts
+match proposition statuses.
 
 ## Method — three-route evidence graph + backward contradiction search
 
@@ -81,22 +102,30 @@ codes: 0 complete, 1 partial deliverable written (limits named in
    verdict is downgraded to `partially_answered` with the gap named).
 3. **Typed edges.** A sentence SUPPORTS a proposition only with
    concept coverage ≥ 0.5, a compatible value (unit-family guard: a
-   temperature never settles a count; years, date parts and 表3-style
-   reference numbers are not values unless a date is asked), a
-   relation cue or concept-value adjacency (a short value sentence
-   inherits its heading's concepts), affirmed polarity, and
-   stage/version compatibility. Polarity is concept-aware negation
-   binding scoped to the value-bearing clause: `水温未达到18°C` is
-   negated, `无菌采样条件下水温为18°C` stays affirmed (compound
-   exclusions), `showed no contamination` does not negate a
-   temperature value because `no` binds `contamination`, not a
-   proposition concept. Status values match longest-marker-first on
-   word boundaries (`not available` → unavailable, `incomplete` →
-   incomplete). Topical sentences without the requested value are
-   MENTIONS with `why` reasons; passages stating the value is not
-   yet available are ABSENCE edges — positive evidence for
-   `not_in_kb`. A p-value proposition accepts only explicit
-   `p = …`, so a 0.05 significance level never settles it.
+   temperature never settles a count; years, date parts, 表3-style
+   reference numbers and version numbers like `v2` are not values
+   unless a date is asked; ranges are single values; p-value
+   propositions accept `p=`, `p值为`, `p<` and `p-value was` forms
+   but never a bare significance level), a relation cue or
+   concept-value adjacency (a short value sentence inherits its
+   heading's concepts), affirmed polarity, and stage/version
+   compatibility (stage is read per value from its own clause, so
+   计划样本量为100份，实际采集97份 settles both stages correctly).
+   Concepts are facet-deduped （溶解氧阈值 counts as 溶解氧 + 阈值）
+   and the asked unit family never comes from a single CJK char
+   （饱和度 asks the ratio family, not temperature). Polarity is
+   concept-aware negation binding scoped to the value-bearing
+   clause: `水温未达到18°C` is negated, `无菌采样条件下水温为18°C`
+   and `未破损的样品水温为18°C` stay affirmed, `showed no
+   contamination` and `was not damaged and temperature was 18` do
+   not negate a temperature value. Status values match
+   longest-marker-first on word boundaries (`not available` →
+   unavailable, `incomplete` → incomplete). List propositions
+   collect every enumerated item and are never contradicted by
+   another list item. Topical sentences without the requested
+   value are MENTIONS with `why` reasons; passages stating the
+   value is not yet available are ABSENCE edges — positive evidence
+   for `not_in_kb`.
 4. **Backward contradiction search.** Every SUPPORTS value is
    re-searched against the whole corpus: same quantity qualifier,
    same unit family, different value, independent source (duplicates
@@ -107,14 +136,19 @@ codes: 0 complete, 1 partial deliverable written (limits named in
    settled), `partially_answered`, `not_in_kb` (no settling
    evidence; nearest evidence cited with why-not reasons and the
    document that would settle it named), `conflicting_evidence`
-   (both sides cited). Conflicts adjudicate only on a warrant in
-   the materials: an explicit correction/supersession passage
-   governs; a planned-vs-actual stage contrast is presented with
-   stage labels; version discipline settles only when every
+   (both sides cited, values listed in the direct answer).
+   Conflicts adjudicate only on a warrant in the materials: an
+   explicit correction/supersession passage governs with the value
+   stated after the correction marker （由5.0更正为6.0 governs 6.0);
+   a planned-vs-actual stage contrast is presented with stage
+   labels; version discipline settles only when every
    contradicting edge is an older version-chain member — a
    non-versioned memo contradicting the newest protocol stays a
-   live conflict. Every proposition ends settled, conflicting,
-   weak or absent — there is no pending bucket.
+   live conflict. Manifest aliases and note supersessions
+   (`protocol_final supersedes protocol_draft`, JSON or YAML
+   manifest) are applied to the version graph and recorded as
+   operations. Every proposition ends settled, conflicting, weak
+   or absent — there is no pending bucket.
 
 Outputs in `/app/output`: `result.json` (case_id + all contract
 fields; unfillable fields stay `null`, are listed in
@@ -135,7 +169,15 @@ baseline vs the graph pipeline on the same input).
 - **Permission denied** → path and error recorded; access controls
   are never bypassed; answers state the file was not searchable.
 - **Empty corpus / no questions found** → inventory plus honest
-  `not_in_kb`/partial result naming what is missing.
+  `not_in_kb`/partial result naming what is missing (status stays
+  部分完成； an empty corpus never reports 完成）.
+- **Mispointed input paths** → when a good result already exists,
+  run/build refuse to overwrite it (`GUARD: …`, exit 2) instead of
+  silently replacing it with an empty or wrong-case result.
+- **Tampered or drifted output** → verify/build cross-check
+  `result.json` against the artifacts and recompute citation
+  support; any drift fails `SELF_CHECK` and the output set is left
+  untouched for inspection.
 - **Version conflict** (note vs filename chain) → both sides
   presented labelled; no silent pick.
 - **Tool failure mid-run** → the provisional set written at Step 1
@@ -166,18 +208,23 @@ python3 /skills/weekly-skill/run.py build --case /tmp/zxkb/input/case.json --wor
 ```
 
 Expected: Q1 answered (correction governs 6.0 mg/L), Q2 answered
-with a synthesized "differ by 3" claim, Q3 not_in_kb (0.05 level
-does not settle a p-value), Q4 conflicting_evidence (18 vs 17 °C;
-storage 4 °C excluded by the modifier guard), Q5 answered
-（湖滨湿地站）, Q6 not_in_kb with absence evidence （溶解氧饱和度
-matched), Q7 answered (storage 4 °C); contract fills 11 of 12
-fields (`journal_submission_id` deliberately unfillable → status
-部分完成）; `SELF_CHECK: PASS`. `sample/selftest.py` (35/35)
-additionally locks in the trap classes: PDF TJ/hex/CMap/
-ASCII85+Flate variants generated at runtime (the package ships no
-PDF), polarity binding both ways, CJK ≥3-char matching, substring
-and year traps, heading-context values, XLSX header labelling, and
-the searchable-latest provisional fallback.
+with a synthesized "相差 3" claim, Q3 not_in_kb (0.05 level does not
+settle a p-value), Q4 conflicting_evidence (18 vs 17 °C, values
+listed in the direct answer; storage 4 °C excluded by the modifier
+guard), Q5 answered （湖滨湿地站）, Q6 not_in_kb with absence
+evidence （溶解氧饱和度 facets matched), Q7 answered (storage
+4 °C); direct answers carry units; contract fills 11 of 12 fields
+(`journal_submission_id` deliberately unfillable → status 部分完成）;
+`SELF_CHECK: PASS`. `sample/selftest.py` (60/60) additionally locks
+in the trap classes: PDF TJ/hex/CMap/ASCII85+Flate and nested-dict
+variants generated at runtime (the package ships no PDF), polarity
+binding both ways incl. same-clause unrelated negation, CJK ≥3-char
+matching, substring/year/date/version-number traps, p-value forms,
+ranges, correction old→new governing, stage-mixed sentences, list
+enumeration, GBK decoding, DOCX/XLSX locator fidelity, heading
+context values, the searchable-latest provisional fallback, the
+mispointed-input guard, tamper/drift detection, and honest
+re-derivation after claim drops.
 
 ## Tool reference
 
@@ -188,8 +235,9 @@ provisional set, drafting, contract filling, build/verify),
 three routes, typed edges, polarity, backward search, verdicts).
 
 ```
-python3 run.py run   --case case.json --task task.md --input-dir DIR --out-dir DIR --work-dir DIR [--auto]
-python3 run.py build --case case.json --work-dir DIR --out-dir DIR
+python3 run.py run    --case case.json --task task.md --input-dir DIR --out-dir DIR --work-dir DIR [--auto]
+python3 run.py build  --case case.json --work-dir DIR --out-dir DIR
+python3 run.py verify --case case.json --out-dir DIR [--work-dir DIR]
 ```
 
 ## Configuration

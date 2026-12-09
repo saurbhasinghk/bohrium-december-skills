@@ -38,8 +38,9 @@ NOT_REPORTED = "not_reported"
 _SAMPLE_PATTERNS = [
     re.compile(r"\bn\s*=\s*(\d[\d,]*)", re.I),
     re.compile(r"(\d[\d,]*)\s+(sites|stations|plots|households|participants|"
-               r"residents|neighbourhoods|neighborhoods|blocks|sensors)", re.I),
-    re.compile(r"(\d[\d,]*)\s*(?:个|名|处)?\s*(样点|站点|监测站|住户|参与者|街区|传感器)"),
+               r"residents|neighbourhoods|neighborhoods|blocks|sensors|"
+               r"children|patients|people|adults|students|subjects)", re.I),
+    re.compile(r"(\d[\d,]*)\s*(?:个|名|处)?\s*(样点|站点|监测站|住户|参与者|街区|传感器|儿童|患者|学生)"),
     re.compile(r"(?:sample of|样本量为?|共)\s*(\d[\d,]*)", re.I),
 ]
 
@@ -51,13 +52,20 @@ _EFFECT_PATTERNS = [
     re.compile(_C + r"{0,80}?\d+(?:\.\d+)?\s*%" + _C + r"{0,60}", re.I),
     re.compile(_C + r"{0,80}?(?:95%\s*CI|confidence interval|置信区间)" + _C + r"{0,60}", re.I),
     re.compile(_C + r"{0,80}?p\s*[<=>]\s*0?\.\d+" + _C + r"{0,40}", re.I),
+    # generic clinical/quantitative effect forms (ratio measures,
+    # mean differences, common units) so non-temperature reviews
+    # still quote effects as reported instead of not_reported
+    re.compile(_C + r"{0,80}?(?:odds ratio|hazard ratio|risk ratio|relative risk|mean difference|OR|HR|RR|SMD)\s*[:=]?\s*-?\d+(?:\.\d+)?" + _C + r"{0,60}", re.I),
+    re.compile(_C + r"{0,80}?\d+(?:\.\d+)?\s*(?:mmHg|mg/dL|mmol/L|kg|cm|points|分|倍)" + _C + r"{0,60}", re.I),
 ]
 
 _DIRECTION_DOWN = ["reduced", "reduction", "lowered", "lower", "decreased",
                    "decrease", "cooled", "cooling effect", "dropped",
-                   "降低", "下降", "减少", "降温"]
+                   "declined", "fell",
+                   "降低", "下降", "减少", "降温", "回落", "减轻"]
 _DIRECTION_UP = ["increased", "increase", "raised", "higher", "warmer",
-                 "升高", "增加", "上升", "增温"]
+                 "rose", "climbed",
+                 "升高", "增加", "上升", "增温", "增高"]
 _DIRECTION_NULL = ["no significant", "no clear", "no effect", "negligible",
                    "not significant", "无显著", "无明显", "不显著"]
 
@@ -166,7 +174,8 @@ def _favourable(direction, outcome_text, body_low):
     group = _outcome_group({"outcome": outcome_text, "title": ""})
     if group == "thermal_comfort":
         return "favourable" if direction == "increases_outcome" else "unfavourable"
-    if group in ("air_temperature", "surface_temperature", "heat_island_intensity"):
+    if group in ("air_temperature", "surface_temperature",
+                 "heat_island_intensity", "body_temperature"):
         return "favourable" if direction == "decreases_outcome" else "unfavourable"
     down_fav = any(t in body_low for t in _DOWN_FAVOURABLE)
     up_fav = any(t in body_low for t in _UP_FAVOURABLE)
@@ -199,26 +208,35 @@ RUBRIC = [
     ("directness", "real-world setting matching the review question", None),
 ]
 
+# Rubric signals are domain-generic: the rubric items (comparator,
+# measurement, temporal coverage, directness) apply to clinical and
+# social-science reviews too, so placebo/hospital/recorded/follow-up
+# style evidence must score, not only field-sensor vocabulary.
 _RUBRIC_SIGNALS = {
     "comparator": (["control site", "control group", "control street",
-                    "matched control", "comparison site", "对照点", "对照组", "对照街道"],
-                   ["compared", "versus", "baseline", "对比", "相比"]),
+                    "matched control", "comparison site", "placebo",
+                    "control arm", "usual care",
+                    "对照点", "对照组", "对照街道", "安慰剂"],
+                   ["compared", "versus", "baseline", "control", "对比", "相比"]),
     "confounding_control": (["adjusted for", "controlling for", "matched on",
                              "propensity", "校正", "调整了", "匹配"],
                             ["confound", "covariate", "混杂", "协变量"]),
     "outcome_measurement": (["sensor", "data logger", "monitoring station",
-                             "thermometer", "传感器", "监测站", "温度计", "实测"],
+                             "thermometer", "measured with", "recorded",
+                             "传感器", "监测站", "温度计", "实测", "测量", "检测"],
                             ["satellite", "remote sensing", "modelled", "modeled",
-                             "遥感", "模拟"]),
+                             "measured", "assessed", "遥感", "模拟"]),
     "temporal_coverage": (["full summer", "two summers", "12 months", "one year",
                            "整个夏季", "两个夏季", "12个月", "一年"],
-                          ["weeks", "month", "season", "周", "月", "季节"]),
+                          ["weeks", "month", "season", "follow-up", "days",
+                           "hours", "周", "月", "季节", "随访"]),
     "selective_reporting_guard": (["registered", "protocol", "pre-registered",
                                    "preregistered", "注册", "预注册", "研究方案"],
                                   ["all outcomes", "primary outcome", "主要结局", "全部结局"]),
     "directness": (["field", "in situ", "real street", "actual neighbourhood",
-                    "现场", "实地", "真实街区"],
-                   ["urban", "city", "城市", "城区"]),
+                    "hospital", "clinic", "现场", "实地", "真实街区", "医院", "临床"],
+                   ["urban", "city", "patients", "participants", "children",
+                    "城市", "城区", "患者", "参与者"]),
 }
 
 
@@ -261,6 +279,8 @@ def appraise_study(rec, extraction_row):
 
 def _outcome_group(row):
     text = (row["outcome"] + " " + row["title"]).lower()
+    if any(t in text for t in ["body temperature", "fever", "体温", "发热", "发烧"]):
+        return "body_temperature"
     if any(t in text for t in ["surface temperature", "地表温度", "land surface"]):
         return "surface_temperature"
     if any(t in text for t in ["thermal comfort", "comfort", "热舒适", "舒适"]):
@@ -300,6 +320,80 @@ def synthesize(extractions, appraisals):
             })
         fav_ab = tally["favourable"]["A"] + tally["favourable"]["B"]
         unfav_ab = tally["unfavourable"]["A"] + tally["unfavourable"]["B"]
+        n = len(rows)
+        if outcome == "other_outcomes":
+            # Outcome family outside the script's favourability map:
+            # favourability is honestly not judged, but clear effect
+            # DIRECTIONS must still be harvested and conflicts named
+            # instead of reporting "no clear direction".
+            down = [h for h in harvest if h["direction"] == "decreases_outcome"]
+            up = [h for h in harvest if h["direction"] == "increases_outcome"]
+            down_ab = sum(1 for h in down if h["tier"] in ("A", "B"))
+            up_ab = sum(1 for h in up if h["tier"] in ("A", "B"))
+            conflict = down_ab > 0 and up_ab > 0
+            if conflict:
+                conflicts.append({
+                    "outcome": outcome,
+                    "favourable_studies": [],
+                    "unfavourable_studies": [],
+                    "decreases_studies": [h["record_id"] for h in down],
+                    "increases_studies": [h["record_id"] for h in up],
+                    "possible_explanations_to_check": [
+                        "design family differs", "setting/population differs",
+                        "outcome definition differs", "tier-C studies drive one side"],
+                    "status": ("direction conflict (favourability not judged "
+                               "for this outcome family); unexplained until "
+                               "the agent checks the anchors"),
+                })
+            dir_tally = {"favourable": {"A": 0, "B": 0, "C": 0},
+                         "unfavourable": {"A": 0, "B": 0, "C": 0},
+                         "indeterminate": {"A": 0, "B": 0, "C": 0}}
+            for h in harvest:
+                key = ("favourable" if h["direction"] == "decreases_outcome"
+                       else "unfavourable" if h["direction"] == "increases_outcome"
+                       else "indeterminate")
+                dir_tally[key][h["tier"]] += 1
+            certainty, reasons = _certainty(rows, dir_tally, conflict)
+            reasons = [r.replace("support the direction",
+                                 "report a clear direction") for r in reasons]
+            if conflict:
+                statement = (f"Evidence for {outcome} conflicts on direction: "
+                             f"{down_ab} tier A/B studies report decreases vs "
+                             f"{up_ab} reporting increases; favourability is "
+                             f"not judged for this outcome family — see the "
+                             f"conflict matrix and harvest before concluding.")
+            elif down_ab or up_ab:
+                word = "decreases" if down_ab else "increases"
+                cnt = down_ab or up_ab
+                statement = (f"Included tier A/B evidence consistently reports "
+                             f"{word} for {outcome} ({cnt} studies, none "
+                             f"reporting the opposite direction); "
+                             f"favourability is not judged for this outcome "
+                             f"family.")
+            else:
+                statement = (f"Evidence for {outcome} is indeterminate: no tier "
+                             f"A/B study reports a clear effect direction.")
+            outcome_syntheses.append({
+                "outcome": outcome,
+                "n_studies": n,
+                "direction_tally_by_tier": tally,
+                "harvest": harvest,
+                "conflict": conflict,
+                "certainty": certainty,
+                "certainty_reasons": reasons,
+                "statement": statement,
+                "method_note": ("SWiM direction harvest by quality tier; "
+                                "descriptive tally only — significance "
+                                "vote-counting is not used as synthesis"),
+            })
+            claims.append({
+                "claim": statement,
+                "outcome": outcome,
+                "evidence": [h["record_id"] for h in harvest],
+                "anchors": [h["anchor"] for h in harvest if h["anchor"]][:4],
+                "certainty": certainty,
+            })
+            continue
         conflict = fav_ab > 0 and unfav_ab > 0
         if conflict:
             conflicts.append({
@@ -314,7 +408,6 @@ def synthesize(extractions, appraisals):
                 "status": "unexplained until the agent checks the anchors",
             })
         certainty, reasons = _certainty(rows, tally, conflict)
-        n = len(rows)
         if fav_ab > unfav_ab and not conflict:
             statement = (f"Included evidence consistently points in the "
                          f"favourable direction for {outcome} "
@@ -453,10 +546,22 @@ def concept_block_coverage(protocol, extractions, records_by_id):
             text = rec["title"] + " " + rec["abstract"]
             if any(not h["negated"] for h in find_hits(text, terms)):
                 hits += 1
+        if not terms:
+            flag = ("no terms drafted for this block (fallback "
+                    "vocabulary) — supply via __protocol__ if the "
+                    "facet is operative")
+        elif hits == 0 and records_by_id:
+            # Flag whenever a non-empty corpus yields zero retrievals
+            # for a block — including an empty included set, which is
+            # exactly when an over-narrow block is most likely. The
+            # previous condition (extractions non-empty) reported
+            # "ok" precisely when the audit mattered most.
+            flag = ("block retrieves no included study — possibly "
+                    "over-narrow or the facet is not operative in this corpus")
+        else:
+            flag = "ok"
         coverage[facet] = {
             "included_studies_retrieved": hits,
-            "flag": ("block retrieves no included study — possibly "
-                     "over-narrow or the facet is not operative in this corpus"
-                     if hits == 0 and extractions else "ok"),
+            "flag": flag,
         }
     return coverage

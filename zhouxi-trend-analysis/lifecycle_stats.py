@@ -331,7 +331,15 @@ def compute(records, cfg=None):
     if not records:
         return {"config_used": cfg, "mode": "empty", "years": [],
                 "yearly_volume": [], "terms": {}, "frontier": [],
-                "stage_periods": [], "corpus": {"records": 0}}
+                "stage_periods": [],
+                "corpus_mann_kendall": mann_kendall([]),
+                "windows": {"recent_start": None, "prior_start": None,
+                            "recent_records": 0, "prior_records": 0,
+                            "baseline_records": 0,
+                            "baseline_floor": cfg["min_baseline_records"],
+                            "has_baseline": False},
+                "corpus": {"records": 0, "span": None,
+                           "terms_tracked": 0, "venues": []}}
     years = sorted(set(r["year"] for r in records))
     y0, y1 = years[0], years[-1]
     full_years = list(range(y0, y1 + 1))

@@ -75,7 +75,8 @@ check("U10 negation in another clause does not block",
 # ---- CJK >=3-char concepts ------------------------------------------
 concepts = graph.question_concepts("溶解氧饱和度是多少？")
 matched, _ = graph.concept_match(concepts, "溶解氧饱和度的统计显著性尚未公布")
-check("U11 >=3-char CJK concept matches", "溶解氧饱和度" in matched, str(matched))
+check("U11 >=3-char CJK concept matches (facets 溶解氧+饱和度)",
+      "溶解氧" in matched and "饱和度" in matched, str(matched))
 concepts2 = graph.question_concepts("实际采集了多少样本？")
 matched2, _ = graph.concept_match(concepts2, "实际采集样本97份")
 check("U12 stop-segmented CJK concepts match", len(matched2) >= 2, str(matched2))
@@ -175,6 +176,178 @@ check("T16 XLSX header-labelled row settles with sheet locator",
       for c in a2["Q2"]["claims"] for cit in c["citations"]), a2["Q2"]["direct_answer"])
 check("T17 searchable-latest fallback is provisional (partially_answered, v2 gap named)",
       a2["Q3"]["verdict"] == "partially_answered" and "5.5" in a2["Q3"]["direct_answer"], a2["Q3"]["direct_answer"])
+
+# ---- v2 defect-fix regressions ---------------------------------------
+check("U19 date components are not numeric values",
+      graph.extract_values("2026-11-02 溶解氧监测报告已归档", "numeric") == [])
+check("U20 version number is not a numeric value",
+      graph.extract_values("现行协议v2的溶解氧阈值见附件", "numeric") == [])
+check("U21 same-clause unrelated negation stays affirmed (ZH+EN)",
+      graph.polarity("未破损的样品水温为18°C", graph.extract_values("未破损的样品水温为18°C", "numeric"),
+                     graph.question_concepts("水温是多少")) == "affirmed"
+      and graph.polarity("The sample was not damaged and water temperature was 18 degrees",
+                         graph.extract_values("The sample was not damaged and water temperature was 18 degrees", "numeric"),
+                         graph.question_concepts("water temperature")) == "affirmed")
+check("U22 p-value forms settle, significance level does not",
+      graph.extract_values("叶绿素a的p值为0.03", "p_value")[0]["value"] == "0.03"
+      and graph.extract_values("叶绿素a的p<0.05", "p_value")[0]["value"] == "<0.05"
+      and graph.extract_values("The p-value was 0.04", "p_value")[0]["value"] == "0.04"
+      and graph.extract_values("显著性水平为0.05", "p_value") == [])
+check("U23 range is one value and contains its points",
+      graph.extract_values("水温范围为18-20°C", "numeric")[0]["value"] == "18-20"
+      and graph._values_compatible("numeric", "18-20", "19")
+      and not graph._values_compatible("numeric", "18-20", "25"))
+check("U24 year-month and English dates parse",
+      graph.extract_values("采样日期为2026年11月", "date")[0]["value"] == "2026-11"
+      and graph.extract_values("The sampling date was November 2, 2026", "date")[0]["value"] == "2026-11-02")
+check("U25 correction governs the post-marker value",
+      graph._correction_value("溶解氧阈值由5.0 mg/L更正为6.0 mg/L，以此为准",
+                              graph.extract_values("溶解氧阈值由5.0 mg/L更正为6.0 mg/L，以此为准", "numeric")) == "6.0")
+check("U26 saturation asks the ratio family (度 is not temperature)",
+      graph._asked_family(graph.question_concepts("溶解氧饱和度是多少"), "溶解氧饱和度是多少") == "ratio")
+check("U27 GBK text decodes without mojibake",
+      "溶解氧阈值" in mine._decode_text("溶解氧阈值为6.0 mg/L".encode("gbk")))
+nested_pdf = (b"%PDF-1.4\n1 0 obj\n<< /Length 90 /Filter /FlateDecode /DecodeParms << /Predictor 1 >> >>\nstream\n"
+              + zlib.compress(b"BT (Dissolved oxygen threshold is 6.0) Tj ET") + b"\nendstream\nendobj\n"
+              b"2 0 obj\n<< /Length 40 >>\nstream\nBT (Water temperature is 18) Tj ET\nendstream\nendobj\n%%EOF\n")
+check("U28 nested-dict PDF streams both decode",
+      "Dissolved oxygen threshold is 6.0" in pdf_text(nested_pdf) and "Water temperature is 18" in pdf_text(nested_pdf),
+      pdf_text(nested_pdf))
+import zipfile as _zf2
+_docx_buf = io.BytesIO() if False else None
+import io as _io
+_buf = _io.BytesIO()
+with _zf2.ZipFile(_buf, "w") as z:
+    z.writestr("word/document.xml",
+               '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+               '<w:p><w:r><w:t>溶解氧阈值为6.0 mg/L</w:t></w:r></w:p>'
+               '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>水温</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>18°C</w:t></w:r></w:p></w:tc></w:tr></w:tbl>'
+               '</w:body></w:document>')
+_docx_segs = mine.extract_docx_segments(_buf.getvalue())
+check("U29 DOCX table paragraphs are not duplicated as body paragraphs",
+      sum(1 for _, t in _docx_segs if "18°C" in t) == 1, str(_docx_segs))
+_buf2 = _io.BytesIO()
+with _zf2.ZipFile(_buf2, "w") as z:
+    z.writestr("xl/workbook.xml", '<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Data" sheetId="7" r:id="rId2"/></sheets></workbook>')
+    z.writestr("xl/_rels/workbook.xml.rels", '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>')
+    z.writestr("xl/worksheets/sheet2.xml", '<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+               '<row><c t="inlineStr"><is><t>sampling_date</t></is></c><c t="inlineStr"><is><t>volume_ml</t></is></c></row>'
+               '<row><c><v>44927</v></c><c><v>250</v></c></row></sheetData></worksheet>')
+_xlsx_segs = mine.extract_xlsx_segments(_buf2.getvalue())
+check("U30 XLSX rels sheet name + Excel serial date conversion",
+      any(loc.get("sheet") == "Data" and "2023-01-01" in t for loc, t in _xlsx_segs), str(_xlsx_segs))
+
+
+def run_case(files, questions, contract=None, manifest=None, task_text=None):
+    tmp = tempfile.mkdtemp(prefix="zxkb3-")
+    inp, out, work = (os.path.join(tmp, d) for d in ("input", "out", "work"))
+    os.makedirs(os.path.join(inp, "corpus"))
+    for name, content in files.items():
+        p = os.path.join(inp, "corpus", name)
+        if isinstance(content, bytes):
+            open(p, "wb").write(content)
+        else:
+            open(p, "w", encoding="utf-8").write(content)
+    json.dump({"case_id": "SAMPLE-ZXKB-03", "output_contract": contract or {"answers": "x", "gaps": "y"}},
+              open(os.path.join(inp, "case.json"), "w", encoding="utf-8"))
+    open(os.path.join(inp, "task.md"), "w", encoding="utf-8").write(
+        task_text or ("# Task\n\n" + "\n".join("%d. %s" % (i + 1, q) for i, q in enumerate(questions)) + "\n"))
+    if manifest is not None:
+        json.dump(manifest, open(os.path.join(inp, "manifest.json"), "w", encoding="utf-8"))
+    r = subprocess.run([sys.executable, os.path.join(SKILL, "run.py"), "run",
+                        "--case", os.path.join(inp, "case.json"), "--task", os.path.join(inp, "task.md"),
+                        "--input-dir", inp, "--out-dir", out, "--work-dir", work],
+                       capture_output=True, text=True)
+    ans = {}
+    try:
+        ans = {a["question_id"]: a for a in json.load(open(os.path.join(out, "answers.json"), encoding="utf-8"))["answers"]}
+    except Exception:
+        pass
+    res = {}
+    try:
+        res = json.load(open(os.path.join(out, "result.json"), encoding="utf-8"))
+    except Exception:
+        pass
+    return tmp, inp, out, work, r, res, ans
+
+
+_, _, _, _, _, _, _a = run_case({"corr.md": "# 更正\n\n溶解氧阈值由5.0 mg/L更正为6.0 mg/L，以此为准。\n"}, ["溶解氧阈值是多少？"])
+check("T18 correction old->new governs 6.0 end to end",
+      _a["Q1"]["verdict"] == "answered" and "6.0" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"m.md": "# 记录\n\n计划样本量为100份，实际采集97份。\n"}, ["计划样本量是多少？", "实际采集了多少样本？"])
+check("T19 stage-mixed sentence settles both stages correctly",
+      "100" in _a["Q1"]["direct_answer"] and "97" in _a["Q2"]["direct_answer"],
+      _a["Q1"]["direct_answer"] + " | " + _a["Q2"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"sites.md": "# 站点\n\n监测站点包括湖滨湿地站、河口站和山地站。\n"}, ["列出全部监测站点名称"])
+check("T20 list question answers with every listed item",
+      _a["Q1"]["verdict"] == "answered" and all(x in _a["Q1"]["direct_answer"] for x in ("湖滨湿地站", "河口站", "山地站")),
+      _a["Q1"]["direct_answer"])
+_, _, _, _, _, _, _a = run_case({"s.md": "# 记录\n\n溶解氧饱和度为85%。\n"}, ["溶解氧饱和度是多少？"])
+check("T21 saturation percent settles (ratio family)", _a["Q1"]["verdict"] == "answered" and "85" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+_tmp, _inp, _out, _work, _r, _res, _a = run_case({"a.md": "# A\n\n溶解氧阈值为6.0 mg/L。\n"}, ["溶解氧阈值是多少？"])
+_before = open(os.path.join(_out, "result.json"), "rb").read()
+_empty = os.path.join(_tmp, "empty")
+os.makedirs(_empty)
+_r2 = subprocess.run([sys.executable, os.path.join(SKILL, "run.py"), "run",
+                      "--case", os.path.join(_inp, "case.json"), "--task", os.path.join(_inp, "task.md"),
+                      "--input-dir", _empty, "--out-dir", _out, "--work-dir", _work],
+                     capture_output=True, text=True)
+check("T22 mispointed input dir guard preserves good result",
+      open(os.path.join(_out, "result.json"), "rb").read() == _before and _r2.returncode == 2 and "GUARD" in _r2.stdout)
+_res2 = json.load(open(os.path.join(_out, "result.json"), encoding="utf-8"))
+_res2["answers"][0]["direct_answer"] = _res2["answers"][0]["direct_answer"].replace("6.0", "9.9")
+json.dump(_res2, open(os.path.join(_out, "result.json"), "w", encoding="utf-8"), ensure_ascii=False)
+_v = subprocess.run([sys.executable, os.path.join(SKILL, "run.py"), "verify",
+                     "--case", os.path.join(_inp, "case.json"), "--out-dir", _out, "--work-dir", _work],
+                    capture_output=True, text=True)
+_b = subprocess.run([sys.executable, os.path.join(SKILL, "run.py"), "build",
+                     "--case", os.path.join(_inp, "case.json"), "--work-dir", _work, "--out-dir", _out],
+                    capture_output=True, text=True)
+check("T23 tampered result.json fails verify and build drift gate",
+      "SELF_CHECK: FAIL" in _v.stdout and "SELF_CHECK: FAIL" in _b.stdout)
+_tmp, _inp, _out, _work, _r, _res, _a = run_case({"a.md": "# A\n\n溶解氧阈值为6.0 mg/L。\n"}, ["溶解氧阈值是多少？"])
+_edits = [json.loads(l) for l in open(os.path.join(_work, "agent_edits.jsonl"), encoding="utf-8") if l.strip()]
+for _e in _edits:
+    _e["action"] = "drop"
+open(os.path.join(_work, "agent_edits.jsonl"), "w", encoding="utf-8").write(
+    "\n".join(json.dumps(_e, ensure_ascii=False) for _e in _edits) + "\n")
+_b = subprocess.run([sys.executable, os.path.join(SKILL, "run.py"), "build",
+                     "--case", os.path.join(_inp, "case.json"), "--work-dir", _work, "--out-dir", _out],
+                    capture_output=True, text=True)
+_a2 = {a["question_id"]: a for a in json.load(open(os.path.join(_out, "answers.json"), encoding="utf-8"))["answers"]}
+check("T24 dropping every support unsettles the proposition honestly",
+      _a2["Q1"]["verdict"] == "not_in_kb" and "6.0" not in _a2["Q1"]["direct_answer"] and "SELF_CHECK: PASS" in _b.stdout,
+      _a2["Q1"]["direct_answer"])
+_tmp, _inp, _out, _work, _r, _res, _a = run_case({"a.md": "# A\n\n溶解氧阈值为6.0 mg/L。\n"}, ["溶解氧阈值是多少？"])
+_edits = [json.loads(l) for l in open(os.path.join(_work, "agent_edits.jsonl"), encoding="utf-8") if l.strip()]
+_edits[0]["action"] = "reword"
+_edits[0]["text"] = "溶解氧阈值为999 mg/L。"
+open(os.path.join(_work, "agent_edits.jsonl"), "w", encoding="utf-8").write(
+    "\n".join(json.dumps(_e, ensure_ascii=False) for _e in _edits) + "\n")
+_b = subprocess.run([sys.executable, os.path.join(SKILL, "run.py"), "build",
+                     "--case", os.path.join(_inp, "case.json"), "--work-dir", _work, "--out-dir", _out],
+                    capture_output=True, text=True)
+check("T25 reworded fabrication fails the verify gate", "SELF_CHECK: FAIL" in _b.stdout and _b.returncode == 1)
+_, _, _, _, _r, _res, _a = run_case({"a.md": "# A\n\n溶解氧阈值为6.0 mg/L。\n"}, ["溶解氧阈值是多少？"],
+                                     contract={"answers": "x", "case_id": "the case id", "sources": "src"})
+check("T26 contract case_id/sources fields cannot destroy reserved keys",
+      _res.get("case_id") == "SAMPLE-ZXKB-03" and _res.get("sources") == ["a"] and "SELF_CHECK: PASS" in _r.stdout)
+_, _, _, _, _, _res, _a = run_case({}, ["溶解氧阈值是多少？"])
+check("T27 empty corpus is an honest partial, never complete",
+      _res.get("status") == "部分完成" and _a["Q1"]["verdict"] == "not_in_kb")
+_, _, _, _, _, _, _a = run_case(
+    {"protocol_draft.md": "# 草案\n\n溶解氧阈值为5.0 mg/L。\n", "protocol_final.md": "# 定稿\n\n溶解氧阈值为6.0 mg/L。\n"},
+    ["现行协议的溶解氧阈值是多少？"],
+    manifest={"aliases": {"现行协议": "protocol_final.md"}, "notes": ["protocol_final supersedes protocol_draft"]})
+check("T28 alias + note supersession govern without version numbers",
+      _a["Q1"]["verdict"] == "answered" and "6.0" in _a["Q1"]["direct_answer"], _a["Q1"]["direct_answer"])
+_, _, _, _, _r, _, _a = run_case({"a.md": "# A\n\n溶解氧阈值为6.0 mg/L。\n"}, [],
+                                 task_text="# Task\n\n## Questions\n\n1. 溶解氧阈值\n2. 请给出溶解氧阈值\n")
+check("T29 numbered questions without hint words are discovered",
+      len(_a) == 2 and _a["Q1"]["verdict"] == "answered", str(list(_a)))
+_, _, _, _, _r, _, _a = run_case({"plain.txt": "溶解氧阈值为6.0 mg/L。\n"}, ["溶解氧阈值是多少？"])
+check("T30 headingless plain text still carries paragraph locators",
+      "SELF_CHECK: PASS" in _r.stdout and all(cit.get("locator") for c in _a["Q1"]["claims"] for cit in c["citations"]))
 
 print("\n%d/%d passed" % (sum(PASS), len(PASS)))
 sys.exit(0 if all(PASS) else 1)

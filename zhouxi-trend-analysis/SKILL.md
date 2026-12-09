@@ -19,11 +19,14 @@ python3 /skills/weekly-skill/trend_pipeline.py --auto --case /input/case.json --
 ```
 
 This mines every material under `/input` into records (JSON/JSONL/
-CSV/TSV with English or Chinese headers, BibTeX, RIS, Markdown
+CSV/TSV with English or Chinese headers incl. Scopus/WoS/CNKI
+exports and BOM handling, BibTeX, RIS, Markdown
 tables and reference lists, PDF text layers with literal **and
-hex-encoded** string operands), anchors each publication year to
+hex-encoded** string operands in compressed or uncompressed
+streams), anchors each publication year to
 its cue (explicit field > copyright line > published/accepted line
-> title block; cited years and References-section years never
+> title block; cited years, narrative-citation years,
+Received/submission years and References-section years never
 win), repairs UTF-8 mojibake where a round-trip improves it,
 dispositions **every** record exactly once (used /
 duplicate_merged / rejected_with_reason — no pending bucket),
@@ -66,8 +69,14 @@ python3 /skills/weekly-skill/trend_pipeline.py verify --case /input/case.json --
 Build re-mines from `/input` (so Step-1 repairs are picked up),
 applies `__aliases__` merges and `__gap_evidence__` upgrades with
 change records, recomputes everything, and prints `MISSING:` and
-`SELF_CHECK:` again. Deliver when `SELF_CHECK: PASS` and verify
-prints `VERIFY: PASS`. Status is `completed` only then and with no
+`SELF_CHECK:` again. Re-running Step 1 preserves an existing
+`review_flat.json` — adjudications are never wiped by a re-mine.
+Deliver when `SELF_CHECK: PASS` and verify
+prints `VERIFY: PASS`. Verify independently recomputes every
+statistic (Mann-Kendall, Theil-Sen, bursts, rate ratios, diffusion,
+states, frontier verdicts) from the delivered counts and cross-
+checks conservation, record ids and evidence drift, so a tampered
+or drifted result fails. Status is `completed` only then and with no
 unfilled contract field; otherwise `partial` with the limits named
 in uncertainties — never paper over it. At most 2 extra
 edit/build rounds.
@@ -175,8 +184,9 @@ That is the whole path. Everything below is reference.
   sequences; CJK terms match on bigrams.
 - **Conservation**: every mined record is dispositioned exactly
   once; the evidence matrix proves used + duplicate_merged +
-  rejected_with_reason = mined_total. Verify recomputes lifecycle
-  states from the delivered counts and fails on mismatch.
+  rejected_with_reason = mined_total. Verify recomputes all
+  statistics, states and frontier verdicts from the delivered
+  counts and fails on any mismatch, tampering or drift.
 
 ## Failure handling
 
@@ -186,11 +196,11 @@ That is the whole path. Everything below is reference.
   presented as corpus findings.
 - **Unmined files**: every file yielding no records is named in
   the mining inventory with a repair action. PDF extraction covers
-  FlateDecode streams with Tj/TJ operators (literal and hex
-  operands, UTF-16BE hex decoded); scanned PDFs, object streams
-  and non-Flate filters still yield no text — the repair action
-  names the manual route. Cue-anchored years record their basis
-  for the Step-2 verification pass.
+  FlateDecode and uncompressed streams with Tj/TJ operators
+  (literal and hex operands, UTF-16BE hex decoded); scanned PDFs,
+  object streams and non-Flate filters still yield no text — the
+  repair action names the manual route. Cue-anchored years record
+  their basis for the Step-2 verification pass.
 - **Missing/bad years**: rejected with reason, counted in
   conservation; statistics use the dated subset and state the
   exclusion count. Clustered exclusions bias trends — say how.
@@ -207,9 +217,17 @@ That is the whole path. Everything below is reference.
   coverage shifts; last-1–2-year contractions are provisional
   unless the protocol excludes indexing lag (stated in
   uncertainties).
+- **Misdirected input directory**: if a run finds no usable input
+  records while `/app/output/result.json` already holds a good
+  result for the same case, the run prints `GUARD:` and refuses to
+  overwrite it (exit 0, existing bytes unchanged). Fix
+  `--input-dir` and re-run; a genuinely empty first run still
+  writes an honest partial set.
 - **Pipeline failure**: build/auto write a field-complete partial
   set and exit 0 with the reason; exit 2 means the output
-  directory is unwritable — fix permissions/path.
+  directory is unwritable — fix permissions/path. Once
+  `result.json` is written the exit code stays 0; secondary
+  product failures are printed as warnings.
 
 ## Configuration
 
@@ -248,5 +266,5 @@ rename candidate to nasicon solid electrolyte (IDF similarity
 succession, not rename. The moisture-stability limitation sentence
 clusters as a repeatedly-raised open question (15 records) and
 heads the gap candidates. Full verification in `self-test.md`
-(36/36 assertions). The sample is synthetic and evidences
+(62/62 assertions). The sample is synthetic and evidences
 mechanics only, never facts about a real field.

@@ -66,7 +66,17 @@ Build re-runs the whole pipeline with your decisions; it prints the
 `MISSING:` list again so you can see exactly what remains flagged.
 `verify` independently re-checks the written artifacts: contract fields
 non-empty, vault paths unique, every placed file present with matching
-SHA-256, every record concluded.
+SHA-256, every record concluded — plus result↔artifact cross-checks
+(counts and placement numbers recomputed from the manifest, sibling
+JSON files compared with the embedded copies, work current pointers
+checked against manifest dispositions), so tampering with a number or
+a conclusion in `result.json` fails verification. Two safety semantics:
+a run pointed at an input with no library records refuses to overwrite
+an existing good product set (prints `guard_refused_overwrite`, keeps
+the old bytes); once `result.json` is written the pipeline exits 0 and
+names any problems in `MISSING:`/`SELF_CHECK:` — only `verify` FAIL
+(and the guard) exit non-zero. A single failed file placement is
+concluded per-record (`placement_failures`) and never sinks the run.
 
 ## Why this skill exists
 

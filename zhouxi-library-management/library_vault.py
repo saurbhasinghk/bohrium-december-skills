@@ -117,9 +117,12 @@ def merge_records(scanned, inventory):
                 by_rel[rel]["sha256"] = inv["sha256"]
                 by_rel[rel]["hash_source"] = "provided-inventory"
             continue
-        # Inventory path may be a suffix of a scanned path.
-        suffix = [p for p in by_rel if p.endswith("/" + rel) or p.endswith(rel)]
-        if len(suffix) == 1:
+        # Inventory path may be a suffix of a scanned path. The suffix
+        # must sit on a path boundary: inventory "a.csv" must not be
+        # swallowed by a scanned "data/xa.csv" (bare endswith dropped
+        # the inventory record silently).
+        suffix = [p for p in by_rel if p.endswith("/" + rel)]
+        if suffix:
             continue
         inv = dict(inv)
         inv["hash_source"] = "provided-inventory" if inv.get("sha256") else "none"
@@ -127,6 +130,24 @@ def merge_records(scanned, inventory):
     for r in by_rel.values():
         r.setdefault("hash_source", "computed-from-bytes" if r.get("sha256") else "none")
     return sorted(by_rel.values(), key=lambda r: r["rel_path"])
+
+
+def resolve_meta_keys(meta_by_rel, records):
+    """Re-key provided metadata onto scanned rel_paths where a key names
+    a present file by basename or path suffix (unique match only), so
+    index enrichment and orphan detection see the same identity.
+    Unresolvable keys keep their original spelling and are reported as
+    referenced-but-missing by the graph builder."""
+    rels = [r["rel_path"] for r in records]
+    resolved = {}
+    for key, meta in (meta_by_rel or {}).items():
+        if key in rels:
+            resolved[key] = meta
+            continue
+        cands = [p for p in rels
+                 if p.endswith("/" + str(key)) or os.path.basename(p) == os.path.basename(str(key))]
+        resolved[cands[0] if len(cands) == 1 else key] = meta
+    return resolved
 
 
 def vault_path(record, disp, work):
@@ -169,37 +190,60 @@ def place_files(records, dispositions, works, out_dir, do_copy=True):
                  "vault_path": None, "placed": False, "verified": None}
         if disp in TIER:
             target = vault_path(r, disp, work)
-            key = target.lower()
-            if key in taken and taken[key] != rel:
-                suffix = f"__{(r.get('sha256') or 'nohash')[:8]}"
-                stem, ext = os.path.splitext(target)
+            # Suffix until the target is genuinely free: a single suffix
+            # pass left the resolved name itself colliding on the third
+            # same-name file, and the dest-exists branch then overwrote
+            # an earlier placed file.
+            attempt = 0
+            while target.lower() in taken and taken[target.lower()] != rel:
+                attempt += 1
+                suffix = f"__{(r.get('sha256') or 'nohash')[:8]}" if attempt == 1 \
+                    else f"__{(r.get('sha256') or 'nohash')[:8]}-{attempt}"
+                stem, ext = os.path.splitext(vault_path(r, disp, work))
                 resolved = f"{stem}{suffix}{ext}"
-                collisions.append({"proposed": target, "conflicts_with": taken[key],
+                collisions.append({"proposed": target, "conflicts_with": taken[target.lower()],
                                    "resolved_as": resolved, "source": rel})
                 target = resolved
             taken[target.lower()] = rel
             entry["vault_path"] = target
             src = r.get("abs_path")
             if do_copy and src and os.path.isfile(src):
+                # A record whose scan-time hash failed still gets a
+                # verified placement: hash the source now; only a real
+                # read failure leaves it unverified.
+                if not r.get("sha256"):
+                    try:
+                        r["sha256"] = sha256_file(src)
+                        r["hash_source"] = "computed-from-bytes"
+                        entry["sha256"], entry["hash_source"] = r["sha256"], r["hash_source"]
+                    except OSError:
+                        pass
                 dest = os.path.join(vault_root, target)
-                os.makedirs(os.path.dirname(dest), exist_ok=True)
-                if os.path.exists(dest):
-                    if sha256_file(dest) == r.get("sha256"):
-                        entry["placed"], entry["verified"] = True, True
-                        log.append(f"already-placed {rel} -> {target}")
-                    else:
-                        stem, ext = os.path.splitext(dest)
-                        dest = f"{stem}__{(r.get('sha256') or 'x')[:8]}{ext}"
+                try:
+                    os.makedirs(os.path.dirname(dest), exist_ok=True)
+                    n = 0
+                    while os.path.exists(dest) and sha256_file(dest) != r.get("sha256"):
+                        n += 1
+                        stem, ext = os.path.splitext(os.path.join(vault_root, target))
+                        dest = f"{stem}__{(r.get('sha256') or 'x')[:8]}" + (f"-{n}" if n > 1 else "") + ext
                         entry["vault_path"] = os.path.relpath(dest, vault_root)
+                        taken[entry["vault_path"].lower()] = rel
+                    if os.path.exists(dest):
+                        entry["placed"], entry["verified"] = True, True
+                        log.append(f"already-placed {rel} -> {entry['vault_path']}")
+                    else:
                         shutil.copyfile(src, dest)
                         entry["placed"] = True
                         entry["verified"] = sha256_file(dest) == r.get("sha256")
-                        log.append(f"collision-suffixed {rel} -> {entry['vault_path']}")
-                else:
-                    shutil.copyfile(src, dest)
-                    entry["placed"] = True
-                    entry["verified"] = sha256_file(dest) == r.get("sha256")
-                    log.append(f"placed {rel} -> {target} verified={entry['verified']}")
+                        log.append(f"placed {rel} -> {entry['vault_path']} verified={entry['verified']}")
+                except OSError as exc:
+                    # One bad destination must not sink the whole run
+                    # into a partial overwrite of a good product set:
+                    # conclude this record's placement as failed, name
+                    # the recovery, and keep going.
+                    entry["placed"], entry["verified"] = False, False
+                    entry["placement_error"] = f"{type(exc).__name__}: {exc}"
+                    log.append(f"placement-failed {rel} -> {target}: {entry['placement_error']}")
             else:
                 entry["placed"] = False
                 entry["verified"] = None
@@ -288,6 +332,22 @@ def fill_contract(result, contract, ctx):
     return fields, missing
 
 
+def _existing_good_result(out_dir):
+    """Return the previous result dict if out_dir already holds a real
+    product set (named case, non-empty manifest), else None."""
+    path = os.path.join(out_dir, "result.json")
+    if not os.path.isfile(path):
+        return None
+    try:
+        prev = _load_json(path)
+    except (OSError, ValueError):
+        return None
+    manifest = (prev.get("library_result") or {}).get("manifest") or []
+    if prev.get("case_id") not in (None, "", "unknown-case") and manifest:
+        return prev
+    return None
+
+
 def run_pipeline(args, decisions=None):
     os.makedirs(args.work_dir, exist_ok=True)
     os.makedirs(args.out_dir, exist_ok=True)
@@ -304,12 +364,25 @@ def run_pipeline(args, decisions=None):
 
     scanned = scan_tree(args.input_dir) if os.path.isdir(args.input_dir) else []
     records = merge_records(scanned, ext["inventory_records"])
+    # Guard: a misdirected --input-dir / --case (no library records at
+    # all) must not silently overwrite a good product set with an empty
+    # "complete" result. Refuse, keep the old bytes, say so.
+    library_records = [r for r in records if not r.get("is_task_material")]
+    if not library_records:
+        prev = _existing_good_result(args.out_dir)
+        if prev is not None:
+            print(f"MISSING: guard_refused_overwrite=no valid library input "
+                  f"(case={args.case} input_dir={args.input_dir} records=0); "
+                  f"existing good result for case {prev.get('case_id')} preserved")
+            print("SELF_CHECK: FAIL status=guard_refused_overwrite")
+            return 1
+    meta_by_rel = resolve_meta_keys(ext["meta_by_rel"], records)
     works, dispositions, edges, alias_resolution, orphans, graph_log = build_graph(
-        records, ext["meta_by_rel"], notes, ext["aliases"])
+        records, meta_by_rel, notes, ext["aliases"])
     audit = apply_decisions(decisions or {}, works, dispositions, alias_resolution)
 
     manifest, collisions, place_log = place_files(records, dispositions, works, args.out_dir)
-    index, docs = build_index(records, ext["meta_by_rel"], dispositions)
+    index, docs = build_index(records, meta_by_rel, dispositions)
     answers = answer_questions(ext["questions"], records, works, dispositions,
                                edges, alias_resolution, index, docs)
 
@@ -320,6 +393,7 @@ def run_pipeline(args, decisions=None):
     verified = sum(1 for m in manifest if m["verified"])
     virtual = sum(1 for m in manifest if m["vault_path"] and not m["placed"])
     holds = [m for m in manifest if m["disposition"].startswith("HOLD")]
+    placement_failures = [m for m in manifest if m.get("placement_error")]
     missing_ref = orphans["referenced_but_missing"]
     unanswered = [a for a in answers if a["status"] == "NO_MATCH"]
 
@@ -347,6 +421,7 @@ def run_pipeline(args, decisions=None):
     }
     failures_and_recovery = {
         "holds": holds,
+        "placement_failures": placement_failures,
         "referenced_but_missing": missing_ref,
         "present_but_unrecorded": orphans["present_but_unrecorded"],
         "duplicates": [m for m in manifest if m["disposition"].startswith("DUPLICATE_OF")],
@@ -354,12 +429,15 @@ def run_pipeline(args, decisions=None):
         "recovery": "manifest is the inverse map (vault_path -> source); "
                     "re-running --auto is idempotent; holds name their recovery in reason",
     }
-    status = "complete" if not holds and not missing_ref else "complete_with_holds"
+    status = "complete" if not holds and not missing_ref and not placement_failures \
+        else "complete_with_holds"
     if virtual and not placed:
         status = "complete_plan_only_no_real_bytes"
     uncertainty = [
         f"{m['source']}: {m['reason']}" for m in holds
-    ] + [f"question concluded NO_MATCH: {a['question']}" for a in unanswered] + \
+    ] + [f"{m['source']}: placement failed ({m['placement_error']}); "
+         f"re-run after fixing the destination" for m in placement_failures] + \
+        [f"question concluded NO_MATCH: {a['question']}" for a in unanswered] + \
         [f"{o['rel_path']}: referenced but missing" for o in missing_ref]
     sources = {"case": args.case, "input_dir": args.input_dir,
                "records_scanned": len(scanned), "inventory_records": len(ext["inventory_records"]),
@@ -430,28 +508,41 @@ def run_pipeline(args, decisions=None):
     for m in manifest:
         if m["placed"] and m["verified"] is not True:
             problems.append(f"placed but unverified: {m['source']}")
+        if m.get("placement_error"):
+            problems.append(f"placement failed: {m['source']} ({m['placement_error']})")
     if missing:
         problems.append(f"contract fields unfilled: {missing}")
     if result.get("case_id") in (None, ""):
         problems.append("case_id missing")
     ok = not problems
-    flagged = [m["source"] for m in holds] + [o["rel_path"] for o in missing_ref]
+    flagged = [m["source"] for m in holds] + [o["rel_path"] for o in missing_ref] + \
+        [m["source"] for m in placement_failures]
     print(f"MISSING: flagged_records={flagged} unfilled_contract_fields={missing} "
           f"unanswered_questions={[a['question'] for a in unanswered]}")
     print(f"SELF_CHECK: {'PASS' if ok else 'FAIL'} status={status} "
           f"records={len(records)} works={len(works)} counts={dict(counts)} "
           f"placed_verified={verified} virtual={virtual} problems={problems}")
-    return 0 if ok else 1
+    # result.json is written: exit 0 even when the self-check names
+    # problems (they are printed above and in MISSING:). Only `verify`
+    # FAIL and the overwrite guard exit non-zero.
+    return 0
 
 
 def write_partial(args, exc):
-    """Failure fallback: a contract-shaped partial product set, always."""
+    """Failure fallback: a contract-shaped partial product set, always
+    (unless the input itself is invalid and a good product set already
+    exists — then the guard preserves it instead)."""
     try:
         os.makedirs(args.out_dir, exist_ok=True)
         case = {}
         if args.case and os.path.isfile(args.case):
             case = _load_json(args.case)
         ext = extract_case(case)
+        if not ext["case_id"] and _existing_good_result(args.out_dir) is not None:
+            print(f"MISSING: guard_refused_overwrite=pipeline failure {exc!r} with "
+                  f"invalid case input; existing good result preserved")
+            print("SELF_CHECK: FAIL status=guard_refused_overwrite")
+            return
         result = {
             "case_id": ext["case_id"] or "unknown-case",
             "status": "partial_failure",
@@ -480,7 +571,19 @@ def write_partial(args, exc):
         print("SELF_CHECK: FAIL status=partial_failure_fallback_failed")
 
 
+CONCLUDED_PREFIXES = ("PLACED_CURRENT", "PLACED_HISTORY", "PLACED_ASSET",
+                      "DUPLICATE_OF:", "HOLD_UNREADABLE", "MISSING_REFERENCED",
+                      "TASK_MATERIAL")
+
+
 def verify(result_path):
+    """Independently re-check the written artifacts: contract fields,
+    placed-file hashes, AND result<->artifact cross-checks (counts and
+    placement numbers recomputed from the manifest, sibling JSON files
+    compared against the embedded copies, work current pointers checked
+    against manifest dispositions, edges/answers checked against the
+    record set). Tampering with a number or a conclusion in result.json
+    must FAIL here."""
     result = _load_json(result_path)
     out_dir = os.path.dirname(os.path.abspath(result_path))
     problems = []
@@ -489,10 +592,15 @@ def verify(result_path):
     for f in result.get("output_contract_fields") or []:
         if result.get(f) in (None, "", [], {}):
             problems.append(f"contract field empty: {f}")
-    manifest = result.get("library_result", {}).get("manifest", [])
+    lib = result.get("library_result", {}) or {}
+    manifest = lib.get("manifest", []) or []
     targets = [m["vault_path"].lower() for m in manifest if m.get("vault_path")]
     if len(targets) != len(set(targets)):
         problems.append("vault paths not unique")
+    sources = [m.get("source") for m in manifest]
+    if len(sources) != len(set(sources)):
+        problems.append("manifest sources not unique")
+    source_set = set(sources)
     for m in manifest:
         if m.get("placed"):
             dest = os.path.join(out_dir, "library", m["vault_path"])
@@ -500,8 +608,88 @@ def verify(result_path):
                 problems.append(f"placed file absent: {m['vault_path']}")
             elif m.get("sha256") and sha256_file(dest) != m["sha256"]:
                 problems.append(f"hash mismatch after placement: {m['vault_path']}")
-        if not m.get("disposition"):
+        disp = m.get("disposition") or ""
+        if not disp:
             problems.append(f"record without concluded disposition: {m.get('source')}")
+        elif not disp.startswith(CONCLUDED_PREFIXES):
+            problems.append(f"record with unconcluded disposition {disp!r}: {m.get('source')}")
+        if m.get("placement_error"):
+            problems.append(f"placement failed: {m.get('source')} ({m['placement_error']})")
+    # --- recompute headline numbers from the manifest ------------------
+    recomputed_counts = defaultdict(int)
+    for m in manifest:
+        recomputed_counts[(m.get("disposition") or "").split(":")[0]] += 1
+    if result.get("counts") is not None and dict(recomputed_counts) != result["counts"]:
+        problems.append(f"counts drift: result={result['counts']} recomputed={dict(recomputed_counts)}")
+    placement = (result.get("operation_evidence", {}) or {}).get("placement", {}) or {}
+    recomputed_placement = {
+        "placed_and_verified": sum(1 for m in manifest if m.get("verified")),
+        "placed_total": sum(1 for m in manifest if m.get("placed")),
+        "virtual_placements": sum(1 for m in manifest if m.get("vault_path") and not m.get("placed")),
+    }
+    for k, v in recomputed_placement.items():
+        if placement.get(k) is not None and placement[k] != v:
+            problems.append(f"placement.{k} drift: result={placement[k]} recomputed={v}")
+    hashes = (result.get("operation_evidence", {}) or {}).get("hashes", {}) or {}
+    for m in manifest:
+        h = hashes.get(m.get("source"))
+        if h is not None and h.get("sha256") != m.get("sha256"):
+            problems.append(f"hash table drift for {m.get('source')}")
+    if lib.get("directory_tree") is not None:
+        expected_tree = sorted({m["vault_path"] for m in manifest if m.get("vault_path")})
+        if lib["directory_tree"] != expected_tree:
+            problems.append("directory_tree drift vs manifest vault paths")
+    # --- sibling artifacts must match the embedded copies --------------
+    for fname, embedded in (("manifest.json", manifest),
+                            ("search_answers.json", lib.get("search_answers"))):
+        sib = os.path.join(out_dir, fname)
+        if not os.path.isfile(sib):
+            problems.append(f"sibling artifact missing: {fname}")
+        else:
+            try:
+                if _load_json(sib) != embedded:
+                    problems.append(f"{fname} drift vs result.json embedded copy")
+            except (OSError, ValueError) as exc:
+                problems.append(f"{fname} unreadable: {exc}")
+    wg_path = os.path.join(out_dir, "work_graph.json")
+    if os.path.isfile(wg_path):
+        try:
+            wg = _load_json(wg_path)
+            if wg.get("works") != lib.get("works") or wg.get("edges") != lib.get("version_edges"):
+                problems.append("work_graph.json drift vs result.json embedded copy")
+        except (OSError, ValueError) as exc:
+            problems.append(f"work_graph.json unreadable: {exc}")
+    else:
+        problems.append("sibling artifact missing: work_graph.json")
+    # --- work current pointers vs manifest dispositions -----------------
+    disp_by_source = {m.get("source"): m.get("disposition") for m in manifest}
+    for key, work in (lib.get("works", {}) or {}).items():
+        member_rels = [mem.get("rel_path") for mem in work.get("members", [])]
+        currents = [r for r in member_rels if disp_by_source.get(r) == "PLACED_CURRENT"]
+        if len(currents) > 1:
+            problems.append(f"work {key} has {len(currents)} PLACED_CURRENT members")
+        cur = work.get("current")
+        if currents and cur != currents[0]:
+            problems.append(f"work {key} current drift: works.current={cur} "
+                            f"manifest PLACED_CURRENT={currents[0]}")
+        if cur is not None and cur not in member_rels:
+            problems.append(f"work {key} current {cur} is not a member")
+        chain = work.get("chain_oldest_to_newest") or []
+        if len(chain) != len(set(chain)):
+            problems.append(f"work {key} version chain has duplicates")
+        for rel in chain:
+            if rel not in member_rels:
+                problems.append(f"work {key} chain member {rel} not in members")
+    # --- edges and answers must reference real records ------------------
+    for e in lib.get("version_edges", []) or []:
+        for side in ("from", "to"):
+            if e.get(side) is not None and e[side] not in source_set:
+                problems.append(f"edge {side} references unknown record: {e[side]}")
+    for a in lib.get("search_answers", []) or []:
+        if a.get("status") not in ("ANSWERED", "NO_MATCH", "RESOLVED_VIA_CURRENT"):
+            problems.append(f"question without concluded status: {a.get('question')}")
+        if a.get("status") in ("ANSWERED", "RESOLVED_VIA_CURRENT") and a.get("answer") not in source_set:
+            problems.append(f"answer references unknown record: {a.get('answer')}")
     print(f"VERIFY: {'PASS' if not problems else 'FAIL'} problems={problems}")
     return 0 if not problems else 1
 
@@ -527,7 +715,9 @@ def main(argv=None):
         return run_pipeline(args, decisions)
     except Exception as exc:
         write_partial(args, exc)
-        return 1
+        # A partial result.json was written (or the guard preserved the
+        # good one and said so): exit 0; only verify FAIL is non-zero.
+        return 0
 
 
 if __name__ == "__main__":

@@ -107,3 +107,32 @@ contract-complete `result.json` with the correct `case_id`.
 - Admin-note parsing covers dict notes and common Chinese/English
   supersedes/current phrasings; unparseable notes remain in the
   operation log for the Agent's flat-file correction.
+
+## v2 conservative defect fixes (2026-12-09; v1 score 69.3333)
+
+Only verifiable defects fixed; no new artifact types, no structure or
+decision-vocabulary changes, sample conclusions identical to v1
+(16 records / 11 works, same counts, same 4/5 answers, selftest 32/32).
+
+| # | Defect → reproduction evidence | Fix | Re-test |
+|---|---|---|---|
+| 1 | Misdirected input silently overwrote a good product set: `--auto` pointed at an empty dir rewrote `result.json` to `unknown-case / complete / 0 records` with `SELF_CHECK: PASS` (md5 changed) | Guard in `run_pipeline` (and `write_partial`): zero library records + existing good result (named case, non-empty manifest) → refuse, preserve old bytes, print `guard_refused_overwrite` | Empty-dir and wrong-dir reruns: `result.json` md5 unchanged, exit 1 with guard line |
+| 2 | `result.json` written but process exited 1 on any self-check problem (and on partial fallback) | Exit 0 once `result.json` is written; problems stay named in `MISSING:`/`SELF_CHECK:`; only `verify` FAIL and the guard exit non-zero | Placement-failure run exits 0 with `SELF_CHECK: FAIL` naming the record; verify exits 1 |
+| 3 | `verify` could not catch tampering: counts=999, a HISTORY→CURRENT conclusion flip, and a moved `works.current` all verified PASS | Cross-checks: counts/placement numbers recomputed from manifest, `manifest.json`/`search_answers.json`/`work_graph.json` compared with embedded copies, ≤1 `PLACED_CURRENT` per work and it must equal `works.current`, edges/answers must reference real records, dispositions must be concluded | 4 tamper variants (counts, conclusion flip, current pointer, placement number) all FAIL with named drift; restored file PASSes |
+| 4 | Old-marked DAG head was demoted to `PLACED_HISTORY` after selection, leaving `works.current` pointing at a history file and the work with no `PLACED_CURRENT` (`paper_v2_old.md` repro) | Head selection prefers non-old candidates; old files stay in chain as history; all-old works keep the head current with the marker noted in the reason | `paper_v1` CURRENT, `paper_v2_old` HISTORY, `current=paper_v1.md` |
+| 5 | Format family judged by extension only, ignoring sniffed kind: text-bytes `report_v2.pdf` became a rendered asset and v1 stayed current | `family_of_record`: magic-byte kinds override extension family; text bytes override binary-claiming extensions; inventory-only keeps extension family | `report_v2.pdf` (text) → manuscript `PLACED_CURRENT`; sample unchanged (real %PDF/PNG magic) |
+| 6 | Inventory merge used bare `endswith`: inventory `a.csv` was silently swallowed by scanned `data/xa.csv` | Suffix match requires a `/` path boundary | Both records retained |
+| 7 | Metadata keyed by basename falsely concluded `MISSING_REFERENCED` + double-counted present-but-unrecorded; index enrichment missed the metadata too | Metadata keys resolved onto rel_paths (exact → unique suffix/basename) for graph orphans and index building | Basename-keyed metadata: orphans both empty; A1 adversarial (Chinese basename key) answers correctly |
+| 8 | Admin-note parsing used `re.search`: a task.md with two supersedes statements lost the second edge | `finditer` for supersedes and current-vote patterns; current regex also accepts "current version is X"; refs stripped of trailing punctuation | Both admin edges present with `basis: admin-note` |
+| 9 | Vault collision suffix applied once: third same-name file re-collided and the dest-exists branch overwrote an earlier placed file; scan-time hash failures placed unverified (`verified=False`) | Suffix loops until the target/dest is genuinely free; missing source hash recomputed at placement time | 4 same-name no-hash files → 4 distinct vault paths, contents intact, all `verified=True` |
+| 10 | One failed copy (dest is a directory) raised out of `place_files`, sinking the run into `partial_failure` that overwrote the good result, exit 1 | Per-file `OSError` catch: record concluded with `placement_error`, listed in `failures_and_recovery.placement_failures`, status `complete_with_holds`, other placements proceed | Blocked-dest rerun: 11/12 verified, 1 placement failure named in `MISSING:`/`uncertainty`, exit 0, verify FAIL names it |
+
+Adversarial end-to-end runs (main path, fresh dirs): A1 empty file +
+Chinese filenames/metadata/contract + duplicate copy (complete, 4/4
+contract incl. 来源定位， alias drift resolved, verify PASS); A2 binary
+`.md`, text `.pdf`, case-variant names, 5-deep nesting, long text
+(complete, case-insensitive vault paths unique, verify PASS); A3
+inventory-only with corrupted rows (plan-only status, duplicate by
+provided hash, verify PASS); A4 old-marked middle version + two admin
+statements in task.md (chain v1→v2_old→v3, both edges admin-note,
+verify PASS). No crashes, no missing `result.json`, no silent data loss.

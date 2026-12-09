@@ -65,10 +65,16 @@ def load_task(path):
 
 def extract_question(case, task_text):
     for k in ("research_question", "review_question", "question",
-              "研究问题", "task", "prompt"):
+              "研究问题", "task", "prompt", "topic", "theme", "review_topic",
+              "research_topic", "综述问题", "研究主题", "主题"):
         v = case.get(k)
         if isinstance(v, str) and v.strip():
             return v.strip()
+        if isinstance(v, dict):
+            for kk in ("research_question", "question", "研究问题", "topic"):
+                vv = v.get(kk)
+                if isinstance(vv, str) and vv.strip():
+                    return vv.strip()
     for line in task_text.splitlines():
         line = line.strip().lstrip("#").strip()
         if ("?" in line or "？" in line) and len(line) > 8:
@@ -96,15 +102,42 @@ def extract_seeds(case, task_text, flat):
 # ---------------------------------------------------------------- flat file
 
 def load_flat(work_dir):
+    """Return (flat_dict, error_or_None).
+
+    A malformed flat file must never be silently treated as "no
+    adjudications": the error is surfaced in MISSING and the audit
+    trail so the agent can fix the file instead of believing its
+    flips were applied.
+    """
     path = os.path.join(work_dir, FLAT_NAME)
     if os.path.isfile(path):
         try:
             with open(path, encoding="utf-8") as fh:
                 data = json.load(fh)
-            return data if isinstance(data, dict) else {}
-        except (OSError, json.JSONDecodeError):
-            return {}
-    return {}
+            if isinstance(data, dict):
+                return data, None
+            return {}, "adjudication_flat.json is not a JSON object"
+        except (OSError, json.JSONDecodeError) as exc:
+            return {}, f"adjudication_flat.json unreadable: {exc}"
+    return {}, None
+
+
+def _flat_has_edits(flat, queue, ledger):
+    """True when the flat file carries agent edits beyond the template."""
+    if flat.get("__protocol__"):
+        return True
+    if flat.get("__seeds__"):
+        return True
+    by_id = {e["record_id"]: e for e in ledger}
+    for key, value in flat.items():
+        if key in ("__protocol__", "__seeds__", "_instructions"):
+            continue
+        if key in by_id and key in queue:
+            if value != by_id[key]["pass1_verdict"]:
+                return True
+        else:
+            return True  # flip for a non-queue record = agent edit
+    return False
 
 
 def write_flat_template(work_dir, queue, ledger):
@@ -125,11 +158,28 @@ def write_flat_template(work_dir, queue, ledger):
 
 
 def apply_flips(ledger, flat):
-    """Apply agent flips to pass-1 verdicts before pass 2. Returns audit."""
+    """Apply agent flips to pass-1 verdicts before pass 2. Returns audit.
+
+    Flip values are normalized (case/whitespace); flips naming an
+    unknown record or carrying an invalid value are audited as
+    ignored instead of vanishing silently.
+    """
     audit = []
+    known = {e["record_id"] for e in ledger}
+    for key, value in flat.items():
+        if key in ("__protocol__", "__seeds__", "_instructions"):
+            continue
+        norm = str(value).strip().lower() if value is not None else ""
+        if key not in known:
+            audit.append({"event": "flip_ignored_unknown_record",
+                          "record_id": key, "value": value})
+        elif norm not in ("include", "exclude"):
+            audit.append({"event": "flip_ignored_invalid_value",
+                          "record_id": key, "value": value})
     for entry in ledger:
         rid = entry["record_id"]
-        flip = flat.get(rid)
+        raw = flat.get(rid)
+        flip = str(raw).strip().lower() if raw is not None else None
         if flip not in ("include", "exclude"):
             continue
         if flip == entry["pass1_verdict"]:
@@ -190,9 +240,14 @@ def compose_synthesis_text(question, flow, outcome_syntheses, conflicts,
     if conflicts:
         lines.append("## Conflicting evidence")
         for c in conflicts:
-            lines.append(
-                f"- {c['outcome']}: favourable {c['favourable_studies']} vs "
-                f"unfavourable {c['unfavourable_studies']} — {c['status']}.")
+            if c.get("decreases_studies") or c.get("increases_studies"):
+                lines.append(
+                    f"- {c['outcome']}: decreases {c['decreases_studies']} vs "
+                    f"increases {c['increases_studies']} — {c['status']}.")
+            else:
+                lines.append(
+                    f"- {c['outcome']}: favourable {c['favourable_studies']} vs "
+                    f"unfavourable {c['unfavourable_studies']} — {c['status']}.")
         lines.append("")
     if gaps:
         lines.append("## Research gaps and indeterminable points")
@@ -201,7 +256,7 @@ def compose_synthesis_text(question, flow, outcome_syntheses, conflicts,
     return "\n".join(lines) + "\n"
 
 
-def search_strategy_product(protocol, ingest_report, kept):
+def search_strategy_product(protocol, ingest_report, kept, case=None):
     years = [r["year"] for r in kept if r["year"]]
     blocks = []
     intent = {
@@ -219,9 +274,18 @@ def search_strategy_product(protocol, ingest_report, kept):
             "corroborated_in_corpus": f["corroborated_core_terms"],
             "boolean": "OR within block; blocks combined with AND at screening",
         })
+    case = case or {}
+    search_date = None
+    for k in ("search_date", "searchDate", "检索日期", "search_dates"):
+        if case.get(k):
+            search_date = str(case[k])
+            break
     return {
         "framework": protocol["framework"],
         "concept_blocks": blocks,
+        "search_date": search_date or "not stated in provided materials",
+        "databases": ("not stated; candidate corpus provided as files: "
+                      + ", ".join(ingest_report["sources"])),
         "sources_as_provided": ingest_report["sources"],
         "corpus_year_bounds": ([min(years), max(years)] if years else "not stated"),
         "limits_from_rules": [r for r in protocol["rules"] if r["kind"] == "exclude"],
@@ -240,26 +304,52 @@ def run_pipeline(args, apply_flat):
     case_id = contract_mod.case_id_of(case, task_text)
     fields = contract_mod.contract_fields(case)
     question = extract_question(case, task_text)
-    flat = load_flat(args.work_dir) if apply_flat else {}
-    overrides = flat.get("__protocol__") or {}
+    flat, flat_error = load_flat(args.work_dir)
+    if not apply_flat:
+        overrides = {}
+    else:
+        overrides = flat.get("__protocol__") or {}
 
     change_record = []
+    if apply_flat and flat_error:
+        change_record.append({"event": "flat_file_unreadable",
+                              "error": flat_error,
+                              "note": "adjudications were NOT applied; fix "
+                                      "adjudication_flat.json and re-run build"})
     recs, ingest_report = records_mod.ingest(args.input_dir, case)
-    # Guard: never let a mis-pointed input dir silently overwrite a good
-    # deliverable with an empty run. A genuinely empty corpus (input dir
-    # present, no prior non-empty result) still proceeds as a valid result.
+    # Guard: never let a mis-pointed run silently overwrite a good
+    # deliverable — empty/wrong input dir, a missing or wrong case
+    # file, or a different case_id all refuse when a prior non-empty
+    # result exists. With no prior result, the run proceeds and
+    # writes an honest (possibly empty-corpus) result.
     prior_path = os.path.join(args.out_dir, "result.json")
     prior_identified = 0
+    prior_case_id = None
     if os.path.isfile(prior_path):
         try:
             with open(prior_path, encoding="utf-8") as fh:
-                prior_identified = (json.load(fh).get("flow") or {}).get("identified", 0) or 0
+                prior = json.load(fh)
+            prior_identified = (prior.get("flow") or {}).get("identified", 0) or 0
+            prior_case_id = prior.get("case_id")
         except Exception:
             prior_identified = 0
-    if not os.path.isdir(args.input_dir) or (not recs and prior_identified > 0):
-        print("MISSING: input-dir %s yielded %d records but a prior result with "
-              "identified=%d exists; refusing to overwrite it. Re-run with the "
-              "correct --input-dir." % (args.input_dir, len(recs), prior_identified))
+    case_file_ok = bool(args.case and os.path.isfile(args.case))
+    guard_reason = None
+    if prior_identified > 0:
+        if not os.path.isdir(args.input_dir):
+            guard_reason = f"input-dir {args.input_dir} is not a directory"
+        elif not recs:
+            guard_reason = (f"input-dir {args.input_dir} yielded 0 records")
+        elif not case_file_ok or case_id == "unknown-case":
+            guard_reason = "case file missing or unreadable (case_id unknown)"
+        elif prior_case_id and prior_case_id != case_id:
+            guard_reason = (f"case_id {case_id} differs from prior result "
+                            f"case_id {prior_case_id}")
+    if guard_reason:
+        print("MISSING: %s but a prior result with identified=%d exists; "
+              "refusing to overwrite it. Re-run with the correct "
+              "--case/--input-dir, or use a fresh --out-dir."
+              % (guard_reason, prior_identified))
         print("SELF_CHECK: FAIL")
         return 1
     kept, clusters, dup_removed = records_mod.deduplicate(recs)
@@ -278,7 +368,9 @@ def run_pipeline(args, apply_flat):
         flip_audit = apply_flips(ledger, flat)
         change_record += flip_audit
     by_id = {r["id"]: r for r in kept}
-    ledger = eligibility.pass2_screen(by_id, ledger, protocol)
+    corpus_has_fulltext = any(eligibility._full_text_of(r) for r in kept)
+    ledger = eligibility.pass2_screen(by_id, ledger, protocol,
+                                      corpus_has_fulltext=corpus_has_fulltext)
     flow = eligibility.flow_counts(ingest_report, dup_removed, ledger)
 
     extractions = [evidence.extract_study(by_id[e["record_id"]], protocol)
@@ -312,6 +404,16 @@ def run_pipeline(args, apply_flat):
     ]
     if not extractions:
         limits.append("included set is empty under the current protocol")
+    if not corpus_has_fulltext and kept:
+        limits.append("no full-text material was provided for any record; "
+                      "pass-2 eligibility was assessed at abstract level "
+                      "and each ledger entry is labelled "
+                      "assessment_level=abstract")
+    if ingest_report.get("unreadable_files"):
+        limits.append("input files that could not be decoded or parsed "
+                      "were excluded from the corpus and are named in "
+                      "ingest.unreadable_files: "
+                      + ", ".join(ingest_report["unreadable_files"]))
     synthesis_text = compose_synthesis_text(question, flow, outcome_syntheses,
                                             conflicts, gaps, agreement, seed_audit)
     products = {
@@ -322,7 +424,7 @@ def run_pipeline(args, apply_flat):
         "claims": claims, "gaps": gaps, "indeterminable": indeterminable,
         "seed_audit": seed_audit, "coverage": coverage,
         "protocol": protocol,
-        "search_strategy": search_strategy_product(protocol, ingest_report, kept),
+        "search_strategy": search_strategy_product(protocol, ingest_report, kept, case),
         "synthesis_text": synthesis_text,
         "sources": ingest_report["sources"],
         "change_record": change_record, "clusters": clusters,
@@ -340,8 +442,14 @@ def run_pipeline(args, apply_flat):
         result["status"] = "partial"
     result["self_check"] = {"pass": ok, "problems": problems}
     write_outputs(args, products, result)
+    flat_preserved = False
     if not apply_flat:
-        write_flat_template(args.work_dir, queue, ledger)
+        # --auto must not silently destroy agent adjudications: an
+        # edited (or unparseable) flat file is preserved and named.
+        if flat_error or _flat_has_edits(flat, queue, ledger):
+            flat_preserved = True
+        else:
+            write_flat_template(args.work_dir, queue, ledger)
     write_review_md(args.work_dir, ledger, queue, protocol)
     missing = []
     if queue:
@@ -354,12 +462,45 @@ def run_pipeline(args, apply_flat):
     if not seed_audit["all_seeds_retrieved"]:
         missing.append("seed_lost:" + ",".join(
             r["seed"] for r in seed_audit["seeds"] if r["status"] == "seed_lost"))
+    if flat_error:
+        missing.append("flat_file_unreadable: fix adjudication_flat.json "
+                       "and re-run build (adjudications NOT applied)")
+    elif flat_preserved:
+        missing.append("flat_file_preserved: adjudication_flat.json has "
+                       "edits that --auto did not apply; run build")
+    if ingest_report.get("unreadable_files"):
+        missing.append("unreadable_input_files:"
+                       + ",".join(ingest_report["unreadable_files"]))
+    narrow = [f for f, c in coverage.items() if c["flag"] != "ok"]
+    if narrow:
+        missing.append("concept_block_over_narrow:" + ",".join(narrow)
+                       + " (correct vocabulary via __protocol__ if the "
+                         "block should retrieve studies)")
+    rejected = [a for a in (protocol.get("override_audit") or [])
+                if str(a.get("change", "")).endswith("_rejected")]
+    if rejected:
+        missing.append("protocol_override_rejected:"
+                       + ",".join(str(a.get("rejected")) for a in rejected)
+                       + " (see change_record; fix __protocol__ and "
+                         "re-run build)")
+    if flow["screened"] > 0 and flow["included"] == 0:
+        missing.append("empty_included_set: no record passed eligibility; "
+                       "check protocol vocabulary/standards against the "
+                       "records and correct via __protocol__, or confirm "
+                       "the empty set is genuine")
+    if not corpus_has_fulltext and kept:
+        missing.append("abstract_level_assessment: no full-text material "
+                       "provided; pass-2 predicates assessed on abstracts")
     print(f"case_id={case_id} identified={flow['identified']} "
           f"screened={flow['screened']} included={flow['included']} "
           f"kappa={agreement['cohens_kappa']}")
     print("MISSING: " + ("; ".join(missing) if missing else "none"))
     print("SELF_CHECK: " + ("PASS" if ok else "FAIL " + "; ".join(problems)))
-    return 0 if ok else 1
+    # A written result.json is the deliverable: exit 0 even when the
+    # self-check downgraded it to partial (status + SELF_CHECK line
+    # carry the signal). Only `verify` FAIL and guard refusals exit
+    # non-zero, so a replay agent never discards a usable result.
+    return 0
 
 
 def write_outputs(args, products, result):
@@ -416,8 +557,24 @@ def write_review_md(work_dir, ledger, queue, protocol):
         fh.write("\n".join(lines))
 
 
+def _canon(obj):
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True)
+
+
 def run_verify(args):
-    """Re-run the pipeline in-memory and verify stored outputs match."""
+    """Recompute into a temp dir and cross-check the stored outputs.
+
+    Verify never writes to the deliverable directory (the previous
+    implementation re-ran the pipeline in place, overwriting the
+    very file it was checking). It compares the stored result
+    against an independent recomputation across flow, included/
+    excluded lists, per-record verdicts and reasons, agreement,
+    conflicts, appraisal, extraction directions, synthesis text and
+    every contract field, and cross-checks the artifact files
+    against result.json. Any tampered count or conclusion fails.
+    """
+    import shutil
+    import tempfile
     case = load_case(args.case)
     task_text = load_task(args.task)
     case_id = contract_mod.case_id_of(case, task_text)
@@ -426,22 +583,135 @@ def run_verify(args):
     if not os.path.isfile(result_path):
         print("VERIFY: FAIL result.json not found")
         return 1
-    with open(result_path, encoding="utf-8") as fh:
-        stored = json.load(fh)
-    # recompute products from inputs + flat file, then compare flow
-    tmp = argparse.Namespace(**vars(args))
-    code = run_pipeline(tmp, apply_flat=True)
-    with open(result_path, encoding="utf-8") as fh:
-        recomputed = json.load(fh)
+    try:
+        with open(result_path, encoding="utf-8") as fh:
+            stored = json.load(fh)
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"VERIFY: FAIL result.json unreadable: {exc}")
+        return 1
+    os.makedirs(args.work_dir, exist_ok=True)
+    tmp_root = tempfile.mkdtemp(prefix="verify-", dir=args.work_dir)
+    try:
+        tmp = argparse.Namespace(**vars(args))
+        tmp.work_dir = os.path.join(tmp_root, "work")
+        tmp.out_dir = os.path.join(tmp_root, "out")
+        # recompute with the same adjudications: copy the flat file
+        os.makedirs(tmp.work_dir, exist_ok=True)
+        flat_src = os.path.join(args.work_dir, FLAT_NAME)
+        if os.path.isfile(flat_src):
+            shutil.copyfile(flat_src, os.path.join(tmp.work_dir, FLAT_NAME))
+        code = run_pipeline(tmp, apply_flat=True)
+        with open(os.path.join(tmp.out_dir, "result.json"), encoding="utf-8") as fh:
+            recomputed = json.load(fh)
+    finally:
+        shutil.rmtree(tmp_root, ignore_errors=True)
     problems = []
-    if stored.get("flow") != recomputed.get("flow"):
-        problems.append("stored flow differs from recomputation (tampered or stale)")
+
+    def cmp(label, a, b):
+        if _canon(a) != _canon(b):
+            problems.append(f"{label} differs from recomputation "
+                            f"(tampered or stale)")
+
+    cmp("flow", stored.get("flow"), recomputed.get("flow"))
+    cmp("included_ids", sorted(stored.get("included_ids") or []),
+        sorted(recomputed.get("included_ids") or []))
+    cmp("excluded_ids", sorted(stored.get("excluded_ids") or []),
+        sorted(recomputed.get("excluded_ids") or []))
+    cmp("agreement", stored.get("agreement"), recomputed.get("agreement"))
+    cmp("conflicts", stored.get("conflicts"), recomputed.get("conflicts"))
+    cmp("synthesis", stored.get("synthesis"), recomputed.get("synthesis"))
+    cmp("outcome_syntheses", stored.get("outcome_syntheses"),
+        recomputed.get("outcome_syntheses"))
+    s_led = {e["record_id"]: (e.get("final_verdict"), e.get("primary_reason"),
+                              e.get("pass1_verdict"))
+             for e in stored.get("screening_ledger") or []}
+    r_led = {e["record_id"]: (e.get("final_verdict"), e.get("primary_reason"),
+                              e.get("pass1_verdict"))
+             for e in recomputed.get("screening_ledger") or []}
+    if s_led != r_led:
+        diff = sorted(k for k in set(s_led) | set(r_led)
+                      if s_led.get(k) != r_led.get(k))
+        problems.append("screening verdicts/reasons differ from "
+                        f"recomputation for: {','.join(diff)}")
+    s_app = {a["record_id"]: (a.get("total"), a.get("tier"))
+             for a in stored.get("quality_appraisal") or []}
+    r_app = {a["record_id"]: (a.get("total"), a.get("tier"))
+             for a in recomputed.get("quality_appraisal") or []}
+    if s_app != r_app:
+        problems.append("quality appraisal totals/tiers differ from "
+                        "recomputation")
+    s_ext = {r["record_id"]: r.get("effect_direction")
+             for r in stored.get("evidence_matrix") or []}
+    r_ext = {r["record_id"]: r.get("effect_direction")
+             for r in recomputed.get("evidence_matrix") or []}
+    if s_ext != r_ext:
+        problems.append("evidence matrix studies/directions differ from "
+                        "recomputation")
     if stored.get("case_id") != case_id:
         problems.append("stored case_id mismatch")
     for f in fields:
         if f not in stored:
             problems.append(f"contract field '{f}' missing")
-    if code != 0:
+        elif _canon(stored.get(f)) != _canon(recomputed.get(f)):
+            problems.append(f"contract field '{f}' differs from "
+                            f"recomputation (tampered or stale)")
+    # stored-internal conservation, recomputed from the stored ledger
+    s_flow = stored.get("flow") or {}
+    s_ledger = stored.get("screening_ledger") or []
+    if s_flow.get("screened") != len(s_ledger):
+        problems.append("stored flow.screened != stored ledger size")
+    if s_flow.get("included") != len(stored.get("included_ids") or []):
+        problems.append("stored flow.included != stored included_ids size")
+    reasons = s_flow.get("exclusion_reasons") or {}
+    if sum(reasons.values()) != (s_flow.get("pass1_excluded", 0)
+                                  + s_flow.get("pass2_excluded", 0)
+                                  + s_flow.get("not_retrieved", 0)):
+        problems.append("stored exclusion reasons do not sum to stored "
+                        "exclusion counts")
+    # artifact files must agree with result.json
+    def load_artifact(name):
+        path = os.path.join(args.out_dir, name)
+        if not os.path.isfile(path):
+            problems.append(f"artifact {name} missing")
+            return None
+        try:
+            with open(path, encoding="utf-8") as fh:
+                return json.load(fh)
+        except (OSError, json.JSONDecodeError):
+            problems.append(f"artifact {name} unreadable")
+            return None
+    art_flow = load_artifact("flow.json")
+    if art_flow is not None and _canon(art_flow) != _canon(s_flow):
+        problems.append("flow.json differs from result.json flow")
+    art_ledger = load_artifact("screening_ledger.json")
+    if art_ledger is not None:
+        a_led = {e["record_id"]: (e.get("final_verdict"),
+                                  e.get("primary_reason"))
+                 for e in art_ledger}
+        s_led2 = {e["record_id"]: (e.get("final_verdict"),
+                                   e.get("primary_reason"))
+                  for e in s_ledger}
+        if a_led != s_led2:
+            problems.append("screening_ledger.json verdicts differ from "
+                            "result.json ledger")
+    art_ext = load_artifact("extraction_table.json")
+    if art_ext is not None:
+        if sorted(r["record_id"] for r in art_ext) != \
+                sorted(stored.get("included_ids") or []):
+            problems.append("extraction_table.json studies != result "
+                            "included_ids")
+    art_app = load_artifact("appraisal.json")
+    if art_app is not None:
+        a_app = {a["record_id"]: (a.get("total"), a.get("tier"))
+                 for a in art_app}
+        if a_app != s_app:
+            problems.append("appraisal.json differs from result.json "
+                            "quality appraisal")
+    art_agree = load_artifact("agreement.json")
+    if art_agree is not None and \
+            _canon(art_agree) != _canon(stored.get("agreement")):
+        problems.append("agreement.json differs from result.json agreement")
+    if recomputed.get("self_check", {}).get("pass") is False:
         problems.append("pipeline self-check failed during recomputation")
     print("VERIFY: " + ("PASS" if not problems else "FAIL " + "; ".join(problems)))
     return 0 if not problems else 1
@@ -479,10 +749,13 @@ def main():
                     prior_identified = 0
             if prior_identified > 0:
                 # Keep the good deliverable; a failed rebuild must not
-                # replace it with an empty partial.
+                # replace it with an empty partial. A usable result
+                # remains in place, so exit 0 with the failure named
+                # in MISSING (only verify FAIL / guard refusals exit
+                # non-zero).
                 print(f"MISSING: pipeline_failure:{type(exc).__name__} (prior result kept)")
                 print("SELF_CHECK: FAIL-PARTIAL")
-                return 1
+                return 0
             case = load_case(args.case)
             task_text = load_task(args.task)
             case_id = contract_mod.case_id_of(case, task_text)
@@ -492,6 +765,7 @@ def main():
             contract_mod.write_json(os.path.join(args.out_dir, "result.json"), result)
             print(f"MISSING: pipeline_failure:{type(exc).__name__}")
             print("SELF_CHECK: FAIL-PARTIAL")
+            return 0
         except Exception:
             print(f"FATAL: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1

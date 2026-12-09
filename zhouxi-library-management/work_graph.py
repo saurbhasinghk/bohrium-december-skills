@@ -38,6 +38,30 @@ def family_of(ext):
     return EXT_FAMILY.get((ext or "").lower(), "other")
 
 
+def family_of_record(record):
+    """Format family from sniffed content kind first, extension second.
+
+    A .pdf whose bytes are plain text is a manuscript, not a rendered
+    derivation; a .md whose bytes start %PDF- is rendered. Magic-byte
+    kinds override the extension family; plain-text bytes override an
+    extension that claims a binary family. Inventory-only records (no
+    bytes sniffed) keep the extension family.
+    """
+    kind = record.get("kind")
+    extfam = family_of(record.get("ext"))
+    if kind == "pdf":
+        return "rendered"
+    if kind in ("png", "jpg", "gif"):
+        return "figure"
+    if kind == "gzip":
+        return "archive"
+    if kind == "zip-or-office":
+        return extfam if extfam in ("manuscript", "data", "archive") else "archive"
+    if kind == "text" and extfam in ("rendered", "figure", "archive"):
+        return "manuscript"
+    return extfam
+
+
 def work_fingerprint(record):
     """Stable logical-work key from marker-stripped name tokens.
 
@@ -66,9 +90,10 @@ def _admin_edges(admin_notes, by_rel):
         basenames[os.path.basename(rel)].append(rel)
 
     def resolve(ref):
+        ref = str(ref or "").strip().strip("`'\"").rstrip("。.,;；:：")
         if ref in by_rel:
             return ref
-        cands = basenames.get(os.path.basename(str(ref)), [])
+        cands = basenames.get(os.path.basename(ref), [])
         return cands[0] if len(cands) == 1 else None
 
     for note in admin_notes or []:
@@ -85,14 +110,16 @@ def _admin_edges(admin_notes, by_rel):
             text = str(note)
         if not text:
             continue
-        m = re.search(r"([^\s,;，；]+)\s*(?:supersedes|replaces|替代|取代)\s*([^\s,;，；]+)", text)
-        if m:
+        # finditer, not search: one task.md / note may carry several
+        # supersedes statements; every one is evidence.
+        for m in re.finditer(r"([^\s,;，；]+)\s*(?:supersedes|replaces|替代|取代)\s*([^\s,;，；]+)", text):
             a, b = resolve(m.group(1)), resolve(m.group(2))
             if a and b:
                 pairs.append((a, b, "admin-note-text"))
                 log.append(f"admin: {a} supersedes {b}")
-        m = re.search(r"(?:current|现行|以)\s*[:：]?\s*([^\s,;，；]+?)(?:为准|为现行版|$)", text)
-        if m:
+        for m in re.finditer(
+                r"(?:current version is|current|现行版是|现行版本是|现行|以)\s*[:：]?\s*"
+                r"([^\s,;，；]+?)(?:为准|为现行版)?(?=[\s,;，；。]|$)", text):
             a = resolve(m.group(1))
             if a:
                 votes[a] = votes.get(a, 0) + 2
@@ -148,7 +175,7 @@ def build_graph(records, metadata_by_rel, admin_notes, aliases):
         # members are derivations/assets of the same work.
         fam_groups = defaultdict(list)
         for r in members:
-            fam_groups[family_of(r.get("ext"))].append(r)
+            fam_groups[family_of_record(r)].append(r)
         # Primary family = the one holding the manuscript if present,
         # else the largest group (ties broken by family name, stable).
         primary_fam = "manuscript" if "manuscript" in fam_groups else \
@@ -169,12 +196,19 @@ def build_graph(records, metadata_by_rel, admin_notes, aliases):
         primary_members = [r for r in fam_groups[primary_fam]
                            if r["rel_path"] not in dup_of]
         ordered = sorted(primary_members, key=rank)
-        current = ordered[-1]["rel_path"] if ordered else None
+        # An explicit old/backup marker disqualifies a file from heading
+        # the DAG when any non-old candidate exists; the old file stays
+        # in the chain as history. (Previously the head was demoted to
+        # HISTORY after selection, leaving work.current pointing at a
+        # history file and the work with no PLACED_CURRENT at all.)
+        eligible = [r for r in ordered if not rec_info[r["rel_path"]]["is_old"]]
+        pool = eligible or ordered
+        current = pool[-1]["rel_path"] if pool else None
         # Admin supersedes edges override ranking contradictions: the head
         # is an admin-edge source that is not itself admin-superseded.
         admin_superseded = {o for olds in admin_supersedes.values() for o in olds}
         chain_set = {r["rel_path"] for r in ordered}
-        heads = [r["rel_path"] for r in ordered
+        heads = [r["rel_path"] for r in pool
                  if r["rel_path"] in admin_supersedes
                  and r["rel_path"] not in admin_superseded]
         if heads:
@@ -203,7 +237,7 @@ def build_graph(records, metadata_by_rel, admin_notes, aliases):
         }
         for r in sorted(members, key=lambda x: x["rel_path"]):
             rel = r["rel_path"]
-            fam = family_of(r.get("ext"))
+            fam = family_of_record(r)
             info = rec_info[rel]
             if r.get("is_task_material"):
                 disp, why = "TASK_MATERIAL", "case/task input, not library content"
@@ -222,7 +256,10 @@ def build_graph(records, metadata_by_rel, admin_notes, aliases):
             else:
                 disp, why = "PLACED_ASSET", f"{ROLE_BY_FAMILY.get(fam, fam)} asset of the work"
             if info["is_old"] and disp == "PLACED_CURRENT":
-                disp, why = "PLACED_HISTORY", "explicit old/backup marker"
+                # Reachable only when every primary member is old-marked
+                # (head selection already prefers non-old candidates):
+                # keep the head concluded as current and say why.
+                why = "head of version DAG (old/backup marker noted; no non-old alternative)"
             dispositions[rel] = {"disposition": disp, "reason": why,
                                  "work": key, "family": fam,
                                  "traps_defused": info["traps"]}
@@ -257,8 +294,22 @@ def build_graph(records, metadata_by_rel, admin_notes, aliases):
                                        "resolved_to": rel, "note": "alias resolves directly"}
 
     # --- orphans -------------------------------------------------------------
-    referenced = set(metadata_by_rel.keys())
+    # Metadata may key a file by basename or path suffix rather than its
+    # full rel_path; resolve keys the same way aliases are resolved so a
+    # present file is not falsely concluded MISSING_REFERENCED (and then
+    # double-counted as present-but-unrecorded).
     on_disk = set(by_rel.keys())
+    referenced = set()
+    for key in metadata_by_rel.keys():
+        if key in on_disk:
+            referenced.add(key)
+            continue
+        cands = [p for p in on_disk
+                 if p.endswith("/" + str(key)) or os.path.basename(p) == os.path.basename(str(key))]
+        if len(cands) == 1:
+            referenced.add(cands[0])
+        else:
+            referenced.add(key)
     orphans = {
         "referenced_but_missing": [
             {"rel_path": p, "disposition": "MISSING_REFERENCED",

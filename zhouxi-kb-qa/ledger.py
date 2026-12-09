@@ -43,7 +43,7 @@ def parse_version(stem):
     m = re.search(r"第(\d+)版$", s)
     if m:
         return s[:m.start()].rstrip("_- "), int(m.group(1))
-    m = re.search(r"(?i)(?:^|(?<=[\u4e00-\u9fff])|[\s_\-])v(\d+)(?:[\s_\-]?(?:final|rev\d*|终版|修正版?))?$", s)
+    m = re.search(r"(?i)(?:^|(?<=[\u4e00-\u9fff])|[\s_\-])v(\d+)(?:[\s_\-]?(?:final|rev\d*|终版|修正版?|修订版?|更新版?))?$", s)
     if m:
         return s[:m.start()].rstrip("_- "), int(m.group(1))
     m = re.search(r"(?i)[\s_\-]version[\s_\-]?(\d+)$", s)
@@ -117,6 +117,9 @@ def _chunk_segments(doc_id, segments):
                 continue
             n += 1
             loc = dict(locator)
+            # every chunk carries a locator: paragraph ordinal at minimum,
+            # so citations always resolve to a place in the file
+            loc.setdefault("paragraph", n)
             if heading:
                 loc["heading"] = heading
             chunks.append({
@@ -142,6 +145,19 @@ def _normalize_manifest(manifest):
     elif isinstance(manifest, list):
         files_meta = {f.get("path") or f.get("file") or "": f for f in manifest if isinstance(f, dict)}
     return files_meta, aliases, notes
+
+
+def _meta_for(rel, base, files_meta):
+    norm = {}
+    for k, v in (files_meta or {}).items():
+        if isinstance(v, dict):
+            norm[str(k).replace("\\", "/").lstrip("./")] = v
+    for key in (rel, base, str(rel).replace("\\", "/")):
+        if key in norm:
+            return dict(norm[key])
+        if key in (files_meta or {}) and isinstance(files_meta[key], dict):
+            return dict(files_meta[key])
+    return {}
 
 
 def build_ledger(input_dir, corpus_files, manifest=None, recovered_map=None):
@@ -188,11 +204,7 @@ def build_ledger(input_dir, corpus_files, manifest=None, recovered_map=None):
             doc["sha256"] = None
             docs.append(doc)
             continue
-        meta = {}
-        for key in (rel, base):
-            if key in files_meta and isinstance(files_meta[key], dict):
-                meta = dict(files_meta[key])
-                break
+        meta = _meta_for(rel, base, files_meta)
         doc["provenance"] = meta.get("provenance") or meta.get("source") or "input corpus"
         segments, status = mine.extract_segments(rel, data)
         doc["status"] = status
@@ -218,7 +230,13 @@ def build_ledger(input_dir, corpus_files, manifest=None, recovered_map=None):
                                "file stays a named coverage gap until then")
         base_name, version = parse_version(stem)
         doc["version_base"] = meta.get("version_base") or base_name
-        doc["version"] = meta.get("version", version)
+        mv = meta.get("version", version)
+        if mv is not None:
+            try:
+                mv = int(mv)
+            except Exception:
+                mv = version
+        doc["version"] = mv
         docs.append(doc)
 
     # duplicates: exact sha + normalized-text near duplicates
@@ -282,11 +300,84 @@ def build_ledger(input_dir, corpus_files, manifest=None, recovered_map=None):
         })
     # manifest notes -> supersession edges / conflicts
     note_conflicts = []
+    note_edges = []
     for note in notes if isinstance(notes, list) else []:
         text = note if isinstance(note, str) else str(note.get("text", ""))
         m = re.search(r"(\S+)\s+(?:supersedes|replaces|替代|取代)\s+(\S+)", text, re.I)
         if m:
-            supersession.append({"supersedes": m.group(1), "superseded": m.group(2), "source": "manifest_note", "note": text})
+            edge = {"supersedes": m.group(1), "superseded": m.group(2), "source": "manifest_note", "note": text}
+            supersession.append(edge)
+            note_edges.append(edge)
+
+    def _resolve_doc(name):
+        if not name:
+            return None
+        name = str(name).strip().strip(",，。;；")
+        for d in docs:
+            stem = os.path.splitext(os.path.basename(d["path"]))[0]
+            if name in (d["doc_id"], d["path"], os.path.basename(d["path"]), stem):
+                return d
+        low = name.lower()
+        for d in docs:
+            stem = os.path.splitext(os.path.basename(d["path"]))[0]
+            if low in (d["doc_id"].lower(), stem.lower(), os.path.basename(d["path"]).lower()):
+                return d
+        return None
+
+    def _searchable(d):
+        return d["status"] == "indexed" and bool(d["chunks"])
+
+    # apply note supersession: the superseded file leaves the searchable
+    # latest set (mutual supersession is a recorded conflict, not applied)
+    pair_set = {(e["supersedes"], e["superseded"]) for e in note_edges}
+    for e in note_edges:
+        if (e["superseded"], e["supersedes"]) in pair_set:
+            note_conflicts.append({"type": "mutual_supersession", "note": e["note"],
+                                    "disposition": "both sides presented; no silent pick"})
+            continue
+        newer, older = _resolve_doc(e["supersedes"]), _resolve_doc(e["superseded"])
+        if not newer or not older or newer is older:
+            continue
+        older["superseded"] = True
+        older["is_latest"] = False
+        # searchable-latest fallback: if the newer file is unreadable the
+        # older one stays searchable but answers provisionally
+        older["is_searchable_latest"] = _searchable(older) and not _searchable(newer)
+        newer["is_latest"] = True
+        newer["is_searchable_latest"] = _searchable(newer)
+        operations.append({"type": "supersession_applied", "supersedes": newer["doc_id"],
+                           "superseded": older["doc_id"], "source": "manifest_note"})
+        if not any(newer["doc_id"] in [c["doc_id"] for c in rel["chain"]] and
+                   older["doc_id"] in [c["doc_id"] for c in rel["chain"]] for rel in version_relations):
+            version_relations.append({
+                "base": newer.get("version_base") or newer["doc_id"],
+                "chain": [{"doc_id": older["doc_id"], "version": older.get("version"), "status": older["status"]},
+                          {"doc_id": newer["doc_id"], "version": newer.get("version"), "status": newer["status"]}],
+                "latest": newer["doc_id"],
+                "searchable_latest": (newer["doc_id"] if _searchable(newer)
+                                      else (older["doc_id"] if _searchable(older) else None)),
+                "latest_unreadable": newer["status"] != "indexed",
+                "source": "manifest_note",
+            })
+    # apply alias decisions: the alias target governs current-value
+    # questions; same-base version siblings become history
+    if isinstance(aliases, dict):
+        for alias_name, target in aliases.items():
+            tdoc = _resolve_doc(target)
+            if not tdoc:
+                operations.append({"type": "alias_unresolved", "alias": alias_name, "target": str(target)})
+                continue
+            tdoc["alias_target"] = True
+            tdoc["is_latest"] = True
+            if _searchable(tdoc):
+                tdoc["is_searchable_latest"] = True
+            for d in docs:
+                if d is not tdoc and d.get("version") is not None and \
+                        d.get("version_base") == tdoc.get("version_base") and d.get("version") != tdoc.get("version"):
+                    d["superseded"] = True
+                    d["is_latest"] = False
+                    d["is_searchable_latest"] = False
+            operations.append({"type": "alias_applied", "alias": alias_name, "target": tdoc["doc_id"]})
     # version diffs: numeric facts changed between chain neighbours (filled by graph later if needed)
     hierarchy = {}
     for d in docs:

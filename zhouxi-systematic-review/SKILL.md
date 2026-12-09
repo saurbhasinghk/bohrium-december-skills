@@ -17,14 +17,16 @@ contract-filled product set.**
 python3 /skills/weekly-skill/reviewpipe.py --auto --case /input/case.json --task /input/task.md --input-dir /input --work-dir /app/work --out-dir /app/output
 ```
 
-This scans `/input` (`case.json`, `task.md`, candidate records in
-JSON/JSONL/CSV/TSV with English or Chinese headers, or records embedded in
-`case.json`), drafts an executable PEO protocol (concept blocks with
-bilingual core/expanded vocabularies; standards stated in the task text —
-year bounds, exclude review/lab/animal/editorial, language limits —
-transcribed into hard rules quoting their source sentence) at
-`/app/work/protocol_draft.json`, deduplicates by bibliographic fingerprint,
-screens every record twice (Screener A strict-literal, Screener B
+This scans `/input` recursively (`case.json`, `task.md`, candidate records in
+JSON/JSONL/CSV/TSV with English or Chinese headers — UTF-8, UTF-8-BOM and
+GBK-family encodings all read; a file that cannot be decoded or parsed is
+named in `MISSING:` and the ingest report, never silently dropped — or
+records embedded in `case.json`), drafts an executable PEO protocol (concept
+blocks with bilingual core/expanded vocabularies; standards stated in the
+task text — year bounds and ranges, exclude review/lab/animal/editorial,
+language limits — transcribed into hard rules quoting their source
+sentence) at `/app/work/protocol_draft.json`, deduplicates by bibliographic
+fingerprint, screens every record twice (Screener A strict-literal, Screener B
 concept-expanded; Cohen's kappa reported), applies full-text predicates,
 extracts anchored evidence, appraises on the points rubric, synthesizes by
 SWiM direction harvest, audits seed recall and concept-block coverage, and
@@ -32,10 +34,15 @@ writes the full product set to `/app/output/` (`result.json` with `case_id`
 and every `output_contract` field, `protocol.json`, `screening_ledger.json`,
 `flow.json`, `extraction_table.json`, `appraisal.json`, `agreement.json`,
 `synthesis.md`, `report.md`). It prints a `MISSING:` line naming the
-adjudication queue, not-retrieved records, lost seeds and any unfilled
-contract fields, plus `SELF_CHECK: PASS/FAIL`. After this step the
-deliverable is already complete: every record carries a concluded verdict —
-queue entries hold provisional verdicts, not blanks.
+adjudication queue, not-retrieved records, lost seeds, unfilled contract
+fields, unreadable input files, over-narrow concept blocks and an empty
+included set (with the `__protocol__` remedy), plus `SELF_CHECK: PASS/FAIL`.
+After this step the deliverable is already complete: every record carries a
+concluded verdict — queue entries hold provisional verdicts, not blanks. A
+written `result.json` always exits 0 (a failed self-check downgrades status
+to `partial` and prints `SELF_CHECK: FAIL`); only `verify` failures and
+guard refusals (mis-pointed `--input-dir`/`--case` against an existing good
+result, which is left byte-identical) exit non-zero.
 
 **Step 2 — adjudicate only the queue, by editing ONE flat file:
 `/app/work/adjudication_flat.json`. That is the only file you ever edit.**
@@ -65,9 +72,17 @@ python3 /skills/weekly-skill/reviewpipe.py verify --case /input/case.json --task
 ```
 
 `build` re-runs the whole pipeline applying the flat file and records every
-replaced decision in `change_record`. `verify` recomputes the PRISMA
-conservation equations and kappa independently and fails on any tampered
-or stale count. Deliver `/app/output/result.json` plus the artifacts.
+replaced decision in `change_record` (flips naming unknown records or
+carrying invalid values are audited as ignored; a malformed flat file is
+named in `MISSING:` and its adjudications are NOT applied; re-running
+`--auto` preserves an edited flat file instead of overwriting it). `verify`
+recomputes the whole review into a temporary directory — it never writes
+to `/app/output` — and cross-checks the stored result against the
+recomputation (flow, included/excluded lists, per-record verdicts and
+reasons, kappa, conflicts, appraisal tiers, extraction directions,
+synthesis text, every contract field) plus the artifact files against
+`result.json`; any tampered or stale count or conclusion fails. Deliver
+`/app/output/result.json` plus the artifacts.
 
 ## Principle
 
@@ -135,11 +150,21 @@ valid result.
    unit.
 3. **Protocol drafting.** PEO facets (setting, exposure, outcome) get
    bilingual core + expanded vocabularies from a built-in lexicon,
-   corroborated against the corpus; outside the lexicon domain the
-   question's own content words seed the exposure facet and the agent is
-   expected to correct via `__protocol__`. Task-stated standards become
-   hard rules quoting their source sentence. The protocol is hashed;
-   overrides append to an audit list, never overwrite silently.
+   corroborated against the corpus. The lexicon counts as covering the
+   question only on an exposure hit or hits in two facets — a single
+   shared outcome word (e.g. "temperature" in a fever-trial question)
+   must not trigger the whole domain vocabulary. Outside the lexicon
+   domain the question's own content words seed the exposure facet, the
+   strict screener then requires ≥2 distinct terms (or a title hit)
+   while the expanded screener accepts one, so vocabulary sensitivity
+   still surfaces as disagreements; the agent corrects via
+   `__protocol__`. Task-stated standards (year bounds and ranges such as
+   2010年至2024年 / from 2010 to 2024, type and language exclusions)
+   become hard rules quoting their source sentence; a record with no
+   reported year under a year bound is queued as unverifiable, never
+   silently passed. The protocol is hashed; overrides append to an
+   audit list (malformed override rules are rejected with an audit
+   entry), never overwrite silently.
 4. **Dual pass-1 screening.** Screener A counts a facet present only on a
    non-negated CORE-term hit; Screener B also accepts expanded synonyms.
    Matching is word-boundary based ("heat" does not fire inside
@@ -150,12 +175,24 @@ valid result.
    tie-break: hard exclusion wins, otherwise provisional include (pass 1
    errs toward retrieval). Cohen's kappa quantifies agreement.
 5. **Pass-2 predicates.** Records carrying full_text/methods/results
-   material must show the outcome actually measured (outcome terms in
-   results with measurement signals) and a matching setting; failure
+   material must show the outcome actually measured (an outcome hit in
+   results plus a measurement signal — an instrument/recorded verb, a
+   numeric effect, or a direction statement; a measured null effect
+   such as "no significant temperature difference" counts as measured,
+   while "temperature was not analysed" does not) and a matching
+   setting (evidenced in title, abstract or full text); failure
    excludes with `E2-…` reasons. Records without retrievable full text
    are concluded `NR-full-text-unavailable` — counted in the flow, listed
    as indeterminable on merits, never left pending and never treated as
-   excluded on merits.
+   excluded on merits. When NO record in the corpus carries full-text
+   material, the abstracts are the whole evidence base and the
+   predicates are assessed at abstract level instead (each ledger entry
+   labelled `assessment_level: abstract`, the limit named in the
+   result) — concluding everything not-retrieved would empty the
+   review despite eligible abstracts reporting measured effects.
+   Null-effect language never excludes at either pass: "no significant
+   effect on temperature" is a measured null result, and excluding
+   null studies would bias the synthesis.
 6. **Extraction.** Per included study: design (declared or signal-inferred
    with the signal quoted), setting/exposure/outcome anchor sentences,
    comparator, sample size, effect text as reported, effect direction
@@ -173,7 +210,13 @@ valid result.
    the explanations to check; certainty per outcome graded from tier mix,
    consistency and volume with named reasons; protocol outcomes with no
    included study and missing design families are listed as research
-   gaps. Every claim carries its study ids and anchors.
+   gaps. Every claim carries its study ids and anchors. For outcome
+   families outside the script's favourability map, favourability is
+   honestly not judged but clear effect directions are still harvested
+   and direction conflicts named — never reported as "no clear
+   direction" when directions are clear. Effect magnitudes are quoted
+   as reported across domains (temperatures, percentages, ratio
+   measures, mean differences, common units).
 9. **Audits.** Seed-recall: declared known-relevant seeds must survive
    dedup + pass 1; a lost seed names the rule that killed it.
    Concept-block coverage: each PEO block must retrieve ≥ 1 included
@@ -196,7 +239,12 @@ valid result.
 | Included evidence conflicts | Conflict matrix per outcome; certainty downgraded; agent checks anchors for design/setting/definition explanations before concluding |
 | Contract field cannot be filled | Field stays `null`, named in `unfilled_fields`, status `partial`; never fabricated |
 | Pipeline exception | Contract-complete partial result naming the exception; `SELF_CHECK: FAIL-PARTIAL` printed |
-| Counts tampered or stale | `verify` recomputes from the ledger and fails, naming the mismatched equation |
+| Counts tampered or stale | `verify` recomputes into a temp dir (never overwriting the deliverable) and fails, naming every mismatched count, verdict, conclusion or artifact |
+| Corpus is abstract-only (no full text anywhere) | Pass-2 predicates assessed at abstract level, labelled per record; the limit is named in the result instead of an empty included set |
+| Included set empty on a non-empty corpus | `MISSING: empty_included_set` + over-narrow concept blocks named; agent corrects vocabulary/standards via `__protocol__` or confirms the empty set is genuine |
+| Input file undecodable/unparseable (e.g. damaged export) | File named in `MISSING:` and `ingest.unreadable_files`; GBK/BOM encodings and nested directories are read, not dropped |
+| Flat file malformed or flip mistyped | Named in `MISSING:`/`change_record`; adjudications not silently dropped or half-applied |
+| Mis-pointed `--input-dir`/`--case` on a rerun | Guard refuses; the prior good `result.json` stays byte-identical |
 
 ## Configuration and limits
 

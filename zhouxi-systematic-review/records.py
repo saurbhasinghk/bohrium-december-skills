@@ -26,17 +26,25 @@ import re
 
 FIELD_ALIASES = {
     "id": ["id", "record_id", "uid", "编号", "记录编号", "文献编号"],
-    "title": ["title", "标题", "题名", "文献标题"],
-    "abstract": ["abstract", "摘要", "abstract_text"],
-    "authors": ["authors", "author", "作者"],
-    "year": ["year", "年份", "发表年份", "publication_year"],
+    "title": ["title", "标题", "题名", "文献标题", "paper_title",
+              "article_title", "题目", "文献题名"],
+    "abstract": ["abstract", "摘要", "abstract_text", "summary",
+                 "摘要文本", "内容摘要"],
+    "authors": ["authors", "author", "作者", "author_names", "作者姓名"],
+    "year": ["year", "年份", "发表年份", "publication_year",
+             "publication_date", "pub_year", "出版年份", "发表时间", "date"],
     "doi": ["doi", "DOI"],
-    "type": ["type", "publication_type", "文献类型", "类型", "study_type"],
-    "language": ["language", "语言", "lang"],
-    "source": ["source", "database", "来源", "数据库", "journal", "期刊"],
-    "full_text": ["full_text", "fulltext", "全文", "body"],
+    "type": ["type", "publication_type", "文献类型", "类型", "study_type",
+             "doc_type", "article_type", "研究类型"],
+    "language": ["language", "语言", "lang", "语种"],
+    "source": ["source", "database", "来源", "数据库", "journal", "期刊",
+               "期刊名称"],
+    "full_text": ["full_text", "fulltext", "全文", "body", "text", "content",
+                  "正文", "全文文本", "全文内容", "pdf_text", "body_text",
+                  "excerpt"],
     "methods": ["methods", "方法", "methods_text"],
-    "results": ["results", "结果", "results_text", "findings"],
+    "results": ["results", "结果", "results_text", "findings", "研究结果",
+                "结果文本"],
     "keywords": ["keywords", "关键词", "keyword"],
 }
 
@@ -113,14 +121,28 @@ def normalise_row(row, fallback_id):
 
 # ---------------------------------------------------------------- ingest
 
+_LIST_KEYS = ("records", "candidates", "items", "papers", "studies", "文献",
+              "articles", "literature", "data", "候选文献", "candidate_papers",
+              "candidate_records", "文献列表")
+
+
+def _list_of_records(value):
+    return (isinstance(value, list) and bool(value)
+            and all(isinstance(v, dict) for v in value))
+
+
 def _rows_from_json_text(text):
     data = json.loads(text)
     if isinstance(data, list):
         return data
     if isinstance(data, dict):
-        for key in ("records", "candidates", "items", "papers", "studies", "文献"):
+        for key in _LIST_KEYS:
             if isinstance(data.get(key), list):
                 return data[key]
+        # generic fallback: any list-of-objects value is the record list
+        for value in data.values():
+            if _list_of_records(value):
+                return value
         return [data]
     return []
 
@@ -134,52 +156,89 @@ def _rows_from_jsonl(text):
     return rows
 
 
-def _rows_from_delimited(text, delimiter):
+def _rows_from_delimited(text, delimiter=None):
+    if delimiter is None:
+        first = text.splitlines()[0] if text.splitlines() else ""
+        delimiter = max((",", ";", "\t"), key=first.count)
     reader = csv.DictReader(text.splitlines(), delimiter=delimiter)
     return [dict(r) for r in reader]
 
 
+def _read_text(path):
+    """Read a text file tolerating BOM and GBK-family encodings.
+
+    Chinese research corpora are commonly exported as GBK/GB18030 CSV
+    or UTF-8-with-BOM; strict UTF-8 reading silently dropped such
+    files wholesale. Returns None only when no codec can read it.
+    """
+    try:
+        with open(path, "rb") as fh:
+            raw = fh.read()
+    except OSError:
+        return None
+    for codec in ("utf-8-sig", "gb18030"):
+        try:
+            return raw.decode(codec)
+        except UnicodeDecodeError:
+            continue
+    return None
+
+
 def discover_record_files(input_dir, case):
-    """Find candidate record sources: files in input_dir + embedded lists."""
+    """Find candidate record sources: files under input_dir + embedded.
+
+    Returns (sources, unreadable_files). Discovery is recursive (cases
+    may nest literature in a subdirectory). A file that cannot be
+    decoded or parsed is NAMED in unreadable_files, never silently
+    skipped — silent file loss would shrink the corpus invisibly.
+    """
     sources = []  # (label, rows)
+    unreadable = []
     embedded = []
     if isinstance(case, dict):
-        for key in ("records", "candidates", "candidate_records", "papers", "studies"):
+        for key in _LIST_KEYS:
             if isinstance(case.get(key), list) and case[key]:
                 embedded = case[key]
                 break
+        if not embedded:
+            for value in case.values():
+                if _list_of_records(value):
+                    embedded = value
+                    break
     if embedded:
         sources.append(("case.json:embedded", embedded))
     skip = {"case.json", "task.md"}
     if os.path.isdir(input_dir):
-        for name in sorted(os.listdir(input_dir)):
+        paths = []
+        for root, dirs, files in os.walk(input_dir):
+            dirs.sort()
+            for name in sorted(files):
+                paths.append(os.path.join(root, name))
+        for path in sorted(paths):
+            name = os.path.basename(path)
             if name in skip:
                 continue
-            path = os.path.join(input_dir, name)
-            if not os.path.isfile(path):
-                continue
             low = name.lower()
-            try:
-                with open(path, encoding="utf-8", errors="strict") as fh:
-                    text = fh.read()
-            except (OSError, UnicodeDecodeError):
+            if not low.endswith((".jsonl", ".ndjson", ".json", ".csv", ".tsv")):
+                continue
+            label = os.path.relpath(path, input_dir)
+            text = _read_text(path)
+            if text is None:
+                unreadable.append(label)
                 continue
             try:
                 if low.endswith(".jsonl") or low.endswith(".ndjson"):
                     rows = _rows_from_jsonl(text)
                 elif low.endswith(".json"):
                     rows = _rows_from_json_text(text)
-                elif low.endswith(".csv"):
-                    rows = _rows_from_delimited(text, ",")
-                elif low.endswith(".tsv"):
-                    rows = _rows_from_delimited(text, "\t")
                 else:
-                    continue
+                    rows = _rows_from_delimited(text)
             except (json.JSONDecodeError, csv.Error):
+                unreadable.append(label)
                 continue
             if rows:
-                sources.append((name, rows))
-    return sources
+                sources.append((label, rows))
+    return sources, unreadable
 
 
 def ingest(input_dir, case):
@@ -192,7 +251,7 @@ def ingest(input_dir, case):
     problems = []
     seen_ids = {}
     identified = 0
-    sources = discover_record_files(input_dir, case)
+    sources, unreadable_files = discover_record_files(input_dir, case)
     for label, rows in sources:
         for i, row in enumerate(rows):
             identified += 1
@@ -213,6 +272,7 @@ def ingest(input_dir, case):
         "usable": len(records),
         "problems": problems,
         "sources": [s for s, _ in sources],
+        "unreadable_files": unreadable_files,
     }
     return records, report
 
@@ -256,6 +316,13 @@ def _same_study(a, b):
     da, db = canonical_doi(a["doi"]), canonical_doi(b["doi"])
     if da and db and da == db:
         return "doi_exact"
+    if da and db and da != db:
+        # Two journal articles carrying DIFFERENT DOIs are distinct
+        # reports even when titles are near-identical (e.g. same team,
+        # different city). Title merging stays allowed for
+        # preprint/journal pairs, whose DOIs legitimately differ.
+        if _representative_rank(a)[0] >= 3 and _representative_rank(b)[0] >= 3:
+            return None
     ta, tb = title_tokens(a["title"]), title_tokens(b["title"])
     if not ta or not tb:
         return None

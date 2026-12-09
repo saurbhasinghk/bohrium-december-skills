@@ -130,14 +130,28 @@ def pick_representatives(records, terms_stats, stage_periods, current_year):
             return max(cands, key=lambda r: (velocity(r), r["id"]))
         return max(cands, key=lambda r: (r["year"], r["id"]))
 
-    def describe(rec, role, term, extra=""):
-        quote, qsrc = _sentence_with_term(rec, term) if term else (rec["title"][:300], "title")
+    def describe(rec, role, term, extra="", candidate_terms=None):
+        # Attribute the pick to a term the record actually carries:
+        # pool-wide picks (consolidator/bridge/latest over a whole
+        # state or period) must not be narrated as picks "for" an
+        # anchor term the record does not contain, and the evidence
+        # quote must seek a term present in the record.
+        chosen = term
+        prefs = candidate_terms or ([term] if term else [])
+        for t in prefs:
+            if t and t in rec["terms"]:
+                chosen = t
+                break
+        else:
+            if rec["terms"]:
+                chosen = rec["terms"][0]
+        quote, qsrc = _sentence_with_term(rec, chosen) if chosen else (rec["title"][:300], "title")
         vel_note = ("citation velocity %s" % velocity(rec)) if citations_present \
             else "citations absent in corpus: velocity non-discriminating"
         return {"record_id": rec["id"], "role": role, "year": rec["year"],
                 "title": rec["title"], "venue": rec["venue"],
                 "citations": rec["citations"], "velocity": velocity(rec),
-                "rationale": "%s pick for '%s': %s%s" % (role, term, vel_note, extra),
+                "rationale": "%s pick for '%s': %s%s" % (role, chosen, vel_note, extra),
                 "evidence_quote": quote, "quote_source": qsrc,
                 "source_file": rec["source_file"], "locator": rec["locator"]}
 
@@ -158,21 +172,26 @@ def pick_representatives(records, terms_stats, stage_periods, current_year):
         anchor = sorted(state_terms,
                         key=lambda t: (-terms_stats[t]["total"], t))[0]
         picks = []
+        state_prefs = [anchor] + [t for t in sorted(state_terms) if t != anchor]
         anchor_pool = [by_id[i] for i in terms_stats[anchor]["record_ids"]
                        if i in by_id]
         picks.append(describe(earliest_pick(anchor_pool or pool), "originator", anchor,
-                              "; earliest record carrying the anchor term"))
+                              "; earliest record carrying the anchor term",
+                              candidate_terms=state_prefs))
         cons = consolidator_pick(pool)
         picks.append(describe(cons, "consolidator", anchor,
-                              "; broadest coverage %d terms" % coverage(cons)))
+                              "; broadest coverage %d terms" % coverage(cons),
+                              candidate_terms=state_prefs))
         bridge = bridge_pick(pool, anchor)
         if bridge and bridge["id"] not in {p["record_id"] for p in picks}:
             picks.append(describe(bridge, "bridge", anchor,
-                                  "; co-terms span early and late vocabularies"))
+                                  "; co-terms span early and late vocabularies",
+                                  candidate_terms=state_prefs))
         chal = challenger_pick(pool)
         if chal and chal["id"] not in {p["record_id"] for p in picks}:
             picks.append(describe(chal, "challenger", anchor,
-                                  "; limitation/negative-result record"))
+                                  "; limitation/negative-result record",
+                                  candidate_terms=state_prefs))
         if state == "CONTRACTING":
             pure = [r for r in pool
                     if not (set(r["terms"]) & expanding_terms)]
@@ -181,11 +200,13 @@ def pick_representatives(records, terms_stats, stage_periods, current_year):
                 latest, "latest_activity", anchor,
                 "; most recent work of the contracting line itself "
                 "(not a frontier marker)%s"
-                % ("; carries no expanding term" if pure else "")))
+                % ("; carries no expanding term" if pure else ""),
+                candidate_terms=state_prefs))
         elif state in ("NASCENT", "EXPANDING"):
             picks.append(describe(latest_pick(pool), "frontier_marker", anchor,
                                   "; latest-year record, highest velocity "
-                                  "wins same-year ties"))
+                                  "wins same-year ties",
+                                  candidate_terms=state_prefs))
         # de-duplicate identical record+role, keep first
         seen = set()
         uniq = []
@@ -202,10 +223,13 @@ def pick_representatives(records, terms_stats, stage_periods, current_year):
         if not pool:
             continue
         anchor = period["top_terms"][0]["term"] if period["top_terms"] else ""
+        period_prefs = [t["term"] for t in period["top_terms"]]
         picks = [describe(earliest_pick(pool), "originator", anchor,
-                          "; earliest in period"),
+                          "; earliest in period",
+                          candidate_terms=period_prefs),
                  describe(consolidator_pick(pool), "consolidator", anchor,
-                          "; period consolidator")]
+                          "; period consolidator",
+                          candidate_terms=period_prefs)]
         by_period[period["label"]] = {
             "start_year": period["start_year"], "end_year": period["end_year"],
             "picks": picks}
@@ -338,9 +362,29 @@ def rename_succession(records, terms_stats):
     return renames, successions
 
 
+_CUE_BIGRAMS = set()
+for _cue in LIMITATION_CUES:
+    _cjk = "".join(ch for ch in _cue if "\u4e00" <= ch <= "\u9fff")
+    _CUE_BIGRAMS.update(_cjk[i:i + 2] for i in range(len(_cjk) - 1))
+
+
 def _content_tokens(text):
-    return set(t for t in tokenize(text)
-               if t not in STOPWORDS and len(t) >= 3)
+    """Content tokens for question clustering: English tokens of
+    length>=3 plus CJK bigrams (Chinese limitation sentences share
+    bigrams, not whole clause-length runs). Cue bigrams (尚未/仍待...)
+    are stripped so boilerplate cannot fake repetition."""
+    out = set()
+    for t in tokenize(text):
+        if t in STOPWORDS:
+            continue
+        if "\u4e00" <= t[0] <= "\u9fff":
+            if len(t) == 2 and t not in _CUE_BIGRAMS:
+                out.add(t)
+            elif len(t) >= 3:
+                out.add(t)
+        elif len(t) >= 3:
+            out.add(t)
+    return out
 
 
 def mine_open_questions(records):
@@ -362,9 +406,12 @@ def mine_open_questions(records):
     for s in sentences:
         placed = False
         for c in clusters:
+            # Compare against the cluster's representative (first
+            # member), not the union of all members' tokens: union
+            # matching chains distinct questions together through
+            # intermediate sentences and inflates raised_count.
             if len(s["tokens"] & c["tokens"]) >= 2:
                 c["members"].append(s)
-                c["tokens"] |= s["tokens"]
                 placed = True
                 break
         if not placed:

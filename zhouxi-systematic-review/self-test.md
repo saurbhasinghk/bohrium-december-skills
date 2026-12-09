@@ -195,3 +195,141 @@ PASS`). Coverage beyond Run 1's headline numbers:
   the same ledger contract, but records whose full text arrives as
   unstructured PDF text will exercise the `full_text` path rather
   than the methods/results split tested here.
+
+## v2 — conservative defect-fix round (2026-12-09)
+
+v1 scored 66.0 (platform best 73.0). This round fixed only defects
+reproduced against the v1 code with adversarial inputs; no product
+types, decision vocabulary, sample data or sample conclusions were
+changed. The 70-assertion sample self-test still passes with
+identical results (18 identified, 7 included {R01,R04,R13,R14,R15,
+R16,R18}, kappa 0.875, tiers R01 14A / R04 9B / R13 13A / R14 14A /
+R15 11B / R16 14A / R18 6C).
+
+### Defects reproduced on v1 → fix → retest
+
+1. **verify only compared `flow` and overwrote the deliverable.**
+   Tampering `included_ids` + 综述结论 in result.json passed VERIFY;
+   verify re-ran the pipeline in place, replacing the file it checked.
+   Fix: verify recomputes into a temp dir (never writes to the output
+   dir) and cross-checks flow, included/excluded lists, per-record
+   verdicts/reasons, kappa, conflicts, appraisal tiers, extraction
+   directions, synthesis text, every contract field, stored-internal
+   conservation, and artifact files vs result.json. Retest: tampered
+   included_ids/conclusion, tampered flow.json, and a flipped ledger
+   verdict all FAIL; clean sample PASSes; stored bytes unchanged by
+   verify.
+2. **Abstract-only corpora collapsed to an empty review.** Two
+   eligible abstracts reporting measured effects → included 0, both
+   not-retrieved. Fix: when no record carries full-text material,
+   pass-2 predicates assess at abstract level (labelled per record,
+   limit named); mixed corpora keep not-retrieved. Retest: included
+   2/2; sample unchanged (R12 still not-retrieved).
+3. **Pass-2 "measured" required the literal word.** Results
+   "Air temperature decreased by 2.3 °C (95% CI…)" → E2-outcome-not-
+   measured. Fix: numeric-effect and direction signals also satisfy
+   measurement; setting evidence counts from title/abstract/full
+   text. Retest: included; R17 ("No temperature outcome was
+   analysed") still E2.
+4. **Null-effect studies were excluded as negated.** "no significant
+   effect on air temperature … was not significant (p=0.42)" →
+   excluded (bare "was not" was an after-negator). Fix: measurement-
+   negation only; null-effect sentences rescue facet presence at
+   both passes (excluding null studies biases synthesis). Retest:
+   included and synthesized as a null result; R07 "without tree
+   canopy" still E-exposure-negated.
+5. **Lexicon misfire emptied non-urban reviews.** English fever
+   question ("body temperature") triggered the urban-green lexicon →
+   every record E-exposure-absent, included 0, coverage flags "ok",
+   `MISSING: none`. Fix: lexicon coverage requires an exposure hit
+   or two facet hits; fallback strict screener requires ≥2 distinct
+   question terms so disagreements queue; coverage audit flags
+   zero-retrieval blocks even with an empty included set; MISSING
+   names `empty_included_set` + the `__protocol__` remedy. Retest:
+   fever RCT included, review excluded; Chinese-question/English-
+   records case prompts correction and, after a `__protocol__`
+   vocabulary addition, includes both trials with a favourable
+   body_temperature synthesis.
+6. **Silent ingest loss.** GBK-encoded Chinese CSV → identified 0;
+   records in a subdirectory → identified 0; unparseable files
+   skipped silently. Fix: utf-8-sig → gb18030 decoding, recursive
+   discovery, delimiter sniffing (semicolon CSV), unreadable files
+   named in MISSING + `ingest.unreadable_files`, broader embedded-
+   list and field aliases (content/text/正文 etc.). Retest: GBK CSV
+   and nested records identified and included.
+7. **Dedup false-merge risk.** Two journal articles with different
+   DOIs and near-identical titles (Beijing vs Shanghai) could merge
+   on title Jaccard. Fix: distinct-DOI journal pairs never title-
+   merge; preprint/journal merging preserved. Retest: both studies
+   screened and included; sample R03→R04 merge intact.
+8. **Protocol drafting missed common standards.** "from 2010 to
+   2024" drafted no year-max; "不纳入综述" drafted no E-review;
+   Chinese-only limits unhandled; records with no year silently
+   passed year bounds at high confidence. Fix: range patterns
+   (CN/EN, 19xx/20xx), 不纳入… phrases, zh-only rule with language
+   inference from text, missing-year → low-confidence queue entry.
+   Retest: rules drafted correctly; missing-year record queued.
+9. **Design misclassification by citation.** A primary field study
+   opening "Previous systematic reviews suggest…" was classified
+   review → E-review. Fix: review/editorial/animal designs require
+   a type/title signal or a self-describing sentence. Retest:
+   included; R09 (declared systematic review) still E-review.
+10. **Flat-file silent failures.** Malformed JSON silently ignored
+    (flips believed applied, were not); `--auto` overwrote agent
+    edits; invalid flip values/unknown ids vanished; malformed
+    `rules_add` crashed the pipeline (KeyError). Fix: parse errors
+    named in MISSING + change_record; `--auto` preserves edited
+    flat files; flips normalized and ignored flips audited; override
+    rules validated and rejected with an audit entry. Retest: all
+    four paths surface explicit signals; no crash.
+11. **Guard hole + exit codes.** Deleting case.json and re-running
+    overwrote the good result with an `unknown-case` result (rc 0);
+    a written partial result exited 1. Fix: guard refuses on missing
+    case file / case_id mismatch / empty or missing input dir when
+    a prior non-empty result exists (bytes unchanged); written
+    results exit 0, only verify FAIL and guard refusals exit
+    non-zero. Retest: empty-dir, nonexistent-dir and missing-case
+    reruns all refuse with bytes identical.
+12. **Chinese contract-field variants fell null.** 质量评估 /
+    文献筛选记录 / 证据综合 / PRISMA流程图 → all unfilled, status
+    partial. Fix: extended aliases + longest-alias substring
+    fallback. Retest: all four filled, status completed.
+13. **Non-urban synthesis/appraisal blindness.** `other_outcomes`
+    always reported "no clear direction"; rubric signals were
+    sensor-only (a placebo RCT scored tier C); sample-size units
+    missed children/patients; effect patterns missed OR/HR/MD.
+    Fix: direction harvest + direction conflicts for other_outcomes,
+    body_temperature outcome group, domain-generic rubric signals
+    and sample units, generic effect patterns. Retest: fever trials
+    synthesize as favourable body_temperature evidence (2 tier A/B);
+    sample tiers byte-identical to v1.
+14. **Search-strategy product lacked date/databases.** Added
+    `search_date` (case-provided, else "not stated in provided
+    materials" — no wall clock, determinism preserved) and an
+    explicit `databases` statement naming the provided corpus files.
+
+### v2 acceptance runs (all real executions)
+
+- Clean-directory main path (skill copied to a fresh
+  `skills/weekly-skill`, sample in `input/`): `--auto` → SELF_CHECK
+  PASS, identified 18 / screened 16 / included 7 / kappa 0.875;
+  `build` PASS; `verify` PASS; all 10 contract fields filled,
+  case_id correct, `unfilled_fields: []`, status completed.
+- Guard: empty-dir, nonexistent-dir and missing-case reruns refuse
+  (rc 1) with the prior result.json byte-identical.
+- Tamper: included_ids, 综述结论， flow.json count and a ledger
+  verdict each make verify FAIL with the mismatch named; verify
+  leaves stored bytes untouched.
+- Adversarial: abstract-only corpus (2 included), null-effect
+  study (included), numeric-only results (included), GBK CSV +
+  Chinese headers (included), nested input dir (included),
+  semicolon CSV with duplicate-id row + missing-title row +
+  title-only record + Beijing/Shanghai near-duplicate pair
+  (identified 5 = unprocessable 2 + screened 3, included 2,
+  not-retrieved 1, all conservation equations balance, no crash,
+  no silent record loss), clinical fever corpus in English and in
+  Chinese-question/English-records form (second via the prompted
+  `__protocol__` correction), malformed flat file and malformed
+  `rules_add` (explicit signals, no crash).
+- Sample ground truth unchanged: `sample/selftest.py` 70 checks,
+  0 failures, including byte-identical rerun determinism.

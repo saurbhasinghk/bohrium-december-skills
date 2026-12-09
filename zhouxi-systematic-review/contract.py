@@ -19,22 +19,31 @@ from eligibility import cohens_kappa
 ALIASES = {
     "synthesis": ["synthesis", "review", "review_conclusion", "conclusion",
                   "conclusions", "research_product", "findings",
-                  "综述", "综述结论", "研究产物", "综合结论", "结论", "研究结果"],
+                  "evidence_synthesis", "synthesis_results",
+                  "综述", "综述结论", "研究产物", "综合结论", "结论", "研究结果",
+                  "证据综合", "综合分析", "综述结果"],
     "evidence_matrix": ["evidence_matrix", "evidence", "evidence_table",
                         "extraction_table", "included_studies", "studies",
                         "证据矩阵", "证据表", "证据", "纳入研究", "纳入文献"],
     "uncertainty": ["uncertainty", "uncertainties", "limitations", "gaps",
                     "不确定性", "局限", "研究空白", "空白"],
     "screening_ledger": ["screening_ledger", "screening", "screening_record",
-                         "screening_records", "筛选记录", "筛选", "纳排记录"],
+                         "screening_records", "screening_results",
+                         "筛选记录", "筛选", "纳排记录", "文献筛选记录",
+                         "文献筛选", "筛选结果", "纳排结果"],
     "flow": ["flow", "flow_counts", "prisma", "prisma_flow", "counts",
-             "流程计数", "prisma流程", "筛选流程", "计数"],
+             "prisma_flowchart",
+             "流程计数", "prisma流程", "筛选流程", "计数", "prisma流程图",
+             "流程图"],
     "search_strategy": ["search_strategy", "search", "searches", "检索式",
-                        "检索策略", "检索"],
+                        "检索策略", "检索", "检索方案"],
     "protocol": ["protocol", "criteria", "eligibility", "eligibility_criteria",
-                 "纳排标准", "纳入标准", "排除标准", "方案"],
+                 "纳排标准", "纳入标准", "排除标准", "方案", "研究方案",
+                 "判定标准", "纳排准则"],
     "quality_appraisal": ["quality_appraisal", "appraisal", "quality",
-                          "risk_of_bias", "rob", "质量评价", "偏倚评估", "质量"],
+                          "quality_assessment",
+                          "risk_of_bias", "rob", "质量评价", "偏倚评估", "质量",
+                          "质量评估", "偏倚风险"],
     "conflicts": ["conflicts", "conflict_matrix", "冲突证据", "冲突"],
     "agreement": ["agreement", "kappa", "inter_rater", "一致性", "筛选一致性"],
     "included_ids": ["included_ids", "included", "纳入集", "纳入清单"],
@@ -53,7 +62,12 @@ def contract_fields(case):
     """Extract output_contract field names from the case, if declared."""
     if not isinstance(case, dict):
         return []
-    oc = case.get("output_contract") or case.get("outputContract") or []
+    oc = []
+    for key in ("output_contract", "outputContract", "output_fields",
+                "required_fields", "contract_fields"):
+        if case.get(key):
+            oc = case[key]
+            break
     fields = []
     if isinstance(oc, dict):
         fields = list(oc.keys())
@@ -62,7 +76,9 @@ def contract_fields(case):
             if isinstance(item, str):
                 fields.append(item)
             elif isinstance(item, dict):
-                name = item.get("name") or item.get("field") or item.get("key")
+                name = (item.get("name") or item.get("field") or item.get("key")
+                        or item.get("field_name") or item.get("label")
+                        or item.get("title"))
                 if name:
                     fields.append(str(name))
     return fields
@@ -70,7 +86,7 @@ def contract_fields(case):
 
 def case_id_of(case, task_text=""):
     if isinstance(case, dict):
-        for k in ("case_id", "id", "caseId"):
+        for k in ("case_id", "caseId", "caseID", "id", "uid", "编号"):
             if case.get(k):
                 return str(case[k])
     return "unknown-case"
@@ -117,6 +133,32 @@ def build_payload(products):
     return payload
 
 
+def _alias_key_for(field, alias_to_key):
+    """Exact alias match, else longest-alias substring fallback.
+
+    Contract field names vary ("质量评估结果", "文献筛选记录表",
+    "PRISMA流程图"); exact matching alone left such fields null.
+    The fallback requires the alias to appear inside the field name
+    (CJK aliases of >=2 chars, Latin aliases of >=5 chars so short
+    tokens like "rob" cannot match inside unrelated words).
+    """
+    norm = _norm(field)
+    if norm in alias_to_key:
+        return alias_to_key[norm]
+    best = None
+    for alias, key in alias_to_key.items():
+        if alias not in norm:
+            continue
+        is_cjk = any("\u4e00" <= ch <= "\u9fff" for ch in alias)
+        if is_cjk and len(alias) < 2:
+            continue
+        if not is_cjk and len(alias) < 5:
+            continue
+        if best is None or len(alias) > len(best[0]):
+            best = (alias, key)
+    return best[1] if best else None
+
+
 def fill_contract(payload, fields):
     """Fill contract fields from payload by alias; return (result, unfilled)."""
     result = dict(payload)
@@ -128,7 +170,7 @@ def fill_contract(payload, fields):
     for field in fields:
         if _norm(field) in {_norm(k) for k in result}:
             continue
-        key = alias_to_key.get(_norm(field))
+        key = _alias_key_for(field, alias_to_key)
         if key and key in payload and payload[key] not in (None, "", []):
             result[field] = payload[key]
         elif key and key in payload:
@@ -200,6 +242,24 @@ def verify(products, result, fields):
     for f in fields:
         if f not in result:
             problems.append(f"contract field '{f}' missing from result.json")
+    # result-internal cross-checks: the stored lists must agree with
+    # the ledger they claim to summarize (a hand-edited included_ids
+    # or flow equation must not pass)
+    if sorted(result.get("included_ids") or []) != sorted(inc_ids):
+        problems.append("result included_ids do not match ledger included set")
+    exc_ids = {e["record_id"] for e in ledger if e.get("final_verdict") == "exclude"}
+    if sorted(result.get("excluded_ids") or []) != sorted(exc_ids):
+        problems.append("result excluded_ids do not match ledger excluded set")
+    eq = (result.get("flow") or {}).get("equations") or {}
+    if eq and not all(eq.values()):
+        problems.append("result flow conservation equations do not all balance")
+    unfilled = set(result.get("unfilled_fields") or [])
+    for f in fields:
+        if result.get(f) in (None, "") and f not in unfilled:
+            problems.append(f"contract field '{f}' is null but not named "
+                            f"in unfilled_fields")
+    if unfilled and result.get("status") == "completed":
+        problems.append("status is completed but unfilled_fields is non-empty")
     return (not problems), problems
 
 

@@ -89,15 +89,15 @@ def _decode_stream(raw, filters=b""):
 
 def _pdf_streams(data):
     out = []
-    for m in re.finditer(rb"<<(.*?)>>\s*stream\r?\n(.*?)endstream", data, re.S):
-        dec = _decode_stream(m.group(2).rstrip(b"\r\n"), m.group(1))
+    for m in re.finditer(rb"stream\r?\n(.*?)endstream", data, re.S):
+        # filter declarations live in the object dict before the stream;
+        # nested dicts (<< /Resources <<...>> >>) must not hide /Filter
+        head = data[max(0, m.start() - 4096):m.start()]
+        obj_at = head.rfind(b" obj")
+        dict_bytes = head[obj_at:] if obj_at >= 0 else head[head.rfind(b"<<"):] if b"<<" in head else b""
+        dec = _decode_stream(m.group(1).rstrip(b"\r\n"), dict_bytes)
         if dec:
             out.append(dec)
-    if not out:
-        for m in re.finditer(rb"stream\r?\n(.*?)endstream", data, re.S):
-            dec = _decode_stream(m.group(1).rstrip(b"\r\n"))
-            if dec:
-                out.append(dec)
     return out
 
 
@@ -290,9 +290,12 @@ def _page_order(data):
     for m in re.finditer(rb"(\d+)\s+\d+\s+obj(.*?)endobj", data, re.S):
         body = m.group(2)
         if b"/Type" in body and b"/Page" in body and b"/Pages" not in body:
-            cm = re.search(rb"/Contents\s+(\d+)\s+\d+\s+R", body)
+            cm = re.search(rb"/Contents\s*(?:\[([^\]]*)\]|(\d+)\s+\d+\s+R)", body)
             if cm:
-                pages.append(int(cm.group(1)))
+                if cm.group(2):
+                    pages.append(int(cm.group(2)))
+                else:
+                    pages.extend(int(x) for x in re.findall(rb"(\d+)\s+\d+\s+R", cm.group(1)))
     objs = {}
     for m in re.finditer(rb"(\d+)\s+\d+\s+obj(.*?)endobj", data, re.S):
         objs[int(m.group(1))] = m.group(2)
@@ -344,6 +347,10 @@ def extract_docx_segments(data):
             root = ET.fromstring(z.read(name))
             para = 0
             table_no = 0
+            # paragraphs inside tables are emitted once as table rows,
+            # never again as standalone paragraphs (duplicate evidence)
+            table_para_ids = {id(p) for tbl in root.iter() if _local(tbl.tag) == "tbl"
+                              for p in tbl.iter() if _local(p.tag) == "p"}
             for elem in root.iter():
                 if _local(elem.tag) == "tbl":
                     table_no += 1
@@ -355,12 +362,25 @@ def extract_docx_segments(data):
                             if any(cells):
                                 segments.append(({"table": table_no, "row": row_no, "part": name},
                                                  " | ".join(cells)))
-                if _local(elem.tag) == "p":
+                if _local(elem.tag) == "p" and id(elem) not in table_para_ids:
                     para += 1
                     t = _elem_text(elem).strip()
                     if t:
                         segments.append(({"paragraph": para, "part": name}, t))
     return segments
+
+
+def _excel_date(raw):
+    """Excel serial -> ISO date string, or None when out of range."""
+    try:
+        serial = float(raw)
+    except Exception:
+        return None
+    if not (20000 <= serial <= 80000):
+        return None
+    import datetime as _dt
+    base = _dt.datetime(1899, 12, 30) + _dt.timedelta(days=serial)
+    return base.strftime("%Y-%m-%d")
 
 
 def extract_xlsx_segments(data):
@@ -371,14 +391,26 @@ def extract_xlsx_segments(data):
             root = ET.fromstring(z.read("xl/sharedStrings.xml"))
             for si in root:
                 shared.append(_elem_text(si))
+        # sheet file -> display name via workbook rels (sheet order in
+        # workbook.xml need not match sheetN.xml numbering)
         sheet_names = {}
+        rels = {}
+        if "xl/_rels/workbook.xml.rels" in z.namelist():
+            rroot = ET.fromstring(z.read("xl/_rels/workbook.xml.rels"))
+            for rel in rroot.iter():
+                if _local(rel.tag) == "Relationship":
+                    rels[rel.get("Id")] = rel.get("Target", "").split("/")[-1]
         if "xl/workbook.xml" in z.namelist():
             root = ET.fromstring(z.read("xl/workbook.xml"))
             for i, sh in enumerate([e for e in root.iter() if _local(e.tag) == "sheet"], 1):
-                sheet_names[i] = sh.get("name", "Sheet%d" % i)
+                rid = sh.get("{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id")
+                target = rels.get(rid)
+                if target:
+                    sheet_names[target] = sh.get("name", "Sheet%d" % i)
+                else:
+                    sheet_names["sheet%d.xml" % i] = sh.get("name", "Sheet%d" % i)
         for name in sorted(n for n in z.namelist() if re.match(r"xl/worksheets/sheet\d+\.xml", n)):
-            idx = int(re.search(r"sheet(\d+)\.xml", name).group(1))
-            sheet = sheet_names.get(idx, "Sheet%d" % idx)
+            sheet = sheet_names.get(name.split("/")[-1], "Sheet%s" % re.search(r"sheet(\d+)\.xml", name).group(1))
             root = ET.fromstring(z.read(name))
             rows = []
             for row in [e for e in root.iter() if _local(e.tag) == "row"]:
@@ -395,6 +427,8 @@ def extract_xlsx_segments(data):
                                 raw = shared[int(raw)]
                             except Exception:
                                 pass
+                        elif c.get("t") == "b":
+                            raw = "TRUE" if raw == "1" else "FALSE"
                         cells.append(raw)
                     else:
                         cells.append("")
@@ -408,6 +442,11 @@ def extract_xlsx_segments(data):
                 labelled = []
                 for h, val in zip(header, row):
                     if val != "":
+                        # date columns: serial numbers become ISO dates
+                        if re.search(r"date|日期|时间|time", h or "", re.I):
+                            iso = _excel_date(val)
+                            if iso:
+                                val = iso
                         labelled.append("%s=%s" % (h, val) if h else val)
                 if labelled:
                     segments.append(({"sheet": sheet, "row": r_no}, "; ".join(labelled)))
@@ -417,7 +456,9 @@ def extract_xlsx_segments(data):
 def extract_pptx_segments(data):
     segments = []
     with zipfile.ZipFile(io.BytesIO(data)) as z:
-        for name in sorted(n for n in z.namelist() if re.match(r"ppt/slides/slide\d+\.xml", n)):
+        slide_names = sorted((n for n in z.namelist() if re.match(r"ppt/slides/slide\d+\.xml", n)),
+                             key=lambda n: int(re.search(r"slide(\d+)\.xml", n).group(1)))
+        for name in slide_names:
             idx = int(re.search(r"slide(\d+)\.xml", name).group(1))
             root = ET.fromstring(z.read(name))
             texts = [t.text for t in root.iter() if _local(t.tag) == "t" and t.text]
@@ -450,6 +491,32 @@ def strip_html(text):
     return _html.unescape(text)
 
 
+def _decode_text(data):
+    """UTF-8 first, then GB18030 (GBK Chinese corpora), UTF-16 by BOM
+    or NUL density, latin-1 last. Never silent mojibake."""
+    if data.startswith(b"\xff\xfe") or data.startswith(b"\xfe\xff"):
+        try:
+            return data.decode("utf-16")
+        except Exception:
+            pass
+    if data.startswith(b"\xef\xbb\xbf"):
+        return data.decode("utf-8-sig", "replace")
+    try:
+        return data.decode("utf-8")
+    except Exception:
+        pass
+    if data[:2000].count(b"\x00") > 20:
+        try:
+            return data.decode("utf-16")
+        except Exception:
+            pass
+    try:
+        return data.decode("gb18030")
+    except Exception:
+        pass
+    return data.decode("utf-8", "replace")
+
+
 def _json_records(obj, path=""):
     out = []
     if isinstance(obj, dict):
@@ -460,7 +527,12 @@ def _json_records(obj, path=""):
             out.extend(_json_records(v, "%s.%s" % (path, k) if path else k))
     elif isinstance(obj, list):
         for i, v in enumerate(obj):
-            out.extend(_json_records(v, "%s[%d]" % (path, i)))
+            if isinstance(v, (dict, list)):
+                out.extend(_json_records(v, "%s[%d]" % (path, i)))
+            elif v is not None and str(v).strip():
+                out.append(("%s[%d]" % (path, i), str(v)))
+    elif obj is not None and str(obj).strip():
+        out.append((path or "$", str(obj)))
     return out
 
 
@@ -483,11 +555,15 @@ def extract_segments(path, data):
         if ext == "odt":
             segs = extract_odt_segments(data)
             return (segs, "indexed") if segs else ([], "empty")
-        text = data.decode("utf-8", "replace")
+        text = _decode_text(data)
         if ext in ("html", "htm"):
             text = strip_html(text)
         if ext == "csv":
-            rows = list(csv.reader(io.StringIO(text)))
+            try:
+                dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\t|")
+            except Exception:
+                dialect = csv.excel
+            rows = list(csv.reader(io.StringIO(text), dialect))
             if not rows:
                 return [], "empty"
             header = rows[0]

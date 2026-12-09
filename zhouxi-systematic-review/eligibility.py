@@ -87,9 +87,33 @@ _STOPWORDS = set(
 
 _NEGATORS_BEFORE = ["no", "not", "without", "absence of", "lack of", "lacking",
                     "never", "none", "non", "无", "没有", "未", "不含", "缺乏", "非"]
-_NEGATORS_AFTER = ["was not", "were not", "is not", "not measured",
-                   "not assessed", "not reported", "not included",
-                   "未测量", "未报告", "未纳入"]
+# After-negators are MEASUREMENT negations only. Bare "was not" must
+# not appear here: "the temperature difference was not significant"
+# reports a measured null effect, not an absent outcome.
+_NEGATORS_AFTER = ["not measured", "not assessed", "not reported",
+                   "not included", "not analysed", "not analyzed",
+                   "not collected", "not obtained", "not examined",
+                   "未测量", "未报告", "未纳入", "未分析", "未收集"]
+
+# A negated facet hit whose sentence carries null-effect language
+# ("no significant effect on temperature") negates the EFFECT, not
+# the facet's presence: the outcome was measured and found null.
+# Excluding such studies would bias the synthesis toward positive
+# results. Measurement-negation language overrides the rescue.
+_NULL_EFFECT_MARKERS = ["significant", "effect", "difference", "differ",
+                        "association", "associated", "change", "impact",
+                        "显著", "差异", "效应", "关联", "变化", "影响"]
+_MEASUREMENT_NEGATION_MARKERS = [
+    "not measured", "not analysed", "not analyzed", "not assessed",
+    "not reported", "not collected", "not obtained", "not examined",
+    "no data", "未测量", "未分析", "未报告", "未收集", "无数据"]
+
+
+def _is_null_effect_sentence(sentence):
+    s = (sentence or "").lower()
+    if any(m in s for m in _MEASUREMENT_NEGATION_MARKERS):
+        return False
+    return any(m in s for m in _NULL_EFFECT_MARKERS)
 
 DESIGN_SIGNALS = [
     ("randomized", ["randomly assigned", "randomized", "randomised", "rct",
@@ -190,15 +214,33 @@ def find_hits(text, terms):
     return hits
 
 
-def facet_evidence(record, facet_terms):
-    """Judge one facet on title+abstract. Returns polarity + evidence."""
+def facet_evidence(record, facet_terms, min_distinct=1):
+    """Judge one facet on title+abstract. Returns polarity + evidence.
+
+    min_distinct > 1 (fallback-vocabulary strict screener): presence
+    needs that many DISTINCT terms, or a title hit — a single shared
+    question word is weak evidence outside the built-in lexicon.
+    """
     title_hits = find_hits(record["title"], facet_terms)
     abs_hits = find_hits(record["abstract"], facet_terms)
     hits = title_hits + abs_hits
     present = [h for h in hits if not h["negated"]]
-    negated = [h for h in hits if h["negated"]]
+    # null-effect rescue: a negated hit in a null-effect sentence
+    # ("no significant effect on temperature") evidences a measured
+    # null result, not an absent facet.
+    rescued = [h for h in hits if h["negated"]
+               and _is_null_effect_sentence(h["sentence"])]
+    negated = [h for h in hits if h["negated"] and h not in rescued]
+    present = present + rescued
     if present:
-        strength = 1.0 if (title_hits and any(not h["negated"] for h in title_hits)) \
+        distinct = {h["term"] for h in present}
+        title_present = any(not h["negated"] or h in rescued
+                            for h in title_hits)
+        if len(distinct) < min_distinct and not title_present:
+            return {"polarity": "absent", "strength": 0.0,
+                    "hits": hits, "anchor": "",
+                    "weak_single_term": sorted(distinct)}
+        strength = 1.0 if title_present \
             else (0.75 if len(present) >= 2 else 0.6)
         return {"polarity": "present", "strength": strength,
                 "hits": hits, "anchor": present[0]["sentence"]}
@@ -211,18 +253,39 @@ def facet_evidence(record, facet_terms):
     return {"polarity": "absent", "strength": 0.0, "hits": [], "anchor": ""}
 
 
+# Designs that hard-exclusion rules target. A primary study routinely
+# CITES reviews/animal work in its background ("Previous systematic
+# reviews suggest..."); an abstract mention alone must not reclassify
+# it. For these designs a body-text signal counts only in a
+# self-describing sentence (this/we/our/本研究/本文...).
+_GUARDED_DESIGNS = {"review", "editorial", "animal"}
+_SELF_REF_MARKERS = ["this ", "we ", "our ", "the present", "本研究", "本文",
+                     "我们", "本综述", "该综述", "本荟萃"]
+
+
 def detect_design(record):
-    text = " ".join([record["type"], record["title"], record["abstract"],
-                     record["methods"]]).lower()
     declared = record["type"].lower()
     for name, signals in DESIGN_SIGNALS:
         for s in signals:
             if _pat(s).search(declared):
                 return name, f"type field declares '{record['type']}'"
+    title = record["title"].lower()
     for name, signals in DESIGN_SIGNALS:
         for s in signals:
-            if _pat(s).search(text):
-                return name, f"signal '{s}' in record text"
+            if _pat(s).search(title):
+                return name, f"signal '{s}' in title"
+    body = " ".join([record["abstract"], record["methods"]]).lower()
+    for name, signals in DESIGN_SIGNALS:
+        for s in signals:
+            m = _pat(s).search(body)
+            if not m:
+                continue
+            if name in _GUARDED_DESIGNS:
+                sentence = _sentence_at(body, m.start())
+                if not any(marker in sentence for marker in _SELF_REF_MARKERS):
+                    continue
+                return name, f"self-describing signal '{s}' in record text"
+            return name, f"signal '{s}' in record text"
     return "not_stated", "no design signal in provided material"
 
 
@@ -258,10 +321,19 @@ def draft_protocol(question, task_text, records, overrides=None):
             "corroborated_core_terms": seen_core,
         }
     qterms = _question_terms(question)
-    lexicon_covered = any(
-        _pat(t).search(question.lower())
-        for f in FACETS for t in LEXICON[f]["core"] + LEXICON[f]["expanded"])
+    # The built-in lexicon is domain-specific (environment/health).
+    # A single shared outcome word ("temperature" in a fever trial
+    # question) must not trigger the whole urban-green vocabulary and
+    # exclude every record on exposure. Coverage requires an exposure
+    # hit, or hits in at least two facets.
+    facet_hits = {
+        f: any(_pat(t).search(question.lower())
+               for t in LEXICON[f]["core"] + LEXICON[f]["expanded"])
+        for f in FACETS}
+    lexicon_covered = facet_hits["exposure"] or sum(facet_hits.values()) >= 2
+    fallback_vocabulary = False
     if not lexicon_covered and qterms:
+        fallback_vocabulary = True
         # Outside the built-in lexicon domain: the question's own
         # content words become the exposure facet; setting/outcome
         # fall back to question bigrams split by position. The agent
@@ -275,30 +347,59 @@ def draft_protocol(question, task_text, records, overrides=None):
 
     rules = []
     text = task_text or ""
-    # year bounds stated in the task text
-    m = re.search(r"(?:纳入|since|from|after)\s*(20\d{2})\s*(?:年以来|年起|onwards)?", text)
-    m2 = re.search(r"(20\d{2})\s*年(?:以来|起|之后)", text)
-    year_min = None
-    if m2:
-        year_min = int(m2.group(1))
-    elif m:
-        year_min = int(m.group(1))
+    # year bounds stated in the task text (single bounds and ranges,
+    # Chinese and English phrasings, 19xx and 20xx)
+    year_min = year_max = None
+    year_source = ""
+    range_patterns = [
+        r"((?:19|20)\d{2})\s*年\s*(?:至|到|-|—|–|~)\s*((?:19|20)\d{2})\s*年",
+        r"(?:from|between)\s+((?:19|20)\d{2})\s+(?:to|and)\s+((?:19|20)\d{2})",
+        r"((?:19|20)\d{2})\s*[-—–~]\s*((?:19|20)\d{2})",
+    ]
+    for pat in range_patterns:
+        mr = re.search(pat, text)
+        if mr:
+            year_min, year_max = int(mr.group(1)), int(mr.group(2))
+            if year_min > year_max:
+                year_min, year_max = year_max, year_min
+            year_source = _sentence_at(text, mr.start())[:200]
+            break
+    if year_min is None:
+        m = re.search(r"(?:纳入|since|from|after)\s*((?:19|20)\d{2})", text)
+        m2 = re.search(r"((?:19|20)\d{2})\s*年(?:以来|起|之后|以后)", text)
+        m4 = re.search(r"((?:19|20)\d{2})\s*(?:onwards|or later)", text)
+        hit = m2 or m4 or m
+        if hit:
+            year_min = int(hit.group(1))
+            year_source = _sentence_at(text, hit.start())[:200]
+    if year_max is None:
+        m3 = re.search(r"(?:before|截至|至)\s*((?:19|20)\d{2})", text)
+        if m3:
+            year_max = int(m3.group(1))
+            year_source = year_source or _sentence_at(text, m3.start())[:200]
     if year_min:
         rules.append({"id": "E-year-min", "kind": "exclude", "hard": True,
                       "check": "year_min", "value": year_min,
-                      "source": _sentence_at(text, (m2 or m).start())[:200]})
-    m3 = re.search(r"(?:before|截至|至)\s*(20\d{2})", text)
-    if m3:
+                      "source": year_source})
+    if year_max:
         rules.append({"id": "E-year-max", "kind": "exclude", "hard": True,
-                      "check": "year_max", "value": int(m3.group(1)),
-                      "source": _sentence_at(text, m3.start())[:200]})
+                      "check": "year_max", "value": year_max,
+                      "source": year_source})
     # design-type exclusions stated in the task text
     type_excludes = [
-        ("E-review", "review", ["排除综述", "exclude review", "exclude reviews",
+        ("E-review", "review", ["排除综述", "不纳入综述", "综述不纳入", "排除系统综述",
+                                "不纳入系统综述", "排除荟萃分析", "exclude review",
+                                "exclude reviews", "exclude systematic review",
+                                "exclude systematic reviews", "exclude meta-analysis",
+                                "reviews excluded",
                                 "primary studies only", "只纳入原始研究", "仅原始研究"]),
-        ("E-editorial", "editorial", ["排除社论", "exclude editorial", "editorials excluded"]),
-        ("E-animal", "animal", ["排除动物", "exclude animal", "animal studies excluded"]),
-        ("E-lab", "lab_experiment", ["排除实验室", "exclude laboratory", "lab studies excluded",
+        ("E-editorial", "editorial", ["排除社论", "不纳入社论", "exclude editorial",
+                                      "editorials excluded"]),
+        ("E-animal", "animal", ["排除动物", "不纳入动物", "动物研究不纳入",
+                                "exclude animal", "animal studies excluded"]),
+        ("E-lab", "lab_experiment", ["排除实验室", "不纳入实验室", "实验室研究不纳入",
+                                     "exclude laboratory", "exclude lab",
+                                     "lab studies excluded",
                                      "排除温室", "field studies only", "仅现场研究"]),
     ]
     low = text.lower()
@@ -309,8 +410,9 @@ def draft_protocol(question, task_text, records, overrides=None):
                               "check": "design", "value": design,
                               "source": _sentence_at(text, low.find(p.lower()))[:200]})
                 break
-    # language restriction stated in the task text
-    if re.search(r"english only|仅英文|只纳入英文", low):
+    # language restriction stated in the task text (zh_en tested
+    # before zh-only: "中英文文献" contains "中文文献")
+    if re.search(r"english only|仅英文|只纳入英文|英文文献", low):
         rules.append({"id": "E-language", "kind": "exclude", "hard": True,
                       "check": "language", "value": "en",
                       "source": "task text states English-only"})
@@ -318,6 +420,10 @@ def draft_protocol(question, task_text, records, overrides=None):
         rules.append({"id": "E-language", "kind": "exclude", "hard": True,
                       "check": "language", "value": "zh_en",
                       "source": "task text states Chinese and English only"})
+    elif re.search(r"chinese only|仅中文|只纳入中文|中文文献", low):
+        rules.append({"id": "E-language", "kind": "exclude", "hard": True,
+                      "check": "language", "value": "zh",
+                      "source": "task text states Chinese-only"})
 
     # facet-presence inclusion rules (the PEO core)
     for facet in FACETS:
@@ -331,6 +437,7 @@ def draft_protocol(question, task_text, records, overrides=None):
         "research_question": question,
         "facets": facets,
         "rules": rules,
+        "fallback_vocabulary": fallback_vocabulary,
         "tie_break": ("hard exclusion wins; otherwise provisional include "
                       "(retrieve for full text) with low confidence"),
         "pass2_predicates": ["outcome_measured", "comparator_present",
@@ -373,9 +480,21 @@ def apply_protocol_overrides(protocol, overrides):
         protocol["rules"] = [r for r in protocol["rules"] if r["id"] not in remove]
         audit.append({"change": "rules_remove", "removed": sorted(remove)})
     for r in overrides.get("rules_add") or []:
-        if isinstance(r, dict) and r.get("id"):
+        # Validate before appending: a malformed agent rule must be
+        # rejected with an audit entry, never crash the pipeline.
+        if (isinstance(r, dict) and r.get("id")
+                and r.get("kind") in ("exclude", "include")
+                and r.get("check") in ("year_min", "year_max", "design",
+                                       "language", "facet_present")
+                and r.get("value") is not None):
             protocol["rules"].append(r)
             audit.append({"change": "rules_add", "added": r["id"]})
+        else:
+            audit.append({"change": "rules_add_rejected",
+                          "rejected": (r.get("id") if isinstance(r, dict)
+                                       else str(r)[:40]),
+                          "reason": "rule needs id, kind, a known check "
+                                    "and a value"})
     if "year_min" in overrides:
         protocol["rules"] = [r for r in protocol["rules"] if r["id"] != "E-year-min"]
         if overrides["year_min"]:
@@ -390,11 +509,23 @@ def apply_protocol_overrides(protocol, overrides):
 # ---------------------------------------------------------------- screening
 
 def _hard_exclusion(record, protocol, design):
-    """Return (rule_id, reason) of the first firing hard rule, else None."""
+    """Return (rule_id, reason) of the first firing hard rule, else None.
+
+    Returns ("__unknown__", reason) when a year bound exists but the
+    record reports no year: eligibility is unverifiable, which must
+    surface as low confidence + adjudication queue, never as a
+    silent high-confidence pass.
+    """
+    unknown = None
     for rule in protocol["rules"]:
-        if rule["kind"] != "exclude" or not rule.get("hard"):
+        if rule.get("kind") != "exclude" or not rule.get("hard"):
             continue
         check, value = rule.get("check"), rule.get("value")
+        if check in ("year_min", "year_max") and not record["year"]:
+            unknown = ("__unknown__",
+                       "publication year not reported; year bound "
+                       "unverifiable from provided material")
+            continue
         if check == "year_min" and record["year"] and record["year"] < int(value):
             return rule["id"], f"published {record['year']} before {value} bound"
         if check == "year_max" and record["year"] and record["year"] > int(value):
@@ -403,21 +534,36 @@ def _hard_exclusion(record, protocol, design):
             return rule["id"], f"design '{design}' excluded by {rule['id']}"
         if check == "language":
             lang = (record["language"] or "").lower()
-            if lang:
-                is_en = lang.startswith("en") or "english" in lang or "英文" in lang
-                is_zh = lang.startswith("zh") or "chinese" in lang or "中文" in lang
-                if value == "en" and not is_en:
-                    return rule["id"], f"language '{record['language']}' outside English-only bound"
-                if value == "zh_en" and not (is_en or is_zh):
-                    return rule["id"], f"language '{record['language']}' outside zh/en bound"
-    return None
+            if not lang:
+                # infer from the record's own text: CJK presence -> zh
+                text = record["title"] + " " + record["abstract"]
+                lang = "zh" if re.search(r"[一-鿿]", text) else "en"
+            is_en = lang.startswith("en") or "english" in lang or "英文" in lang
+            is_zh = lang.startswith("zh") or "chinese" in lang or "中文" in lang
+            if value == "en" and not is_en:
+                return rule["id"], f"language '{record['language'] or lang}' outside English-only bound"
+            if value == "zh" and not is_zh:
+                return rule["id"], f"language '{record['language'] or lang}' outside Chinese-only bound"
+            if value == "zh_en" and not (is_en or is_zh):
+                return rule["id"], f"language '{record['language'] or lang}' outside zh/en bound"
+    return unknown
 
 
 def _screener_decision(record, protocol, expanded):
     """One screener's pass-1 decision with per-facet evidence."""
     design, design_basis = detect_design(record)
     hard = _hard_exclusion(record, protocol, design)
+    year_unknown = bool(hard and hard[0] == "__unknown__")
+    if year_unknown:
+        hard = None
     evidence = {}
+    # In fallback-vocabulary mode both screeners would otherwise share
+    # one vocabulary and never disagree (kappa 1.0, empty queue, no
+    # adjudication prompt). The strict screener then requires >=2
+    # distinct question terms (or a title hit); the expanded screener
+    # accepts any single term — disagreements queue for the agent.
+    min_distinct = 2 if (protocol.get("fallback_vocabulary")
+                         and not expanded) else 1
     for facet in FACETS:
         terms = list(protocol["facets"][facet]["core_terms"])
         if expanded:
@@ -426,7 +572,8 @@ def _screener_decision(record, protocol, expanded):
             evidence[facet] = {"polarity": "not_applicable", "strength": 0.0,
                                "hits": [], "anchor": ""}
             continue
-        evidence[facet] = facet_evidence(record, terms)
+        evidence[facet] = facet_evidence(record, terms,
+                                         min_distinct=min_distinct)
     if hard:
         return {"decision": "exclude", "primary_reason": hard[0],
                 "reason_text": hard[1], "evidence": evidence,
@@ -455,9 +602,15 @@ def _screener_decision(record, protocol, expanded):
                                + ",".join(cannot) + " — retrieve for full text",
                 "evidence": evidence, "design": design, "design_basis": design_basis,
                 "low_confidence": True}
-    return {"decision": "include", "primary_reason": "I-peo-met",
-            "reason_text": "all core PEO facets present with non-negated evidence",
-            "evidence": evidence, "design": design, "design_basis": design_basis}
+    result = {"decision": "include", "primary_reason": "I-peo-met",
+              "reason_text": "all core PEO facets present with non-negated evidence",
+              "evidence": evidence, "design": design, "design_basis": design_basis}
+    if year_unknown:
+        result["low_confidence"] = True
+        result["reason_text"] += ("; publication year not reported, so the "
+                                  "year bound is unverifiable — queued for "
+                                  "adjudication")
+    return result
 
 
 def cohens_kappa(pairs):
@@ -568,8 +721,42 @@ def _full_text_of(rec):
     return "\n".join(p for p in parts if p)
 
 
-def pass2_screen(records_by_id, ledger, protocol):
-    """Apply full-text predicates to pass-1 includes. Concludes all."""
+_EFFECT_SIGNAL_RE = re.compile(
+    r"\d+(?:\.\d+)?\s*(?:°\s*c|℃|%|mmhg|mg/dl|mmol/l|kg|cm|points|分|倍)"
+    r"|95%\s*ci|confidence interval|置信区间|p\s*[<=>]\s*0?\.\d+"
+    r"|\b(?:or|hr|rr)\s*[:=]?\s*\d", re.I)
+_DIRECTION_SIGNAL_TERMS = ["reduced", "increased", "decreased", "lowered",
+                           "raised", "declined", "improved", "降低", "升高",
+                           "下降", "上升", "减少", "增加", "改善"]
+
+
+def _outcome_measured(outcome_hits, evidence_text):
+    """Outcome counts as measured when a non-negated (or null-effect
+    rescued) outcome hit co-occurs with a measurement signal: an
+    instrument/recorded verb, a numeric effect, or a direction
+    statement. Requiring the literal word "measured" excluded
+    results sections that report numeric effects directly."""
+    live = [h for h in outcome_hits
+            if not h["negated"] or _is_null_effect_sentence(h["sentence"])]
+    if not live:
+        return False, ""
+    signal = (bool(find_hits(evidence_text, _MEASURED_TERMS))
+              or bool(_EFFECT_SIGNAL_RE.search(evidence_text or ""))
+              or bool(find_hits(evidence_text, _DIRECTION_SIGNAL_TERMS)))
+    return signal, live[0]["sentence"]
+
+
+def pass2_screen(records_by_id, ledger, protocol, corpus_has_fulltext=True):
+    """Apply full-text predicates to pass-1 includes. Concludes all.
+
+    When NO record in the corpus carries full_text/methods/results
+    material, the provided abstracts are the entire evidence base:
+    predicates are then assessed at abstract level (and labelled as
+    such) instead of concluding every record not-retrieved, which
+    would empty the review despite eligible abstracts reporting
+    measured effects. When some records do carry full text, records
+    without it stay concluded not-retrieved, as before.
+    """
     outcome_terms = (protocol["facets"]["outcome"]["core_terms"]
                      + protocol["facets"]["outcome"]["expanded_terms"])
     setting_terms = (protocol["facets"]["setting"]["core_terms"]
@@ -582,7 +769,7 @@ def pass2_screen(records_by_id, ledger, protocol):
             continue
         rec = records_by_id[entry["record_id"]]
         ft = _full_text_of(rec)
-        if not ft:
+        if not ft and corpus_has_fulltext:
             entry["final_verdict"] = "exclude"
             entry["final_stage"] = "not_retrieved"
             entry["primary_reason"] = "NR-full-text-unavailable"
@@ -591,22 +778,46 @@ def pass2_screen(records_by_id, ledger, protocol):
                                       "provided; concluded not-retrieved, "
                                       "not excluded on merits"}
             continue
-        results_text = rec.get("results", "") or ft
+        if ft:
+            level = "full_text"
+            results_text = rec.get("results", "") or ft
+            evidence_text = ft
+        else:
+            level = "abstract"
+            results_text = rec.get("abstract", "")
+            evidence_text = rec.get("abstract", "")
+        # Setting is a study-level attribute: evidence in title or
+        # abstract counts even when the methods/results text does
+        # not repeat the setting word.
+        setting_text = " ".join([rec["title"], rec.get("abstract", ""), ft])
+        if not results_text:
+            entry["final_verdict"] = "exclude"
+            entry["final_stage"] = "not_retrieved"
+            entry["primary_reason"] = "NR-full-text-unavailable"
+            entry["pass2"] = {"retrieved": False,
+                              "assessment_level": "abstract",
+                              "note": "no abstract or full-text material "
+                                      "provided; concluded not-retrieved, "
+                                      "not excluded on merits"}
+            continue
         outcome_hits = find_hits(results_text, outcome_terms) if outcome_terms else []
-        outcome_measured = any(not h["negated"] for h in outcome_hits) and \
-            bool(find_hits(ft, _MEASURED_TERMS)) if outcome_terms else True
-        comparator_hits = find_hits(ft, _COMPARATOR_TERMS)
+        if outcome_terms:
+            outcome_measured, outcome_anchor = _outcome_measured(
+                outcome_hits, evidence_text)
+        else:
+            outcome_measured, outcome_anchor = True, ""
+        comparator_hits = find_hits(evidence_text, _COMPARATOR_TERMS)
         comparator_present = any(not h["negated"] for h in comparator_hits)
-        setting_hits = find_hits(ft, setting_terms) if setting_terms else []
+        setting_hits = find_hits(setting_text, setting_terms) if setting_terms else []
         setting_matches = (any(not h["negated"] for h in setting_hits)
                            if setting_terms else True)
         checks = {
             "retrieved": True,
+            "assessment_level": level,
             "outcome_measured": bool(outcome_measured),
             "comparator_present": bool(comparator_present),
             "setting_matches": bool(setting_matches),
-            "outcome_anchor": next((h["sentence"] for h in outcome_hits
-                                    if not h["negated"]), ""),
+            "outcome_anchor": outcome_anchor,
         }
         entry["pass2"] = checks
         if outcome_terms and not outcome_measured:

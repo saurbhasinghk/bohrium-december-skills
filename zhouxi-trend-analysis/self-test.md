@@ -149,3 +149,178 @@ Two `--auto` runs are byte-identical.
 - Thresholds (MK alpha 0.10, burst penalty 4.0, phase cuts,
   support floors) are stated conventions echoed in `config_used`;
   the per-term numbers are reported so judgments can be re-cut.
+
+## v2 conservative defect fixes (2026-12-09)
+
+Scope: defect repairs only. No new artifact types, no structure or
+decision-vocabulary changes, sample data and sample conclusions
+unchanged (halide NASCENT/frontier, garnet CONTRACTING, nasicon
+rename candidate, moisture question at 15 records, 38 gap
+candidates, `MISSING: ["journal_submission_id"]`, status partial).
+Self-test suite now **62 passed, 0 failed** (26 new v2 assertions).
+
+### Defects found by code audit + reproduction, and their fixes
+
+1. **Chinese years silently rejected.** `YEAR_RE` used `\b`, which
+   fails before CJK characters: `"2023年5月"` matched nothing, and
+   CNKI headers 发表时间/来源/被引次数 were unmapped, so a CNKI record
+   normalized to `year=None, venue=""` and was rejected. Fix:
+   digit-boundary year regex `(?<!\d)(19\d{2}|20\d{2})(?!\d)`;
+   CNKI/Scopus/WoS header aliases （来源/发表时间/被引次数，
+   Source title/Cited by/Author Keywords/Article Title/Times
+   Cited) with header normalization (BOM strip, space/hyphen ->
+   underscore); UTF-8-BOM decoding (`utf-8-sig`) so an Excel BOM no
+   longer poisons the first CSV header or JSON token; `;`-delimited
+   CSV sniffing. Retest: CNKI record -> year 2023 explicit_field,
+   venue 材料学报， citations 12; BOM CSV title kept; Scopus row ->
+   venue/citations/terms all mapped (`v2_cn_year_suffix`,
+   `v2_cnki_headers`, `v2_bom_csv_title_kept`, `v2_scopus_headers`).
+2. **Received year impersonated publication year; narrative
+   citations impersonated too.** `PUBLISHED_RE`'s `[^0-9]{0,40}` gap
+   could not cross a day-of-month, so "Received 12 March 2019;
+   Published 3 June 2021" fell through to the title block and
+   returned 2019; "Smith (2015) showed..." returned 2015 as the
+   publication year. Fix: publication cues tolerate digits up to
+   sentence end; "received/submitted/投稿/收稿" years are excluded
+   from generic zones; narrative-citation patterns (Author (YYYY),
+   张三等（YYYY）) join the citation-context exclusions; years inside
+   DOIs are skipped. Retest: 2021/published_line; narrative-only
+   text -> no_year_found (record rejected with reason, not
+   misdated) (`v2_received_not_publication`,
+   `v2_narrative_citation_not_year`).
+3. **CJK term matching broken.** `term_in_text("电解质",
+   "卤化物电解质的离子电导率")` was False (the fallback required the
+   term's full-run token to appear verbatim), so Chinese evidence
+   quotes always fell back to titles. Fix: CJK terms match when the
+   term's CJK string occurs inside a text CJK run, else all-bigrams
+   present (`v2_cjk_term_match`).
+4. **Keyword-less corpora lost topics.** Term mining produced zero
+   terms for Chinese records (CJK bigrams failed the len>=3 gram
+   filter) and fragmented one-word topics ("perovskite" split into
+   "perovskite stability"/"stability under"...). Fix: three mining
+   families — stopword-free 2-3 token phrases, single-token topics
+   (len>=3, non-numeric, boilerplate stopwords incl.
+   copyright/journal/authors), and CJK 3-5 char substrings merged
+   by suffix/prefix overlap into full phrases with generic
+   substrings filtered. Retest: Chinese records mine
+   卤化物固态电解质/界面稳定性/离子电导率； English mines "perovskite"
+   and drops "stability under" (`v2_cjk_terms_mined`,
+   `v2_unigram_topic_mined`).
+5. **Uncompressed PDF streams silently lost.** `pdf_text` skipped
+   any stream zlib could not decompress, so plain (uncompressed)
+   content streams yielded `pdf_no_text_layer`. Fix: raw-deflate
+   attempt, then parse raw stream bytes when they carry Tj/TJ
+   operators (`v2_uncompressed_pdf_mined`).
+6. **JSON/JSONL silent losses.** A single-record JSON object and a
+   nested `{"data": {"records": [...]}}` export both returned
+   `json_no_record_list`; malformed JSONL lines vanished without a
+   disposition. Fix: single-record dicts and nested record lists
+   (depth<=3) are mined; malformed JSONL lines become
+   rejected_with_reason dispositions (`v2_json_single_record`,
+   `v2_json_nested_records`, `v2_jsonl_bad_line_dispositioned`).
+7. **Duplicate ids collapsed; duplicate merge destroyed data.**
+   Two exports both carrying id "1" produced colliding record ids;
+   a duplicate from a richer export was dropped without merging
+   its terms/venue/citations into the kept copy. Fix: repeat ids
+   disambiguated (`1`, `1#2`); duplicate merge enriches the kept
+   record (terms union, authors/venue/abstract/doi fill-in,
+   citations max) and the disposition names merged fields
+   (`v2_duplicate_ids_unique`, `v2_duplicate_merge_enriches`).
+8. **Empty corpus crashed the main path.** `compute()`'s empty
+   branch omitted `windows`, so `build_facts` raised KeyError and
+   the run fell back to the thin partial writer (canonical keys
+   missing). Fix: empty branch returns full windows/corpus shape;
+   empty input now writes an honest partial set via the main path
+   with per-file repair actions (`v2_empty_corpus_honest_partial`).
+9. **Misdirected input silently overwrote good results.** Re-
+   running `--auto`/`build` against an empty or wrong `--input-dir`
+   replaced a good `result.json` with an empty partial. Fix: guard
+   — a run with zero usable records refuses to overwrite an
+   existing good result for the same case (prints `GUARD:`, exit
+   0, bytes unchanged); the failure fallback is guarded the same
+   way (`v2_guard_preserves_good_result`; manual retest: empty-dir,
+   missing-dir and build reruns all leave bytes identical).
+10. **`--auto` wiped adjudications.** Re-running Step 1 overwrote
+    `review_flat.json` with an empty skeleton, destroying
+    `__aliases__`/`__gap_evidence__` edits. Fix: an existing
+    parseable review file is preserved (`v2_review_flat_preserved`).
+11. **Contract meta fields falsely unfilled; Chinese compound
+    fields fell through.** A contract listing `case_id`/`status`
+    reported them unfilled (forcing partial) although the result
+    carried correct values; compound fields 年度趋势/前沿主题识别/
+    代表性论文/研究空白识别 resolved to null. Fix: meta keys seeded
+    and post-filled with final values; matching gains longest-
+    contained-alias and stemmed token-subset steps plus compound
+    aliases （研究空白候选 -> gap_candidates etc.), with meta targets
+    excluded from fuzzy matching (`v2_contract_meta_and_cn_compounds`:
+    unfilled [], status completed).
+12. **Hollow completion.** A corpus whose records yielded no
+    trackable terms could still report `status=completed`. Fix:
+    completion requires at least one lifecycle row; the no-terms
+    case is partial with a named uncertainty (adversarial test D:
+    9 used records, 0 rows, status partial).
+13. **Verify missed tampering.** The old verify recomputed only
+    the state label from delivered statistics, so tampered counts,
+    totals, frontier verdicts, conclusions, yearly volumes,
+    truncated dispositions and fake record_ids all passed (6 of 7
+    tamper classes). Fix: verify independently recomputes shares,
+    Mann-Kendall, Theil-Sen, burst intervals, rate ratios/CIs,
+    diffusion, states, frontier verdicts (incl. venue-spread from
+    delivered entropies), yearly sums/shares, conservation vs
+    dispositions, record-id membership and term-evidence drift.
+    Retest: all 7 tamper classes FAIL, untampered PASS
+    (`v2_verify_catches_*`, `v2_verify_passes_untampered`).
+14. **Representative misattribution.** Pool-wide picks were
+    narrated as picks "for" the anchor term even when the record
+    did not carry it, and the evidence quote fell back to the
+    title (repro: period consolidator carrying only "beta topic"
+    described as a pick for "alpha topic"). Fix: picks are
+    attributed to a term the record actually carries (anchor
+    preferred), and quotes seek that term. Picks themselves are
+    unchanged; sample lifecycle/frontier conclusions unchanged.
+15. **Open-question chaining; CJK questions never clustered.**
+    Union-token matching chained four distinct questions into one
+    cluster of 4; Chinese limitation sentences shared no
+    clause-length tokens and never clustered. Fix: match against
+    the cluster representative (first member); CJK bigrams join
+    content tokens with cue bigrams stripped. Retest: chaining
+    case -> clusters of 2+1; CJK case -> one cluster of 2 (sample
+    moisture cluster unchanged at 15) (`v2_oq_no_chaining`,
+    `v2_oq_cjk_clusters`).
+16. **Exit-code and CLI robustness.** Work-file writes ran before
+    product writes with uncaught OSErrors (crash with no result,
+    or non-zero exit after result written); bare invocation with
+    omitted path flags crashed on None paths. Fix: products are
+    written first (`result.json` first; secondary failures are
+    warnings, exit stays 0; exit 2 only when result.json itself
+    is unwritable); path flags default to the platform contract
+    (/input, /app/work, /app/output) and `auto` is accepted as a
+    command alias; `load_case` finds nested case_id and
+    fields/properties-shaped contracts; case/task basenames are
+    excluded from mining by the actual paths given.
+
+### v2 acceptance retests (clean directories, SKILL.md main path)
+
+- Main path: `MISSING: ["journal_submission_id"]`,
+  `SELF_CHECK: PASS`, status partial, records_used=223,
+  frontier=['halide electrolyte']; build + verify PASS; contract
+  fields all present, case_id consistent, the one honest null
+  (`journal_submission_id`) is listed in unfilled and verify does
+  not fail on it. Two `--auto` runs byte-identical.
+- Guard: empty-dir, missing-dir and build reruns against a good
+  result all print GUARD and leave result.json bytes unchanged.
+- Tamper: count, verdict, conclusion, yearly-volume, disposition-
+  truncation, MK-tau and record-id tampering each produce
+  VERIFY: FAIL; untampered result PASS.
+- Adversarial inputs: (A) CNKI Chinese CSV (BOM, 发表时间，
+  narrative citations, one missing year) -> 48 used / 1 rejected
+  with reason, years 2019-2025 correct, 卤化物固态电解质 EXPANDING,
+  石榴石电解质 CONTRACTING, verify PASS; (B) 2024-2025-only corpus
+  with strong growth -> INDETERMINATE_NO_BASELINE /
+  indeterminate_no_baseline, never emerging; (C) duplicate
+  records + duplicate ids + cited_year fields -> conservation
+  exact (3 used, 1 duplicate_merged), ids disambiguated;
+  (D) zero-trackable-terms corpus -> status partial with named
+  uncertainty, result.json present; (E) uncompressed-PDF corpus
+  -> 5/5 papers mined with copyright-anchored years, no-baseline
+  states, verify PASS.

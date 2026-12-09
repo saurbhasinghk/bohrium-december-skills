@@ -3,3 +3,6 @@
 {"type": "tool_call", "title": "陷阱自测首轮 26/32", "body": "失败定位：PDF 无过滤器流被推测式 ASCII85 解码污染、饱和被单字停用词切分、反证搜索纳入已取代版本、版本纪律误裁非版本冲突、数值邻接关系缺失。逐项修复。", "duration_s": 600}
 {"type": "tool_call", "title": "自测 35/35", "body": "四类陷阱（极性双向、CJK长概念、TJ数组、ASCII85+Flate）+子串/年份/标题/XLSX/暂定回退全过；主路径原样复跑 SELF_CHECK PASS，基线误答3问 vs 管线0。", "duration_s": 300}
 {"type": "tool_call", "title": "组装提交包", "body": "源包与提交包文件清单、UTF-8 与文件数校验、干净临时目录复跑确认契约字段与 case_id。", "duration_s": 180}
+{"type": "thought", "title": "v2 缺陷探针复现", "body": "25 项探针逐项复现 v1 真缺陷：guard 缺失冲毁好产物、verify 抓不到篡改、build 删 claim 后命题仍 settled、契约 case_id 冲毁、版本号误结算、更正取旧值、同分句否定误判、p 值形态缺失、列表题误判、阶段混合句全错、饱和度族误判、GBK 乱码、别名未接线、manifest 字符串版本崩溃等。", "duration_s": 600}
+{"type": "tool_call", "title": "v2 保守缺陷修复", "body": "只修确证缺陷：run/build guard 与 drift 门、verify 交叉核对+独立复算、build 重派生、契约保留键与中文别名、段落定位恒带、日期/版本屏蔽、更正后取值、极性绑定收紧、p 值多形态、列表枚举、按值阶段、族判定与 facet 去重、GB18030 解码、别名/注释取代接线+YAML manifest、问题发现扩充、PDF/DOCX/XLSX 定位保真、原子写。不新增产物类型、不改样本结论。", "duration_s": 1800}
+{"type": "tool_call", "title": "v2 验收 60/60", "body": "selftest 60/60（新增 U19-U30/T18-T30）；干净目录 run+build+verify 三 PASS；guard 双拒字节不变；单改与双改一致篡改均 FAIL；对抗输入 5 组（空 KB/无答案/中文 GBK/400 段长文档/纯扫描件）诚实 partial 且无编造引用。", "duration_s": 600}

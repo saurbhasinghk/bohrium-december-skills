@@ -31,6 +31,8 @@ SYNONYMS = {
     "阈值": ["阈值", "限值", "threshold", "limit"],
     "协议": ["协议", "规程", "protocol"],
     "统计显著性": ["统计显著性", "统计显著", "显著性", "significance"],
+    "饱和度": ["饱和度", "saturation"],
+    "浓度": ["浓度", "concentration"],
 }
 RELATION_CUES = ["为", "是", "达到", "达", "规定", "设定", "测得", "实测", "记录", "显示", "表明",
                  "is", "are", "was", "were", "reached", "recorded", "measured", "specified",
@@ -40,6 +42,7 @@ NEG_EN = ["not", "no", "never", "without", "failed to", "did not", "does not", "
 NEG_COMPOUNDS = ["无菌", "无害", "无毒", "无色", "无味", "无关", "不同", "不断", "不仅", "不但",
                  "未来", "不错", "不论", "无论", "无污染采样"]
 ABSENCE_MARKERS = ["尚未", "未公布", "未发布", "暂无", "没有公布", "尚无", "待公布", "待定稿",
+                   "未记录", "没有记录", "未测定", "未检测", "未测量", "没有数据",
                    "not yet available", "no data", "not available", "pending", "not recorded",
                    "no record", "尚未完成", "未完成统计"]
 STATUS_VALUES = [
@@ -111,6 +114,11 @@ def question_concepts(question):
         lw = w.lower()
         if lw not in STOP_EN:
             concepts.append(lw)
+    # facet dedupe: a compound concept covered by >=2 facet concepts
+    # (溶解氧阈值 = 溶解氧 + 阈值) is dropped so coverage counts facets,
+    # not the compound plus its parts (denominator inflation).
+    concepts = [c for c in concepts
+                if sum(1 for o in concepts if o != c and o in c) < 2]
     # expand synonyms
     expanded = []
     for c in concepts:
@@ -157,14 +165,14 @@ def detect_kind(text):
         return "p_value"
     if re.search(r"多少|几|数值|值是多少|(?<![A-Za-z])how many(?![A-Za-z])|(?<![A-Za-z])how much(?![A-Za-z])|(?<![A-Za-z])what is the (?:value|number|count)(?![A-Za-z])", t):
         return "numeric"
-    if re.search(r"名称|名字|叫什么|哪一站|哪个站|(?<![A-Za-z])name(?![A-Za-z])|(?<![A-Za-z])which (?:site|station|model)(?![A-Za-z])", t):
-        return "entity"
     if re.search(r"什么时候|何时|日期|哪一年|(?<![A-Za-z])when(?![A-Za-z])|(?<![A-Za-z])date(?![A-Za-z])|(?<![A-Za-z])year(?![A-Za-z])", t):
         return "date"
-    if re.search(r"状态|是否完成|是否可用|(?<![A-Za-z])status(?![A-Za-z])|(?<![A-Za-z])available(?![A-Za-z])|(?<![A-Za-z])completed(?![A-Za-z])", t):
+    if re.search(r"状态|是否完成|是否可用|是否发布|是否通过|是否批准|是否已|(?<![A-Za-z])status(?![A-Za-z])|(?<![A-Za-z])available(?![A-Za-z])|(?<![A-Za-z])completed(?![A-Za-z])", t):
         return "status"
-    if re.search(r"列出|哪些|全部|所有|清单|(?<![A-Za-z])list(?![A-Za-z])|(?<![A-Za-z])all(?![A-Za-z])", t):
+    if re.search(r"列出|哪些|哪几|全部|所有|清单|(?<![A-Za-z])list(?![A-Za-z])|(?<![A-Za-z])all(?![A-Za-z])", t):
         return "list"
+    if re.search(r"名称|名字|叫什么|哪一站|哪个站|站是什么|站名|哪一个|哪家|哪所|哪座|是谁|负责人|作者|机构|(?<![A-Za-z])name(?![A-Za-z])|(?<![A-Za-z])who(?![A-Za-z])|(?<![A-Za-z])which (?:site|station|model|author|organization|organisation)(?![A-Za-z])", t):
+        return "entity"
     if re.search(r"比较|对比|相差|区别|(?<![A-Za-z])compare(?![A-Za-z])|(?<![A-Za-z])differ(?![A-Za-z])", t):
         return "comparison"
     if re.search(r"方法|如何|怎么|(?<![A-Za-z])method(?![A-Za-z])|(?<![A-Za-z])how(?![A-Za-z])", t):
@@ -224,14 +232,83 @@ def _is_year(num_str, unit, sentence, start):
         bool(re.search(r"(in|year|年|于)\s*$", before, re.I)) or (unit or "") == "年"
 
 
+_MONTHS = {"january": 1, "february": 2, "march": 3, "april": 4, "may": 5, "june": 6,
+           "july": 7, "august": 8, "september": 9, "october": 10, "november": 11, "december": 12}
+_DATE_PATTERNS = [
+    re.compile(r"(20\d{2})[-/年](\d{1,2})[-/月](\d{1,2})日?"),
+    re.compile(r"(20\d{2})\s*年\s*(\d{1,2})\s*月(?!\s*\d)"),
+    re.compile(r"(20\d{2})[-/](\d{1,2})(?![-/]\d)"),
+    re.compile(r"(20\d{2})\s*年"),
+    re.compile(r"(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2})(?:st|nd|rd|th)?,\s*(20\d{2})", re.I),
+    re.compile(r"(\d{1,2})(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(20\d{2})", re.I),
+    re.compile(r"\d{1,2}\s*月\s*\d{1,2}\s*日"),
+]
+
+
+def _date_spans(s):
+    spans = []
+    for pat in _DATE_PATTERNS:
+        for m in pat.finditer(s or ""):
+            spans.append((m.start(), m.end()))
+    return spans
+
+
+def _overlaps(span, spans):
+    return any(span[0] < e and s < span[1] for s, e in spans)
+
+
+def _entity_values(s):
+    values = []
+    # English multiword names first ("station is Lake Wetland Station")
+    for m in re.finditer(r"(?:name|author|site|station|model|organization|organisation)\s*(?:is|:|=)\s*([A-Za-z][A-Za-z&.\- ]{1,40}?)(?=[,.;]|$)", s, re.I):
+        values.append({"value": m.group(1).strip(), "unit": "entity", "start": m.start(1), "raw": m.group(0)})
+    for m in re.finditer(r"(?:名称|名字|站名|站点|监测站|负责人|作者|机构|单位|模型|name|author|site|station|model|organization)\s*(?:为|是|叫|:|：|=)\s*([^\s,，。;；、]{2,24})", s, re.I):
+        if not _overlaps((m.start(1), m.end(1)), [(v["start"], v["start"] + len(v["value"])) for v in values]):
+            values.append({"value": m.group(1), "unit": "entity", "start": m.start(1), "raw": m.group(0)})
+    for m in re.finditer(r"由\s*([^\s,，。;；、]{2,20}?)(?:负责|承担|编制)", s):
+        values.append({"value": m.group(1), "unit": "entity", "start": m.start(1), "raw": m.group(0)})
+    return values
+
+
+def _list_values(s):
+    values = []
+    m = re.search(r"(?:包括|包含|如下|为|是|:|：)\s*([^。；;]{2,120})", s)
+    if m:
+        items = [it.strip(" \t") for it in re.split(r"[、，,]|和|与|及|(?<![A-Za-z])and(?![A-Za-z])", m.group(1))]
+        items = [it for it in items if 2 <= len(it) <= 24 and not re.search(r"多少|什么|是否", it)]
+        if len(items) >= 2:
+            for it in items:
+                pos = s.find(it, m.start(1))
+                values.append({"value": it, "unit": "entity", "start": pos if pos >= 0 else m.start(1), "raw": it})
+            return values
+    return _entity_values(s)
+
+
+_RANGE_RE = re.compile(
+    r"(?P<lo>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:[-~～—–]|至)\s*"
+    r"(?P<hi>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*"
+    r"(?P<unit>°C|℃|degrees Celsius|degrees|mg/L|μg/L|ug/L|g/L|ppm|mg/kg|μg/kg|"
+    r"mg|μg|kg|g|mL|μL|uL|L|mm|cm|km|m|%|倍|fold|percent|"
+    r"samples|sample|specimens|hours|hour|minutes|minute|mins|seconds|days|weeks|months|years|"
+    r"例|个|份|株|只|小时|分钟|秒|天|周|个月|年|毫米|厘米|米|升|毫升|微升|克|千克|度)(?![A-Za-z])",
+    re.I)
+
+
 def extract_values(sentence, kind, concepts=None):
-    """Answer-bearing values for a kind. Years/reference numbers are not
-    numeric values unless the kind asks for a date."""
+    """Answer-bearing values for a kind. Years/date parts/reference
+    numbers/version numbers are not numeric values unless a date is
+    asked; ranges are single values; p-values accept p=, p值为, p< and
+    p-value was forms (a bare significance level never settles)."""
     values = []
     s = sentence or ""
     if kind == "p_value":
-        for m in re.finditer(r"p\s*=\s*(0?\.\d+)", s, re.I):
-            values.append({"value": m.group(1), "unit": "p", "start": m.start(), "raw": m.group(0)})
+        for m in re.finditer(r"(?<![A-Za-z])p\s*(?:值)?\s*(<|≤|>|≥|=|为|是|:|：)\s*(0?\.\d+(?:[eE]-?\d+)?)", s, re.I):
+            val = ("<" + m.group(2)) if m.group(1) in ("<", "≤") else m.group(2)
+            values.append({"value": val, "unit": "p", "start": m.start(), "raw": m.group(0)})
+        for m in re.finditer(r"(?<![A-Za-z])p\s*[- ]?value\s*(?:was|is|=|:|：)?\s*(<|≤)?\s*(0?\.\d+(?:[eE]-?\d+)?)", s, re.I):
+            if not _overlaps((m.start(), m.end()), [(v["start"], v["start"] + len(v["raw"])) for v in values]):
+                val = ("<" + m.group(2)) if m.group(1) else m.group(2)
+                values.append({"value": val, "unit": "p", "start": m.start(), "raw": m.group(0)})
         return values
     if kind == "status":
         sv = status_value(s)
@@ -239,28 +316,76 @@ def extract_values(sentence, kind, concepts=None):
             values.append({"value": sv, "unit": "status", "start": 0, "raw": sv})
         return values
     if kind == "entity":
-        for m in re.finditer(r"(?:名称|名字|站名|站点|name)\s*(?:为|是|叫|:|：|=)\s*([^\s,，。;；]{2,20})", s, re.I):
-            values.append({"value": m.group(1), "unit": "entity", "start": m.start(), "raw": m.group(0)})
-        return values
+        return _entity_values(s)
+    if kind == "list":
+        lv = _list_values(s)
+        if lv:
+            return lv
+        # numeric lists fall through to the numeric path below
     if kind == "date":
-        for m in re.finditer(r"(20\d{2})[-/年](\d{1,2})[-/月](\d{1,2})", s):
-            values.append({"value": "%s-%02d-%02d" % (m.group(1), int(m.group(2)), int(m.group(3))),
-                           "unit": "date", "start": m.start(), "raw": m.group(0)})
+        raw_vals = []
+        for m in re.finditer(r"(20\d{2})[-/年](\d{1,2})[-/月](\d{1,2})日?", s):
+            raw_vals.append({"value": "%s-%02d-%02d" % (m.group(1), int(m.group(2)), int(m.group(3))),
+                             "unit": "date", "start": m.start(), "raw": m.group(0)})
+        for m in re.finditer(r"(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2})(?:st|nd|rd|th)?,\s*(20\d{2})", s, re.I):
+            raw_vals.append({"value": "%s-%02d-%02d" % (m.group(3), _MONTHS[m.group(1).lower()], int(m.group(2))),
+                             "unit": "date", "start": m.start(), "raw": m.group(0)})
+        for m in re.finditer(r"(\d{1,2})(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(20\d{2})", s, re.I):
+            raw_vals.append({"value": "%s-%02d-%02d" % (m.group(3), _MONTHS[m.group(2).lower()], int(m.group(1))),
+                             "unit": "date", "start": m.start(), "raw": m.group(0)})
+        for m in re.finditer(r"(20\d{2})\s*年\s*(\d{1,2})\s*月(?!\s*\d)", s):
+            raw_vals.append({"value": "%s-%02d" % (m.group(1), int(m.group(2))),
+                             "unit": "date", "start": m.start(), "raw": m.group(0)})
+        for m in re.finditer(r"(20\d{2})[-/](\d{1,2})(?![-/]\d)", s):
+            raw_vals.append({"value": "%s-%02d" % (m.group(1), int(m.group(2))),
+                             "unit": "date", "start": m.start(), "raw": m.group(0)})
         for m in re.finditer(r"(20\d{2})\s*年", s):
-            values.append({"value": m.group(1), "unit": "year", "start": m.start(), "raw": m.group(0)})
-        return values
+            raw_vals.append({"value": m.group(1), "unit": "year", "start": m.start(), "raw": m.group(0)})
+        # keep the most specific value per span (full date beats its year)
+        raw_vals.sort(key=lambda v: (-len(v["raw"]), v["start"]))
+        kept = []
+        for v in raw_vals:
+            if not _overlaps((v["start"], v["start"] + len(v["raw"])), [(k["start"], k["start"] + len(k["raw"])) for k in kept]):
+                kept.append(v)
+        kept.sort(key=lambda v: v["start"])
+        return kept
     # numeric / general / list / comparison
+    dspans = _date_spans(s)
+    range_spans = []
+    for m in _RANGE_RE.finditer(s):
+        if _overlaps((m.start(), m.end()), dspans):
+            continue
+        before = s[max(0, m.start() - 8):m.start()]
+        if re.search(r"(表|图|第|page|p\.|fig\.?|table|v|version|版本)\s*$", before, re.I):
+            continue
+        try:
+            lo, hi = float(m.group("lo").replace(",", "")), float(m.group("hi").replace(",", ""))
+        except Exception:
+            continue
+        if lo >= hi:
+            continue
+        values.append({"value": "%s-%s" % (m.group("lo").replace(",", ""), m.group("hi").replace(",", "")),
+                       "unit": m.group("unit").lower(), "start": m.start(), "raw": m.group(0).strip()})
+        range_spans.append((m.start(), m.end()))
     for m in FACT_RE.finditer(s):
         num = m.group("num")
         unit = (m.group("unit") or "").strip()
         start = m.start()
-        # reference numbers: 表3 图2 第3章 page 5
-        before = s[max(0, start - 6):start]
-        if re.search(r"(表|图|第|page|p\.|fig\.?|table)\s*$", before, re.I):
+        if _overlaps((start, m.end()), dspans) or _overlaps((start, m.end()), range_spans):
+            continue
+        # reference numbers: 表3 图2 第3章 page 5; version numbers: v2, 版本2, 2版
+        before = s[max(0, start - 8):start]
+        if re.search(r"(表|图|第|page|p\.|fig\.?|table|v|version|版本|ver\.?)\s*$", before, re.I):
+            continue
+        if s[m.end():m.end() + 1] == "版":
+            continue
+        # identifier fragments: H3, DO6.5 (pH7.2 stays a value)
+        if start > 0 and s[start - 1].isascii() and s[start - 1].isalpha() and s[max(0, start - 2):start].lower() != "ph":
             continue
         if _is_year(num, unit, s, start):
             continue
         values.append({"value": num.replace(",", ""), "unit": unit.lower(), "start": start, "raw": m.group(0).strip()})
+    values.sort(key=lambda v: v["start"])
     return values
 
 
@@ -276,18 +401,28 @@ def unit_family(unit):
 
 def _asked_family(concepts, question_text):
     t = (question_text or "").lower()
+    # unit-form tier: multi-char CJK units and ASCII units only — a
+    # single CJK char like 度 matches 饱和度/浓度 and must not imply
+    # the temperature family.
     for fam, units in UNIT_FAMILIES.items():
         for u in units:
-            if u and form_matches(u, t):
+            if not u:
+                continue
+            if any(_is_cjk(ch) for ch in u) and len(u) < 2:
+                continue
+            if form_matches(u, t):
                 return fam
     concept_text = " ".join(c["concept"] for c in concepts or [])
-    if re.search(r"温度|水温|temperature", concept_text + t):
+    hay = concept_text + t
+    if re.search(r"饱和度|百分比|占比|percent|saturation|ratio", hay):
+        return "ratio"
+    if re.search(r"温度|水温|气温|temperature", hay):
         return "temperature"
-    if re.search(r"浓度|溶解氧|concentration|oxygen", concept_text + t):
+    if re.search(r"浓度|溶解氧|concentration|oxygen", hay):
         return "concentration"
-    if re.search(r"样本|数量|count|size|number", concept_text + t):
+    if re.search(r"样本|数量|count|size|number", hay):
         return "count"
-    if re.search(r"时长|时间|duration|hours", concept_text + t):
+    if re.search(r"时长|时间|duration|hours", hay):
         return "duration"
     return None
 
@@ -328,25 +463,25 @@ def _clauses(sentence):
 def polarity(sentence, values, concepts=None):
     """Concept-aware negation binding, scoped to the value-bearing clause.
 
-    Negation counts only when it binds the value/predicate: same clause
-    and (close to the value, or negating a concept/predicate in the
-    clause). '无菌条件下18°C' stays affirmed (compound), '水温未达到
-    18°C' is negated, 'showed no contamination' does not negate a
-    temperature value because 'no' binds 'contamination', not a concept
-    of the proposition.
+    Negation counts only when it binds the value/predicate: a concept
+    immediately before the negation, a predicate whose object is the
+    value or a concept, or negation adjacent to the value. '未破损的
+    样品水温为18°C' stays affirmed (未 binds 破损), '水温未达到18°C'
+    is negated, 'showed no contamination' does not negate a
+    temperature value because 'no' binds 'contamination', and 'was
+    not damaged and temperature was 18' stays affirmed.
     """
     s = sentence or ""
     if not values:
         return "affirmed"
     clauses = _clauses(s)
-    # find clause containing the first value
     vpos = values[0].get("start", 0)
     pos = 0
-    vclause = s
+    vclause, clause_off = s, 0
     for c in clauses:
         idx = s.find(c, pos)
         if idx <= vpos <= idx + len(c):
-            vclause = c
+            vclause, clause_off = c, idx
             break
         pos = idx + len(c)
     clause = vclause
@@ -356,32 +491,51 @@ def polarity(sentence, values, concepts=None):
     concept_forms = []
     for c in concepts or []:
         concept_forms.extend(c["forms"])
+    cjk_forms = [f for f in concept_forms if any(_is_cjk(ch) for ch in f)]
+    v_in_clause = vpos - clause_off
     # ZH negation
     for neg in NEG_ZH:
         idx = clause.find(neg)
         while idx >= 0:
-            # binds if a concept form or predicate verb follows within 10 chars,
-            # or negation is within 14 chars before the value inside the clause
-            after = clause[idx:idx + 16]
-            binds = any(f in after for f in concept_forms if any(_is_cjk(ch) for ch in f)) or \
-                bool(re.search(r"达到|达|为|是|超过|低于|高于|完成|公布|记录|测得", after)) or \
-                len(clause[idx:]) <= 18
+            binds = False
+            # concept immediately before the negation (水温未达到…)
+            prefix = clause[:idx]
+            for f in cjk_forms:
+                p = prefix.rfind(f)
+                if p >= 0 and p + len(f) >= idx - 2:
+                    binds = True
+            # predicate whose object is the value or a concept (未达到18 / 未达到阈值)
+            after = clause[idx + len(neg):idx + len(neg) + 14]
+            m = re.match(r"\s*(达到|达|为|是|超过|低于|高于|满足)", after)
+            if m:
+                obj = after[m.end():]
+                if re.match(r"\s*\d", obj) or any(obj.startswith(f) for f in cjk_forms):
+                    binds = True
+            # negation adjacent to the value with only predicate chars between
+            if 0 <= v_in_clause - (idx + len(neg)) <= 5:
+                between = clause[idx + len(neg):v_in_clause]
+                if re.fullmatch(r"[\s达到为是达超过低于高于]*", between):
+                    binds = True
             if binds:
                 return "negated"
             idx = clause.find(neg, idx + 1)
     # EN negation
+    predicates = {"reach", "reached", "reaches", "reaching", "exceed", "exceeded", "exceeding",
+                  "above", "below", "recorded", "measured", "available", "complete",
+                  "completed", "reported", "observed", "equals", "equal", "attained"}
+    concept_low = {f.lower() for f in concept_forms}
     for neg in NEG_EN:
         for m in re.finditer(r"(?<![A-Za-z])" + re.escape(neg) + r"(?![A-Za-z])", low):
             after = low[m.end():m.end() + 40]
-            words_after = re.findall(r"[a-z\-]+", after)
+            words_after = re.findall(r"[a-z\-]+|\d+(?:\.\d+)?", after)
             binds = False
-            if neg in ("not", "never", "without", "failed to", "did not", "does not", "is not", "was not", "were not", "n't"):
-                binds = True
-            elif neg == "no":
-                # 'no X' binds only if X is a proposition concept or a value word
-                if words_after and any(w in [f.lower() for f in concept_forms] for w in words_after[:3]):
+            if words_after:
+                w0 = words_after[0]
+                if w0 in predicates or w0[0].isdigit() or w0 in concept_low:
                     binds = True
-                elif re.match(r"\s*(p[- ]?values?|data|record|increase|decrease|change)", after):
+                elif neg == "no" and w0 in ("data", "record", "increase", "decrease", "change", "value", "values"):
+                    binds = True
+                elif neg in ("did not", "does not", "failed to") and len(words_after) > 1 and (words_after[1] in predicates or words_after[1][0].isdigit()):
                     binds = True
             if binds:
                 return "negated"
@@ -405,6 +559,97 @@ def stage_of(sentence):
     if any(mk in s or mk in low for mk in STAGE_PLANNED):
         return "planned"
     return "unspecified"
+
+
+def _stage_for_value(sentence, value_start):
+    """Stage of one value from its own clause (计划样本量为100份，实际
+    采集97份 carries both stages in separate clauses)."""
+    s = sentence or ""
+    clauses = _clauses(s)
+    pos, seg = 0, s
+    for c in clauses:
+        idx = s.find(c, pos)
+        if idx <= value_start <= idx + len(c):
+            seg = c
+            break
+        pos = idx + len(c)
+    low = seg.lower()
+    if any(mk in seg or mk in low for mk in STAGE_ACTUAL):
+        return "actual"
+    if any(mk in seg or mk in low for mk in STAGE_PLANNED):
+        return "planned"
+    if len(clauses) > 1:
+        return "unspecified"
+    return stage_of(s)
+
+
+_CORRECTION_RE = re.compile(r"更正为|修正为|更正|修正|corrected\s+to|correction|以此为准", re.I)
+_CORRECTION_INTRO_RE = re.compile(r"更正为|修正为|corrected\s+to", re.I)
+
+
+def _correction_pos(sentence):
+    """Position of the marker that introduces the governing value:
+    the 更正为/修正为/corrected-to marker when present (a trailing
+    以此为准 must not hide the values before it)."""
+    intro = list(_CORRECTION_INTRO_RE.finditer(sentence or ""))
+    if intro:
+        return intro[-1].start()
+    generic = list(_CORRECTION_RE.finditer(sentence or ""))
+    return generic[0].start() if generic else None
+
+
+def _correction_value(sentence, values):
+    """Governing value of a correction passage: the value stated after
+    the correction marker (由5.0更正为6.0 governs 6.0, never 5.0)."""
+    if not values:
+        return None
+    pos = _correction_pos(sentence)
+    if pos is None:
+        return values[0]["value"]
+    after = [v for v in values if v["start"] >= pos]
+    if after:
+        return after[0]["value"]
+    return values[-1]["value"]
+
+
+def _parse_range(v):
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)", str(v or ""))
+    return (float(m.group(1)), float(m.group(2))) if m else None
+
+
+def _values_compatible(kind, v1, v2):
+    """Two values that do not contradict each other: equal numbers, a
+    point inside a range, overlapping ranges, a p-value under its
+    bound, a year inside its full date."""
+    a, b = str(v1), str(v2)
+    if a == b:
+        return True
+    ra, rb = _parse_range(a), _parse_range(b)
+    def _f(x):
+        try:
+            return float(str(x).lstrip("<"))
+        except Exception:
+            return None
+    fa, fb = _f(a), _f(b)
+    if fa is not None and fb is not None and fa == fb and not a.startswith("<") and not b.startswith("<"):
+        return True
+    if ra and fb is not None and not b.startswith("<") and ra[0] <= fb <= ra[1]:
+        return True
+    if rb and fa is not None and not a.startswith("<") and rb[0] <= fa <= rb[1]:
+        return True
+    if ra and rb and ra[0] <= rb[1] and rb[0] <= ra[1]:
+        return True
+    if kind == "p_value":
+        if a.startswith("<") and b.startswith("<"):
+            return True
+        if a.startswith("<") and fb is not None and fa is not None and fb < fa:
+            return True
+        if b.startswith("<") and fa is not None and fb is not None and fa < fb:
+            return True
+    if kind == "date":
+        if a.startswith(b) or b.startswith(a):
+            return True
+    return False
 
 
 def _relation_present(sentence):
@@ -456,7 +701,7 @@ def _route_candidates(sentences, prop, ledger):
         if extract_values(s["text"], prop["kind"], concepts):
             anchor = 1
         score = len(matched) * 2 + tri_score + anchor + (1 if heading_matched and len(s["text"]) <= 30 else 0)
-        if matched or tri_score >= 0.25 or (heading_matched and anchor):
+        if matched or tri_score >= 0.25 or (heading_matched and anchor) or (anchor and tri_score >= 0.15):
             scored[id(s)] = (score, s, matched, forms, heading_matched)
     return sorted(scored.values(), key=lambda x: -x[0])
 
@@ -477,17 +722,29 @@ def _edge_for(prop, sent_entry, matched, heading_matched):
         if asked_fam and fam and fam != asked_fam and prop["kind"] in ("numeric", "general", "comparison", "list"):
             continue
         compatible.append(v)
-    # order values by distance to matched concept forms
-    if compatible and matched:
-        def dist(v):
+    # order values: correction-governed value first, then stage-compatible
+    # values, then by distance to matched concept forms
+    prop_stage = None
+    if re.search(r"实际|实测|执行|actual|measured|performed", prop["text"], re.I):
+        prop_stage = "actual"
+    elif re.search(r"计划|规定|阈值|限值|planned|specified|threshold", prop["text"], re.I):
+        prop_stage = "planned"
+    if compatible:
+        corr_end = _correction_pos(text)
+
+        def _rank(v):
+            corr_rank = 0 if (corr_end is not None and v["start"] >= corr_end) else 1
+            vstage = _stage_for_value(text, v["start"])
+            stage_rank = 0 if (prop_stage is None or vstage in (prop_stage, "unspecified")) else 1
             best = 10 ** 9
             for c in concepts:
                 for f in c["forms"]:
                     idx = text.lower().find(f.lower())
                     if idx >= 0:
                         best = min(best, abs(idx - v["start"]))
-            return best
-        compatible.sort(key=dist)
+            return (corr_rank, stage_rank, best)
+
+        compatible.sort(key=_rank)
     pol = polarity(text, compatible, concepts) if compatible else "affirmed"
     # relation: explicit cue, or a value sitting next to a matched concept
     # form (实际采集样本97份 binds by adjacency even without a copula)
@@ -501,12 +758,7 @@ def _edge_for(prop, sent_entry, matched, heading_matched):
                     idx = text.lower().find(f.lower())
                     if idx >= 0 and abs(idx - v["start"]) <= 14:
                         relation = True
-    stage = stage_of(text)
-    prop_stage = None
-    if re.search(r"实际|实测|执行|actual|measured|performed", prop["text"], re.I):
-        prop_stage = "actual"
-    elif re.search(r"计划|规定|阈值|限值|planned|specified|threshold", prop["text"], re.I):
-        prop_stage = "planned"
+    stage = _stage_for_value(text, compatible[0]["start"]) if compatible else stage_of(text)
     stage_ok = prop_stage is None or stage in (prop_stage, "unspecified")
     edge = {
         "doc_id": sent_entry["doc_id"], "anchor": sent_entry["anchor"],
@@ -546,8 +798,12 @@ def _edge_for(prop, sent_entry, matched, heading_matched):
 
 def _backward_contradictions(prop, support_edges, sentences):
     """For each supported value, search the corpus for same-qualifier
-    sentences carrying a different value (independent sources only)."""
+    sentences carrying a different value (independent sources only).
+    List propositions expect many values and are never contradicted
+    by another list item."""
     contradictions = []
+    if prop["kind"] == "list":
+        return contradictions
     concepts = prop["concepts"]
     for sup in support_edges:
         if not sup["values"]:
@@ -562,7 +818,7 @@ def _backward_contradictions(prop, support_edges, sentences):
             if doc.get("duplicate_of"):
                 continue
             # superseded versions are history, not live contradictions
-            if doc.get("version") is not None and doc.get("superseded") and not doc.get("is_searchable_latest"):
+            if doc.get("superseded") and not doc.get("is_searchable_latest"):
                 continue
             vals = extract_values(s["text"], prop["kind"], concepts)
             if not vals:
@@ -592,13 +848,13 @@ def _backward_contradictions(prop, support_edges, sentences):
                    ("孵育" in cand_mods or "培养" in cand_mods or "incubation" in cand_mods):
                     continue
             for v in vals:
-                if v["value"] != sup_val and unit_family(v["unit"]) == sup_fam:
+                if not _values_compatible(prop["kind"], v["value"], sup_val) and unit_family(v["unit"]) == sup_fam:
                     if polarity(s["text"], [v], concepts) == "negated":
                         continue
                     contradictions.append({
                         "type": "CONTRADICTS", "doc_id": s["doc_id"], "anchor": s["anchor"],
                         "locator": s["locator"], "sentence": s["text"],
-                        "values": [v], "stage": stage_of(s["text"]),
+                        "values": [v], "stage": _stage_for_value(s["text"], v["start"]),
                         "version": doc.get("version"),
                         "why": "backward search: same quantity qualifier carries value %s, supported value is %s" % (v["value"], sup_val),
                         "against_value": sup_val,
@@ -623,8 +879,9 @@ def _adjudicate(prop, supports, contradictions, ledger):
     for e in all_edges:
         if any(mk in e["sentence"] or mk in e["sentence"].lower() for mk in CORRECTION_MARKERS):
             if e["values"]:
-                return ({"warrant": "explicit correction/supersession passage", "governing_value": e["values"][0]["value"],
-                         "citation_anchor": e["anchor"]}, e["values"][0]["value"])
+                gov = _correction_value(e["sentence"], e["values"])
+                return ({"warrant": "explicit correction/supersession passage", "governing_value": gov,
+                         "citation_anchor": e["anchor"]}, gov)
     # stage contrast: planned vs actual are presented, not a true conflict
     stages = {e["stage"] for e in all_edges if e["values"]}
     values = {e["values"][0]["value"] for e in all_edges if e["values"]}
@@ -657,10 +914,10 @@ def answer_question(qid, question, ledger, all_sentences=None):
     for prop in props:
         candidates = _route_candidates(sentences, prop, ledger)
         edges = []
-        for score, s, matched, forms, heading_matched in candidates[:40]:
+        for score, s, matched, forms, heading_matched in candidates[:200]:
             doc = s["doc"]
             # version policy: latest-only unless history question (R3 labels history)
-            if not history_q and doc.get("version") is not None and doc.get("superseded") and not doc.get("is_searchable_latest"):
+            if not history_q and doc.get("superseded") and not doc.get("is_searchable_latest"):
                 continue
             edges.append(_edge_for(prop, s, matched, heading_matched))
         supports = [e for e in edges if e["type"] == "SUPPORTS"]
@@ -680,6 +937,19 @@ def answer_question(qid, question, ledger, all_sentences=None):
         else:
             status = "absent"
         answer_value = governing or (supports[0]["values"][0]["value"] if supports and supports[0]["values"] else None)
+        if supports and prop["kind"] == "list":
+            seen_vals = []
+            for e in supports:
+                for v in e["values"]:
+                    if v["value"] not in seen_vals:
+                        seen_vals.append(v["value"])
+            if seen_vals:
+                answer_value = "、".join(seen_vals)
+        elif not governing and supports and prop["kind"] == "date":
+            # most specific date wins (full date over its year)
+            all_vals = [v["value"] for e in supports for v in e["values"]]
+            if all_vals:
+                answer_value = max(all_vals, key=len)
         prop_results.append({
             "proposition_id": prop["proposition_id"], "text": prop["text"], "kind": prop["kind"],
             "status": status, "answer_value": answer_value,
@@ -730,6 +1000,10 @@ def find_conflicts(ledger):
         values = {i["value"] for i in items}
         docs = {i["doc_id"] for i in items}
         if len(values) >= 2 and len(docs) >= 2:
+            vals = sorted(values)
+            if all(_values_compatible("numeric", vals[i], vals[j])
+                   for i in range(len(vals)) for j in range(i + 1, len(vals))):
+                continue
             stages = {i["stage"] for i in items}
             kind = "stage_contrast" if stages == {"planned", "actual"} else "value_conflict"
             conflicts.append({"family": fam, "qualifier": qual, "kind": kind,

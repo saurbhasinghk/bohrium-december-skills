@@ -35,36 +35,75 @@ import re
 import zlib
 from collections import Counter
 
-YEAR_RE = re.compile(r"\b(19\d{2}|20\d{2})\b")
+YEAR_RE = re.compile(r"(?<!\d)(19\d{2}|20\d{2})(?!\d)")
 DOI_RE = re.compile(r"10\.\d{4,9}/[^\s\"'<>]+", re.I)
 REFS_HEADING_RE = re.compile(
     r"^\s*(?:\d+\.?\s*)?(references|bibliography|参考文献)\s*$", re.I | re.M)
 COPYRIGHT_RE = re.compile(
     r"(?:©|copyright|\(c\))\s*(19\d{2}|20\d{2})", re.I)
+# Publication cues only. "Received" is a submission date, never the
+# publication year, so it is handled as an exclusion below. The gap
+# between cue and year may contain a day-of-month ("Published 3 June
+# 2021"), so it must tolerate digits but stop at sentence end.
 PUBLISHED_RE = re.compile(
-    r"(?:published|accepted|received|available online|first published)"
-    r"[^0-9]{0,40}(19\d{2}|20\d{2})", re.I)
-CITATION_CTX_RE = re.compile(
-    r"(?:et al\.?|\(\s*[A-Z][A-Za-z\-]+(?:\s*(?:&|and)\s*[A-Z][A-Za-z\-]+)?"
-    r"\s*,?\s*)(19\d{2}|20\d{2})")
+    r"(?:published|accepted|available online|first published"
+    r"|publication date|发表于|发表日期|发表时间|出版日期|刊发)"
+    r"[^.\n]{0,60}?(19\d{2}|20\d{2})", re.I)
+RECEIVED_RE = re.compile(
+    r"(?:received|submitted|投稿|收稿)[^.\n]{0,60}?(19\d{2}|20\d{2})", re.I)
+CITATION_CTX_RES = (
+    re.compile(r"(?:et al\.?|\(\s*[A-Z][A-Za-z\-]+"
+               r"(?:\s*(?:&|and)\s*[A-Z][A-Za-z\-]+)?\s*,?\s*)"
+               r"(19\d{2}|20\d{2})"),
+    # narrative citation: "Smith (2015) showed ..." / "Smith et al. (2015)"
+    re.compile(r"[A-Z][A-Za-z\-]+(?:\s+et al\.?)?\s*\(\s*(19\d{2}|20\d{2})\s*\)"),
+    # Chinese narrative citation: "张三等（2015）" / "张三 (2015)"
+    re.compile(r"[\u4e00-\u9fff]{2,4}等?\s*[\(（]\s*(19\d{2}|20\d{2})\s*[\)）]"),
+)
 
 _FIELD_ALIASES = {
     "id": "id", "record_id": "id", "uid": "id", "key": "id",
-    "title": "title", "题名": "title", "标题": "title",
+    "title": "title", "article_title": "title", "paper_title": "title",
+    "题名": "title", "标题": "title", "论文标题": "title",
+    "文献标题": "title", "篇名": "title",
     "year": "year", "publication_year": "year", "pub_year": "year",
+    "published_year": "year", "year_published": "year",
+    "publication_date": "year", "published_date": "year",
+    "pub_date": "year", "date_published": "year",
     "年份": "year", "出版年": "year", "date": "year",
+    "发表时间": "year", "发表日期": "year", "出版日期": "year",
+    "发表年": "year", "刊发年份": "year", "出版时间": "year",
     "authors": "authors", "author": "authors", "作者": "authors",
     "venue": "venue", "journal": "venue", "source": "venue",
-    "期刊": "venue", "会议": "venue",
+    "source_title": "venue", "journal_title": "venue",
+    "conference": "venue", "booktitle": "venue",
+    "期刊": "venue", "会议": "venue", "来源": "venue",
+    "文献来源": "venue", "期刊名": "venue", "刊名": "venue",
+    "会议名": "venue", "出版物": "venue",
     "citations": "citations", "citation_count": "citations",
-    "cited_by": "citations", "被引": "citations", "被引次数": "citations",
+    "cited_by": "citations", "cited_by_count": "citations",
+    "times_cited": "citations", "times_cited_all_databases": "citations",
+    "被引": "citations", "被引次数": "citations",
+    "引用次数": "citations", "被引频次": "citations",
     "terms": "terms", "keywords": "terms", "topics": "terms",
-    "关键词": "terms", "主题词": "terms",
+    "author_keywords": "terms", "author_keyword": "terms",
+    "keywords_plus": "terms", "keyword": "terms",
+    "关键词": "terms", "主题词": "terms", "作者关键词": "terms",
     "abstract": "abstract", "text": "abstract", "full_text": "abstract",
+    "fulltext": "abstract", "abstract_text": "abstract",
     "body": "abstract", "摘要": "abstract",
     "doi": "doi",
     "date_type": "date_type", "year_type": "date_type",
 }
+
+
+def _norm_field_key(k):
+    """Normalize an export header for alias lookup: drop BOM, lower,
+    and fold spaces/hyphens to underscores ("Source title" ->
+    "source_title", "Cited by" -> "cited_by")."""
+    s = str(k).replace("\ufeff", "").strip().lower()
+    s = re.sub(r"[\s\-]+", "_", s)
+    return re.sub(r"_+", "_", s).strip("_")
 
 
 def tokenize(text):
@@ -83,14 +122,33 @@ def tokenize(text):
     return out
 
 
+def _cjk_chars(s):
+    return "".join(ch for ch in str(s or "") if "\u4e00" <= ch <= "\u9fff")
+
+
 def term_in_text(term, text):
     """Token-boundary term match. Multi-word terms match as a token
     sequence; single tokens must equal a whole token. This is the
     substring-trap guard: term_in_text('ion', 'function') is False,
     term_in_text('cell', 'cellular') is False, while
     term_in_text('solid electrolyte', 'a solid electrolyte layer')
-    is True. CJK terms match on bigram-sequence containment.
+    is True. CJK terms match when the term's CJK string occurs inside
+    a CJK run of the text (so '电解质' matches '卤化物电解质的...'),
+    falling back to all-bigrams-present for punctuation-split text.
     """
+    term_cjk = _cjk_chars(term)
+    term_ascii = re.findall(r"[a-z0-9]", str(term or "").lower())
+    if term_cjk and not term_ascii:
+        if len(term_cjk) == 1:
+            return term_cjk in _cjk_chars(text)
+        for run in re.findall(r"[\u4e00-\u9fff]+", str(text or "")):
+            if term_cjk in run:
+                return True
+        text_bigrams = set()
+        for run in re.findall(r"[\u4e00-\u9fff]+", str(text or "")):
+            text_bigrams.update(run[i:i + 2] for i in range(len(run) - 1))
+        term_bigrams = [term_cjk[i:i + 2] for i in range(len(term_cjk) - 1)]
+        return all(b in text_bigrams for b in term_bigrams)
     t_tokens = tokenize(term)
     if not t_tokens:
         return False
@@ -102,9 +160,6 @@ def term_in_text(term, text):
     for i in range(len(text_tokens) - n + 1):
         if text_tokens[i:i + n] == t_tokens:
             return True
-    # CJK fallback: all bigrams present
-    if all("\u4e00" <= t[0] <= "\u9fff" for t in t_tokens if t):
-        return all(t in set(text_tokens) for t in t_tokens)
     return False
 
 
@@ -194,7 +249,16 @@ def pdf_text(path):
         try:
             decoded = zlib.decompress(blob)
         except zlib.error:
-            continue
+            try:
+                decoded = zlib.decompress(blob, -15)
+            except zlib.error:
+                # Uncompressed content stream: parse the raw bytes
+                # when they actually carry text-showing operators.
+                # (Silently skipping these loses whole papers.)
+                if b"Tj" in blob or b"TJ" in blob:
+                    decoded = blob
+                else:
+                    continue
         s = decoded.decode("latin-1", errors="replace")
         # TJ arrays: [ (a) 10 <hex> (b) ] TJ
         for arr in re.finditer(r"\[(.*?)\]\s*TJ", s, re.S):
@@ -242,13 +306,22 @@ def extract_year(text, explicit=None):
     if m:
         return int(m.group(1)), "published_line"
     cited = set()
-    for cm in CITATION_CTX_RE.finditer(front):
+    for rx in CITATION_CTX_RES:
+        for cm in rx.finditer(front):
+            cited.add(cm.group(1))
+    # A "Received/Submitted" year is a submission date, not the
+    # publication year; exclude it from the generic zones as well.
+    for cm in RECEIVED_RE.finditer(front):
         cited.add(cm.group(1))
+    doi_spans = [(dm.start(), dm.end()) for dm in DOI_RE.finditer(front)]
     for zone, basis in ((front[:600], "title_block"),
                         (front[:1500], "front_matter")):
         for ym in YEAR_RE.finditer(zone):
-            if ym.group(1) not in cited:
-                return int(ym.group(1)), basis
+            if ym.group(1) in cited:
+                continue
+            if any(a <= ym.start() < b for a, b in doi_spans):
+                continue
+            return int(ym.group(1)), basis
     return None, "no_year_found"
 
 
@@ -287,7 +360,7 @@ def normalize_record(raw, source_file, locator):
         return rec
     mapped = {}
     for k, v in raw.items():
-        canon = _FIELD_ALIASES.get(str(k).strip().lower()) or \
+        canon = _FIELD_ALIASES.get(_norm_field_key(k)) or \
             _FIELD_ALIASES.get(str(k).strip())
         if canon and canon not in mapped:
             mapped[canon] = v
@@ -317,43 +390,153 @@ def normalize_record(raw, source_file, locator):
     return rec
 
 
+_MINE_STOPWORDS = set(
+    "the a an and or of to in for on with by from at as is are was were "
+    "be been being using used use via under over into per based study "
+    "studies analysis results result research paper work novel new "
+    "towards toward between within during through after before "
+    "copyright authors author journal volume issue pages proceedings "
+    "conference issn doi abstract keywords introduction conclusion "
+    "references et al figure table section university department "
+    "received accepted published online available".split())
+
+_CJK_STOP_SUBSTRINGS = (
+    "本文", "研究", "分析", "进行", "通过", "基于", "利用", "采用",
+    "提出", "结果", "表明", "显示", "的", "了", "是", "与", "及",
+    "对", "为", "在", "中", "上", "下", "个", "这", "那", "其",
+    "之", "也", "都", "而", "但", "或", "研", "究")
+
+
+def _suffix_prefix_overlap(a, b):
+    """Longest overlap where a suffix of a equals a prefix of b."""
+    best = 0
+    for ov in range(1, min(len(a), len(b)) + 1):
+        if a[-ov:] == b[:ov]:
+            best = ov
+    return best
+
+
 def mine_terms(records, max_terms=40):
-    """Mine candidate terms for records lacking them: title/abstract
-    n-grams (1-3 tokens) with document frequency >=2, plus CJK
-    bigrams. Marks term_source=mined. Token-boundary safe."""
-    df = Counter()
+    """Mine candidate terms for records lacking them.
+
+    Three candidate families, each with document frequency >=2:
+    (a) 2-3 token phrases with no stopword token (stopword-bearing
+    grams like "stability under" fragment topics and are dropped);
+    (b) single tokens (len>=3, non-stopword) so one-word topics
+    ("perovskite") are tracked instead of fragmenting into phrases;
+    (c) CJK substrings of length 3-5 merged by suffix/prefix
+    overlap into full topic phrases (卤化物固态 + 固态电解质 ->
+    卤化物固态电解质), with generic academic substrings filtered.
+    Marks term_source=mined_title_text. Token-boundary safe."""
+    phrase_df = Counter()
+    unigram_df = Counter()
+    cjk_df = Counter()
     per_rec = {}
     for rec in records:
-        toks = tokenize(rec["title"] + " " + rec["abstract"])
-        grams = set()
+        text = rec["title"] + " " + rec["abstract"]
+        toks = tokenize(text)
+        phrases = set()
         for n in (2, 3):
             for i in range(len(toks) - n + 1):
-                g = " ".join(toks[i:i + n])
-                if all(len(t) >= 3 for t in toks[i:i + n]):
-                    grams.add(g)
-        per_rec[rec["_idx"]] = grams
-        df.update(sorted(grams))
-    ranked = sorted(df.items(), key=lambda kv: (-kv[1], kv[0]))
-    kept = [g for g, c in ranked[:max_terms] if c >= 2]
+                window = toks[i:i + n]
+                if all(len(t) >= 3 and t not in _MINE_STOPWORDS
+                       and not t.isdigit()
+                       and not ("\u4e00" <= t[0] <= "\u9fff")
+                       for t in window):
+                    phrases.add(" ".join(window))
+        unigrams = set(t for t in toks
+                       if len(t) >= 3 and t not in _MINE_STOPWORDS
+                       and not t.isdigit()
+                       and not ("\u4e00" <= t[0] <= "\u9fff"))
+        runs = re.findall(r"[\u4e00-\u9fff]+", text)
+        cjk = set()
+        for run in runs:
+            for ln in (3, 4, 5):
+                for i in range(len(run) - ln + 1):
+                    cand = run[i:i + ln]
+                    if any(s in cand for s in _CJK_STOP_SUBSTRINGS):
+                        continue
+                    cjk.add(cand)
+        per_rec[rec["_idx"]] = (phrases, unigrams, runs)
+        phrase_df.update(sorted(phrases))
+        unigram_df.update(sorted(unigrams))
+        cjk_df.update(sorted(cjk))
+    kept_phrases = [g for g, c in sorted(phrase_df.items(),
+                                         key=lambda kv: (-kv[1], kv[0]))
+                    [:max_terms] if c >= 2]
+    kept_unigrams = [g for g, c in sorted(unigram_df.items(),
+                                          key=lambda kv: (-kv[1], kv[0]))
+                     [:20] if c >= 2]
+    kept_cjk = []
+    for g, c in sorted(cjk_df.items(), key=lambda kv: (-kv[1], -len(kv[0]), kv[0])):
+        if c < 2:
+            continue
+        if any(g in k for k in kept_cjk):
+            continue
+        merged = False
+        for idx_k, k in enumerate(kept_cjk):
+            ov = _suffix_prefix_overlap(k, g)
+            if ov >= 2:
+                kept_cjk[idx_k] = k + g[ov:]
+                merged = True
+                break
+            ov = _suffix_prefix_overlap(g, k)
+            if ov >= 2:
+                kept_cjk[idx_k] = g + k[ov:]
+                merged = True
+                break
+        if not merged and len(kept_cjk) < 20:
+            kept_cjk.append(g)
+    kept = set(kept_phrases) | set(kept_unigrams)
     for rec in records:
         if rec["term_source"] == "to_mine":
-            rec["terms"] = sorted(g for g in per_rec[rec["_idx"]] if g in kept)
+            phrases, unigrams, runs = per_rec[rec["_idx"]]
+            terms = (phrases | unigrams) & kept
+            for t in kept_cjk:
+                if any(t in run for run in runs):
+                    terms.add(t)
+            rec["terms"] = sorted(terms)
             rec["term_source"] = "mined_title_text" if rec["terms"] else "none_found"
+
+
+def _looks_like_record(obj):
+    if not isinstance(obj, dict):
+        return False
+    keys = {_norm_field_key(k) for k in obj.keys()}
+    return bool(keys & {"title", "article_title", "paper_title",
+                        "题名", "标题", "论文标题", "篇名"})
+
+
+def _find_record_list(obj, depth=0):
+    """First list of record-like dicts under known keys, then any
+    nested list of dicts (depth<=3). Returns list or None."""
+    if isinstance(obj, list):
+        return obj if obj and all(isinstance(x, dict) for x in obj) else None
+    if isinstance(obj, dict) and depth <= 3:
+        for key in ("records", "papers", "items", "results", "data",
+                    "works", "entries", "documents"):
+            if isinstance(obj.get(key), list):
+                return obj[key]
+        for v in obj.values():
+            r = _find_record_list(v, depth + 1)
+            if r is not None:
+                return r
+    return None
 
 
 def _mine_json_text(text, fname):
     records = []
     try:
-        data = json.loads(text)
+        data = json.loads(str(text).lstrip("\ufeff"))
     except json.JSONDecodeError:
         return records, "json_parse_failed"
+    if isinstance(data, dict) and _looks_like_record(data):
+        return [normalize_record(data, fname, "json_single")], "ok"
     if isinstance(data, dict):
-        for key in ("records", "papers", "items", "results", "data"):
-            if isinstance(data.get(key), list):
-                data = data[key]
-                break
-        else:
+        found = _find_record_list(data)
+        if found is None:
             return records, "json_no_record_list"
+        data = found
     if not isinstance(data, list):
         return records, "json_not_a_list"
     for i, item in enumerate(data):
@@ -363,6 +546,7 @@ def _mine_json_text(text, fname):
 
 def _mine_jsonl_text(text, fname):
     records = []
+    bad = 0
     for i, line in enumerate(text.splitlines()):
         line = line.strip()
         if not line:
@@ -370,13 +554,27 @@ def _mine_jsonl_text(text, fname):
         try:
             item = json.loads(line)
         except json.JSONDecodeError:
+            # A malformed line is still a mined unit: it receives a
+            # rejected_with_reason disposition instead of vanishing.
+            bad += 1
+            rec = normalize_record({"title": line[:120]}, fname,
+                                   "line %d" % (i + 1))
+            rec["year"] = None
+            rec["year_basis"] = "jsonl_parse_failed"
+            records.append(rec)
             continue
         records.append(normalize_record(item, fname, "line %d" % (i + 1)))
-    return records, "ok" if records else "jsonl_empty"
+    if not records:
+        return records, "jsonl_empty"
+    return records, "ok" if not bad else "ok_with_%d_unparseable_lines" % bad
 
 
 def _mine_csv_text(text, fname, delim):
     records = []
+    if delim == ",":
+        header = text.splitlines()[0] if text.splitlines() else ""
+        if header.count(";") > header.count(","):
+            delim = ";"
     reader = csv.DictReader(io.StringIO(text), delimiter=delim)
     if not reader.fieldnames:
         return records, "csv_no_header"
@@ -536,10 +734,12 @@ def mine_inputs(input_dir, skip_names=("case.json", "task.md")):
                 else:
                     raw = open(path, "rb").read()
                     try:
-                        text = raw.decode("utf-8")
+                        # utf-8-sig strips an Excel BOM that would
+                        # otherwise poison the first header/JSON token
+                        text = raw.decode("utf-8-sig")
                         enc_note = "utf-8"
                     except UnicodeDecodeError:
-                        text = raw.decode("utf-8", errors="replace")
+                        text = raw.decode("utf-8-sig", errors="replace")
                         enc_note = "utf-8_with_replacements"
                     if ext == ".json":
                         recs, status = _mine_json_text(text, rel)
@@ -568,6 +768,16 @@ def mine_inputs(input_dir, skip_names=("case.json", "task.md")):
         rec["_idx"] = idx
         if not rec["id"]:
             rec["id"] = "M%03d" % (idx + 1)
+    # Record ids must be unique across files: two exports can both
+    # carry id "1" for different papers, which would collapse
+    # record_id references downstream. Disambiguate repeats.
+    seen_ids = {}
+    for rec in records:
+        if rec["id"] in seen_ids:
+            seen_ids[rec["id"]] += 1
+            rec["id"] = "%s#%d" % (rec["id"], seen_ids[rec["id"]])
+        else:
+            seen_ids[rec["id"]] = 1
     mine_terms(records)
     return records, inventory
 
@@ -579,6 +789,7 @@ def dedupe(records):
     input records exactly once (conservation)."""
     seen_doi = {}
     seen_title = {}
+    by_id = {}
     used = []
     dispositions = []
     for rec in records:
@@ -589,9 +800,39 @@ def dedupe(records):
         elif title_key and (title_key, rec["year"]) in seen_title:
             dup_of = seen_title[(title_key, rec["year"])]
         if dup_of:
+            # Merge, don't just drop: a duplicate from a richer
+            # export may carry the terms/venue/citations the kept
+            # copy lacks. Enrich the kept record in place.
+            kept = by_id[dup_of]
+            enriched = []
+            for t in rec["terms"]:
+                if t not in kept["terms"]:
+                    kept["terms"].append(t)
+                    enriched.append("terms")
+            if rec["authors"] and not kept["authors"]:
+                kept["authors"] = list(rec["authors"])
+                enriched.append("authors")
+            if rec["venue"] and not kept["venue"]:
+                kept["venue"] = rec["venue"]
+                enriched.append("venue")
+            if rec["citations"] > kept["citations"]:
+                kept["citations"] = rec["citations"]
+                enriched.append("citations")
+            if rec["abstract"] and not kept["abstract"]:
+                kept["abstract"] = rec["abstract"]
+                enriched.append("abstract")
+            if rec["doi"] and not kept["doi"]:
+                kept["doi"] = rec["doi"]
+                enriched.append("doi")
+            if "terms" in enriched and rec["term_source"] == "provided":
+                kept["term_source"] = "provided"
             dispositions.append({
                 "id": rec["id"], "disposition": "duplicate_merged",
-                "conclusion": "duplicate of %s; merged, counted once" % dup_of,
+                "conclusion": "duplicate of %s; merged, counted once%s"
+                              % (dup_of,
+                                 ("; merged fields: %s"
+                                  % ", ".join(sorted(set(enriched))))
+                                 if enriched else ""),
                 "source_file": rec["source_file"], "locator": rec["locator"]})
             continue
         if not rec["title"].strip():
@@ -611,6 +852,7 @@ def dedupe(records):
         if rec["doi"]:
             seen_doi[rec["doi"]] = rec["id"]
         seen_title[(title_key, rec["year"])] = rec["id"]
+        by_id[rec["id"]] = rec
         used.append(rec)
         dispositions.append({
             "id": rec["id"], "disposition": "used",

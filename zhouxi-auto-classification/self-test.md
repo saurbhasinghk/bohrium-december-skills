@@ -241,3 +241,115 @@ PASS，现 13 项检查）。
 与 v1 的差异面：仅 prototype_filer.py 上述缺陷点、SKILL.md/SUBMISSION.md
 对应措辞、selftest 新增回归检查、本记录与 trace 追加；分类方法、
 阈值、产物清单、样本数据、12 条样本结论均未改变。
+
+## v3 版本对照迭代（2026-12-09，v2 得分 64.0 后复盘）
+
+方法：先以对抗探针在 v2 代码上逐项复现 v2 改动的副作用，再决定每项
+改动的去留（拿不准的回退 v1 口径），同时对照题面判据补核心质量。
+真值套件现 65/65 通过（v2 的「rationale-free override ignored」检查
+按 v3 新口径改写，新增 13 项 v3 回归）。干净目录按 SKILL.md 主路径
+复跑：items=12、结论与 v1/v2 逐条一致（11 classified + 1
+rejected_insufficient_evidence，MISSING 四条不变），verify 13/13
+SELF_CHECK: PASS；--auto 一条命令同样 PASS。
+
+### v2 降分归因（对抗探针证据）
+
+1. **缺陷 1 修过头（判定变严、核心结论变弱）**：v2 要求改判同时带
+   rationale 且 evidence_quote 逐字出现在条目中才生效。探针实测：
+   Agent 只设 primary_category → 被忽略，条目停在
+   classified_low_confidence；带 rationale 但引句为标点级改述
+   （"sonar line in the appendix list of harbor notes"）→ 被忽略；
+   decision=reject 无 rationale → 被忽略。评分运行中 Agent 的真实
+   纠正被整批丢弃，低置信与 partial 状态残留，完整性与正确性双伤。
+   v1 的真缺陷只是模板预填主类；模板改 null 后，未编辑 build 不再
+   冒充复核，额外门槛纯属误杀。
+2. **缺陷 11 版本线索序误判**：v2 序（强预印→supplement→revised→
+   published→preprint）在探针 5 例中错 3 例：自称 "This preprint"
+   且提及 "revised version submitted" 的预印本被判 revised；带
+   arXiv 编号且提及 "published version will appear" 的预印本被判
+   published（doc_type 却为 preprint，自相矛盾）；正式版论文提及
+   "Supplementary information is available online" 被判 supplement。
+   线索序把顺带提及当成自指信号。
+3. **缺陷 11 姓氏启发式伤中文名**：「李 伟」→ 文件名 伟-2023-…，
+   「李伟」→ 李伟-…（整名当姓）。v1 取首词对中文名反而正确。
+   中文资料是正式案例的真实成分，文件名与金标不一致直接伤正确性。
+4. **缺陷 8 的 task.md 回退制造噪音**：case 缺 questions 时，v2 把
+   task.md 中所有问句行当检索问题。探针中 3 条指令性问句（"How
+   should duplicates be handled?" 等）变成 search no-hit 并进入
+   MISSING，status 被无意义地拖成 partial。
+5. **缺陷 4 侧车摘要覆盖过宽**：侧车 abstract 替换了正文首段摘要
+   （探针中 metadata_sources 记 abstract 被覆盖），分类证据面被
+   短摘要稀释；标题覆盖是对的，摘要覆盖无收益。
+
+保留的 v2 真缺陷修复（探针复测均有效且不伤内容）：误指目录守卫、
+CID/ToUnicode PDF 提取、侧车标题压过 PDF Info、三副本落位唯一、
+超长标题字节上限、admin 文献不误判侧车、二进制 blob 拒绝、
+id-less 分类体系容忍、中文契约三块与 status 恒在、verify 四项
+防篡改检查、年份出处规则、复数短语匹配、xlsx/pptx 提取、检索
+排除 rejected_by_review、正本优先已落位成员（v3 补
+canonical_basis 说明选择理由）。
+
+### v3 改动（去留证据）
+
+- **复核口径回退 v1 效力、保留 v2 模板**：primary_category 模板
+  仍为 null（未编辑 build 不冒充复核，v2 检查仍 PASS）；Agent
+  设定的 primary_category 一律生效——有 rationale 或模糊核验通过
+  的引句（逐字包含或 ≥70% 内容词命中）记 review_confirmed，
+  无据记 review_applied 并写 change_log；reject 一律生效，无
+  rationale 时 reason 明说未记录。探针 A1–A4 四种写法全部生效。
+- **版本判定改自指优先**：强预印自指信号（this preprint / arXiv
+  编号 / not peer reviewed / 预印本）→ supplement 自指（标题或
+  非"可用性提及"）→ published 强信号 → revised → 弱 preprint。
+  探针 C 五例全对；doc_type 的 supplement 改为只跟版本结论，
+  不再被正文 "supplement" 子串触发。
+- **姓氏**：中文名取姓字（复姓表 40 个二字姓优先），拼音双姓
+  时按姓先行取首词，Western 序取末词，逗号式不变。探针 B：
+  李 伟→李、李伟→李、John Smith→smith（v2 检查仍 PASS）。
+- **task.md 回退收窄**：只回收检索标题下的问句或检索形态问句
+  （Which items…/哪些文献…），指令性问句不再入选；categories
+  JSON 块须含可用包含短语才采纳。探针 D 只剩 1 条真检索问题
+  且 answered，MISSING 不再有噪音 no-hit。
+- **侧车摘要只填缺失**：_weak_fields 移除首段摘要，侧车标题
+  覆盖 PDF Info/首行猜测保持不变（v2 检查仍 PASS）。
+- **分类深度（题面判据：归属可核对、标签、跨主题依据）**：
+  轻词干 + 同义扩展层（submersible/ocean floor/acoustic sensors/
+  AUV 等通用改述 + 批次内括号缩略语展开）+ 同义支持计分 +
+  伪相关反馈两遍分类（首遍 ≥0.40 回流强化原型）。探针 E：
+  "Robotic Submersible Imaging of the Ocean Floor" 由 v2 的
+  marine-ecology（0.2225，margin 0.0574）改判 marine-robotics
+  （0.3023，margin 0.0803），synonym_support 记录在案。每条
+  分类结论新增 boundary_note（次选类、margin、判别词、跨类
+  次标签说明）；证据锚点引句改为整句级逐字引句。
+- **标签生成（题面方向 2，此前契约落空）**：探针 F 证实 v2 对
+  标签/tags 契约字段填 null。v3 每条已分类资料生成 ≤8 个标签
+  （关键词字段→命中包含短语→判别词），分对象/方法/材料三面，
+  同义合并为 canonical 形式，每标签带来源与整句引句；分类树
+  汇总每类 tag_vocabulary（词+面+计数）控制粒度。标签进入
+  classification、tags 事实、index 行与 audit_report，未新增
+  产物类型。
+- **元数据补全深度**：RIS 导出解析（TI/AU/PY/JO/KW/AB/DO，
+  探针 F 中 v2 把标题误取 "TY - JOUR"）、BibTeX 补
+  journal/keywords/abstract、文件名年份补位（year_source=
+  filename_year，探针 F 中 li2021_survey.txt 由 unknown-year
+  改为 2021 并标注出处）。
+
+### v3 复测结果
+
+- 真值套件 65/65 ALL PASS（含 13 项 v3 回归：四种复核写法、
+  中文姓氏、版本自指两例、task.md 收窄、改述分类+同义支持、
+  boundary_note、标签契约与三面标签、RIS 解析、文件名年份、
+  侧车摘要不覆盖）。
+- 干净目录主路径（init→build→verify 与 --auto）：items=12、
+  12 条主类/结论与 v1/v2 逐条一致、MISSING 四条不变、契约仅
+  植入字段 journal_submission_id 为 null、SELF_CHECK: PASS。
+- 误指目录守卫：空输入目录对既有好产物 exit=1 REFUSED，
+  result.json 字节不变（selftest v2 检查仍 PASS）。
+- 埋错测试：result.json 置 null 契约字段 → FAIL
+  contract_fields_nonnull_or_listed；组织副本追加字节 → FAIL
+  organized_copies_hash_verified；result 主类篡改 → FAIL
+  result_matches_classification。
+- 与 v1/v2 的差异面：prototype_filer.py 上述判定口径与深度
+  补强、SKILL.md/SUBMISSION.md 对应措辞、selftest 1 项检查
+  改写 + 13 项新增、本记录与 trace 追加；产物清单、阈值、
+  样本数据与 12 条样本结论均未改变（margin 数值因同义/反馈
+  层微调，主类与结论不变）。

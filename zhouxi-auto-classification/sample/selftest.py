@@ -141,13 +141,16 @@ run("build", "--case", str(ROOT / "sample/case.json"), "--work-dir", str(w_v2), 
 weak2 = {x["path"]: x for x in json.loads((o_v2 / "classification.json").read_text())["records"]}["weak.txt"]
 check("v2: untouched build does not auto-confirm (no rationale, no promotion)",
       weak2["classification"]["conclusion"] == "classified_low_confidence")
-# override without rationale is ignored; with rationale + real quote it applies
+# v3: an agent-set primary_category applies even without a rationale (the
+# template ships null, so a set value is deliberate); grounds upgrade the
+# confidence to review_confirmed, their absence is logged, not discarded.
 dec_v2 = json.loads((w_v2 / "decisions.json").read_text())
 dec_v2["items"] = [{"id": weak["id"], "primary_category": "marine-ecology", "rationale": "", "evidence_quote": ""}]
 (w_v2 / "decisions.json").write_text(json.dumps(dec_v2))
 run("build", "--case", str(ROOT / "sample/case.json"), "--work-dir", str(w_v2), "--output-dir", str(o_v2))
 weak3 = {x["path"]: x for x in json.loads((o_v2 / "classification.json").read_text())["records"]}["weak.txt"]
-check("v2: rationale-free override ignored", weak3["classification"]["primary"] == "marine-robotics")
+check("v3: rationale-free agent override applies as review_applied (not discarded)",
+      weak3["classification"]["primary"] == "marine-ecology" and weak3["classification"]["confidence"] == "review_applied")
 dec_v2["items"] = [{"id": weak["id"], "primary_category": "marine-robotics",
                     "rationale": "sonar appendix line plus harbor channel notes fit marine robotics survey",
                     "evidence_quote": "A single sonar line appears in an appendix list"}]
@@ -309,6 +312,103 @@ import importlib.util as _ilu
 _spec = _ilu.spec_from_file_location("pf_v2", SCRIPT); _pf = _ilu.module_from_spec(_spec); _spec.loader.exec_module(_pf)
 check("v2: phrase 'lithium-ion battery' matches 'lithium-ion batteries'",
       _pf.phrase_present("lithium-ion battery", _pf.norm("lithium-ion batteries are used")))
+
+# ---------------------------------------------------------------- v3 regressions
+# (1) paraphrased quote still grounds an override; reject without rationale applies
+dec_v3 = json.loads((w_v2 / "decisions.json").read_text())
+dec_v3["items"] = [{"id": weak["id"], "primary_category": "marine-ecology",
+                    "rationale": "harbor channel ecology notes, not vehicle robotics",
+                    "evidence_quote": "sonar line in the appendix list of harbor notes"}]
+(w_v2 / "decisions.json").write_text(json.dumps(dec_v3))
+run("build", "--case", str(ROOT / "sample/case.json"), "--work-dir", str(w_v2), "--output-dir", str(o_v2))
+weak_v3 = {x["path"]: x for x in json.loads((o_v2 / "classification.json").read_text())["records"]}["weak.txt"]
+check("v3: paraphrased-quote override applies as review_confirmed",
+      weak_v3["classification"]["primary"] == "marine-ecology" and weak_v3["classification"]["confidence"] == "review_confirmed")
+dec_v3["items"] = [{"id": weak["id"], "decision": "reject"}]
+(w_v2 / "decisions.json").write_text(json.dumps(dec_v3))
+run("build", "--case", str(ROOT / "sample/case.json"), "--work-dir", str(w_v2), "--output-dir", str(o_v2))
+weak_v3b = {x["path"]: x for x in json.loads((o_v2 / "classification.json").read_text())["records"]}["weak.txt"]
+check("v3: rationale-free reject applies as rejected_by_review",
+      weak_v3b["classification"]["conclusion"] == "rejected_by_review")
+
+# (2) CJK surnames: spaced and unspaced Chinese names take the family character
+inp_cn = tmp / "v3cn"; inp_cn.mkdir()
+(inp_cn / "cn1.txt").write_text("标题：深海声呐测绘方法研究\n作者：李 伟\n年份：2023\n关键词：声呐；海底\n摘要：自主水下航行器利用侧扫声呐测绘海底地形。sonar seabed autonomous underwater vehicle bathymetry survey.\n")
+(inp_cn / "cn2.txt").write_text("Title: Sonar Survey of Harbor Channels\nAuthors: 李伟\nYear: 2023\nKeywords: sonar; seabed\nAbstract: Autonomous underwater vehicle sonar mapping of seabed terrain and bathymetry survey.\n")
+run("init", "--case", str(ROOT / "sample/case.json"), "--input-dir", str(inp_cn), "--work-dir", str(tmp / "v3cn_work"), "--output-dir", str(tmp / "v3cn_out"))
+recs_cn = {x["path"]: x for x in json.loads((tmp / "v3cn_out/classification.json").read_text())["records"]}
+check("v3: CJK surnames file under 李 (spaced 李 伟 and unspaced 李伟)",
+      recs_cn["cn1.txt"]["placement"]["filename"].startswith("李-2023-") and
+      recs_cn["cn2.txt"]["placement"]["filename"].startswith("李-2023-"))
+
+# (3) version self-vs-mention: preprint mentioning revision stays preprint;
+# published paper mentioning supplementary availability stays journal article
+inp_ver = tmp / "v3ver"; inp_ver.mkdir()
+(inp_ver / "pre.txt").write_text("Title: Sonar Mapping Study\nAuthors: Li Wei\nYear: 2022\nKeywords: sonar; seabed\nAbstract: This preprint reports sonar mapping results. A revised version has been submitted to a journal. Autonomous underwater vehicle sonar mapping of seabed terrain and bathymetry.\n")
+(inp_ver / "pub.txt").write_text("Title: Sonar Mapping Study Two\nAuthors: Li Wei\nYear: 2023\nKeywords: sonar; seabed\nAbstract: Autonomous underwater vehicle sonar mapping of seabed terrain. Supplementary information is available online with calibration tables.\n")
+run("init", "--case", str(ROOT / "sample/case.json"), "--input-dir", str(inp_ver), "--work-dir", str(tmp / "v3ver_work"), "--output-dir", str(tmp / "v3ver_out"))
+recs_ver = {x["path"]: x for x in json.loads((tmp / "v3ver_out/classification.json").read_text())["records"]}
+check("v3: preprint mentioning a revised version stays preprint",
+      recs_ver["pre.txt"]["version_kind"] == "preprint")
+check("v3: published paper mentioning supplementary availability stays journal-article",
+      recs_ver["pub.txt"]["doc_type"] == "journal-article" and recs_ver["pub.txt"]["version_kind"] != "supplement")
+
+# (4) task.md fallback recovers only library-search questions
+case_q = json.loads((ROOT / "sample/case.json").read_text()); case_q.pop("questions"); case_q["case_id"] = "v3-taskmd"
+inp_q2 = tmp / "v3q"; inp_q2.mkdir()
+(inp_q2 / "strong.txt").write_text(body_r)
+(inp_q2 / "case.json").write_text(json.dumps(case_q))
+(inp_q2 / "task.md").write_text("# Task\nOrganize the library. Which items discuss sonar mapping?\nHow should duplicates be handled?\nWhat does the grader check?\n", encoding="utf-8")
+run("init", "--case", str(inp_q2 / "case.json"), "--input-dir", str(inp_q2), "--work-dir", str(tmp / "v3q_work"), "--output-dir", str(tmp / "v3q_out"))
+sr_q = json.loads((tmp / "v3q_out/search_results.json").read_text())
+check("v3: task.md fallback keeps only the library-search question",
+      [s["question"] for s in sr_q] == ["Which items discuss sonar mapping?"] and sr_q[0]["status"] == "answered")
+
+# (5) paraphrase classification via synonym expansion
+inp_par = tmp / "v3par"; inp_par.mkdir()
+(inp_par / "seed.txt").write_text(body_r)
+(inp_par / "par.txt").write_text("Title: Robotic Submersible Imaging of the Ocean Floor\nAuthors: Li Wei\nYear: 2023\nAbstract: A robotic submersible imaged the ocean floor with acoustic sensors, charting bottom topography for navigation safety.\n")
+run("init", "--case", str(ROOT / "sample/case.json"), "--input-dir", str(inp_par), "--work-dir", str(tmp / "v3par_work"), "--output-dir", str(tmp / "v3par_out"))
+recs_par = {x["path"]: x for x in json.loads((tmp / "v3par_out/classification.json").read_text())["records"]}
+check("v3: paraphrased submersible paper classifies marine-robotics via synonym support",
+      recs_par["par.txt"]["classification"]["primary"] == "marine-robotics" and
+      any(s.get("synonym_support_phrases") for s in recs_par["par.txt"]["scores"]))
+check("v3: classified items carry a boundary_note naming the runner-up",
+      bool(recs_par["par.txt"]["classification"].get("boundary_note")))
+
+# (6) tags contract field filled with faceted, evidence-anchored tags
+case_t = json.loads((ROOT / "sample/case.json").read_text())
+case_t["output_contract"] = case_t["output_contract"] + ["标签", "tags"]; case_t["case_id"] = "v3-tags"
+ct = tmp / "case_t.json"; ct.write_text(json.dumps(case_t, ensure_ascii=False))
+run("init", "--case", str(ct), "--input-dir", str(ROOT / "sample/input"), "--work-dir", str(tmp / "v3t_work"), "--output-dir", str(tmp / "v3t_out"))
+res_t = json.loads((tmp / "v3t_out/result.json").read_text())
+cls_t = json.loads((tmp / "v3t_out/classification.json").read_text())
+check("v3: 标签/tags contract fields filled (not null)",
+      res_t["标签"] is not None and res_t["tags"] is not None and "标签" not in res_t["unfilled_contract_fields"])
+check("v3: every classified item carries <=8 faceted tags with quotes",
+      all(0 < len(r["tags"]) <= 8 and all(t["facet"] in ("object", "method", "material") and t["quote"] for t in r["tags"])
+          for r in cls_t["records"] if r["classification"]["conclusion"] == "classified"))
+
+# (7) RIS metadata + filename-year fallback
+inp_ris = tmp / "v3ris"; inp_ris.mkdir()
+(inp_ris / "paper.ris").write_text("TY  - JOUR\nTI  - Sonar Mapping of Seabed Terrain\nAU  - Li, Wei\nPY  - 2023\nJO  - Ocean Engineering\nKW  - sonar\nKW  - seabed\nAB  - Autonomous underwater vehicle sonar mapping of seabed terrain and bathymetry.\nDO  - 10.1000/sonar.9\nER  - \n")
+(inp_ris / "li2021_survey.txt").write_text("Harbor survey notes\nSide-scan sonar imaged the seabed channel and bathymetry was charted.\n")
+run("init", "--case", str(ROOT / "sample/case.json"), "--input-dir", str(inp_ris), "--work-dir", str(tmp / "v3ris_work"), "--output-dir", str(tmp / "v3ris_out"))
+recs_ris = {x["path"]: x for x in json.loads((tmp / "v3ris_out/classification.json").read_text())["records"]}
+check("v3: RIS export parses title/authors/venue/doi",
+      recs_ris["paper.ris"]["title"] == "Sonar Mapping of Seabed Terrain" and
+      recs_ris["paper.ris"]["authors"] == "Li, Wei" and recs_ris["paper.ris"]["doi"] == "10.1000/sonar.9")
+check("v3: filename year fills a missing year with named provenance",
+      recs_ris["li2021_survey.txt"]["year"] == 2021 and recs_ris["li2021_survey.txt"]["year_source"] == "filename_year")
+
+# (8) sidecar abstract no longer replaces extracted body abstract
+inp_sa = tmp / "v3sa"; inp_sa.mkdir()
+(inp_sa / "paper.txt").write_text("Sonar Mapping of Seabed Terrain\n\nAutonomous underwater vehicle sonar mapping of seabed terrain and bathymetry survey with acoustic beacons and inertial navigation fusion for marine survey coverage.\n")
+(inp_sa / "metadata.csv").write_text("filename,abstract\npaper.txt,Short note.\n")
+run("init", "--case", str(ROOT / "sample/case.json"), "--input-dir", str(inp_sa), "--work-dir", str(tmp / "v3sa_work"), "--output-dir", str(tmp / "v3sa_out"))
+rec_sa = json.loads((tmp / "v3sa_out/classification.json").read_text())["records"][0]
+check("v3: sidecar abstract does not override extracted abstract",
+      "abstract" not in rec_sa["metadata_sources"] and rec_sa["classification"]["primary"] == "marine-robotics")
 
 print(f"\n{ 'ALL PASS' if not fails else 'FAILURES: ' + ', '.join(fails) }")
 sys.exit(1 if fails else 0)

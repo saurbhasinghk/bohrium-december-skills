@@ -84,11 +84,19 @@ def split_sentences(text):
     return [p.strip() for p in parts if p and len(p.strip()) >= 4]
 
 
+def _norm_num(x):
+    """22.40 and 22.4 are the same number: format drift in an exported
+    quote must not lower its overlap with the source sentence."""
+    if "." in x:
+        x = x.rstrip("0").rstrip(".")
+    return x.lstrip("0") or "0" if x.isdigit() else x
+
+
 def tokenize(s):
     """EN word tokens + CJK bigrams (function-char filtered)."""
     s = (s or "").lower()
     toks = set(re.findall(r"[a-z][a-z0-9\-]{1,}", s))
-    toks |= set(re.findall(r"\d+(?:\.\d+)?", s))
+    toks |= {_norm_num(x) for x in re.findall(r"\d+(?:\.\d+)?", s)}
     cjk = re.findall(r"[\u4e00-\u9fff]", s)
     stop = set("的了是在和与及对为以被把从到中上个这那有也都就而但或")
     seq = [c for c in cjk]
@@ -575,6 +583,7 @@ PAGE_FIELDS = ["page", "pagenumber", "页码", "page number", "pagelabel"]
 KIND_FIELDS = ["kind", "type", "annotationtype", "类型"]
 DOC_FIELDS = ["doc", "document", "file", "title", "文献", "文件", "itemtitle"]
 COLOR_FIELDS = ["color", "颜色", "colour"]
+TAG_FIELDS = ["tag", "tags", "label", "labels", "标签", "分类"]
 
 
 def rows_to_annotations(rows, source_file):
@@ -595,9 +604,13 @@ def rows_to_annotations(rows, source_file):
         if kind not in ("highlight", "underline", "margin_note",
                          "handwriting", "comment", "clip", "bookmark"):
             kind = "highlight"
+        tag_raw = _field(row, TAG_FIELDS)
+        tags = [t.strip() for t in re.split(r"[,;/、，；|]", tag_raw or "")
+                if t.strip()]
         anns.append({"kind": kind, "quote": quote, "comment": comment,
                      "page": int(pm.group(0)) if pm else None,
                      "color": _field(row, COLOR_FIELDS) or None,
+                     "tags": tags,
                      "doc_hint": _field(row, DOC_FIELDS),
                      "source_file": source_file, "locator": ""})
     return anns
@@ -895,7 +908,14 @@ def _fill_metadata(doc, sidecar):
             meta["year"] = y
             provenance["year"] = "recovered from document text"
     if "authors" not in meta:
-        m = re.search(r"(?:作者|Authors?)\s*[:：]\s*([^\n。]{2,60})", text)
+        m = re.search(r"(?:作者|Authors?)\s*[:：]?\s*([^\n。，;；]{2,40})",
+                      text[:1200])
+        if not m:
+            m = re.search(r"\bby\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,3})",
+                          text[:600])
+        if not m:
+            m = re.search(r"([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\s+et al",
+                          text[:1200])
         if m:
             meta["authors"] = norm_ws(m.group(1))
             provenance["authors"] = "recovered from document text"
@@ -948,13 +968,37 @@ def resolve_doc(ann, documents):
             if d["source_file"] == hint:
                 return d, "doc_hint"
         hint_id = os.path.splitext(hint)[0].replace(os.sep, "__").replace("/", "__")
-        for d in documents:
-            if d["doc_id"] in (hint, hint_id):
-                return d, "doc_hint"
-        for d in documents:
-            if stem_key(d["source_file"]) == stem_key(hint) or \
-                    norm_ws(str(d["title"])).lower() == hint.lower():
-                return d, "doc_hint-stem"
+        exact = [d for d in documents if d["doc_id"] in (hint, hint_id)]
+        if exact:
+            quote = norm_ws(ann.get("quote") or "")
+            if quote and not any(quote in norm_ws(s)
+                                 for s in exact[0]["sentences"]):
+                # the hint names the work, but this quote lives in a
+                # sibling version: anchor there, not in the version
+                # that does not carry it
+                siblings = [d for d in documents
+                            if d not in exact and
+                            stem_key(d["source_file"]) == stem_key(hint)
+                            and any(quote in norm_ws(s)
+                                    for s in d["sentences"])]
+                if siblings:
+                    return siblings[0], "doc_hint-version"
+            return exact[0], "doc_hint"
+        stem_matches = [d for d in documents
+                        if stem_key(d["source_file"]) == stem_key(hint)
+                        or norm_ws(str(d["title"])).lower()
+                        == hint.lower()]
+        if stem_matches:
+            # a version-group hint must land on the version that
+            # actually carries the quote, not the first file listed
+            quote = norm_ws(ann.get("quote") or "")
+            def _rank(d):
+                verbatim = any(quote and quote in norm_ws(s)
+                               for s in d["sentences"])
+                best = max((overlap(quote, s) for s in d["sentences"]),
+                           default=0.0)
+                return (not verbatim, -best, d["source_file"])
+            return sorted(stem_matches, key=_rank)[0], "doc_hint-version"
     quote = ann.get("quote") or ann.get("comment") or ""
     scored = []
     for d in documents:
@@ -1004,6 +1048,15 @@ def _eval_candidate(quote, sent):
     conflict = q_dir in ("positive", "negative") and \
         s_dir in ("positive", "negative") and q_dir != s_dir
     return trap, conflict, q_dir, s_dir
+
+
+def _assertion_sig(sent):
+    """What a sentence materially asserts: direction + numbers. Two
+    occurrences with the same signature make the same claim even when
+    their surrounding wording differs."""
+    nums = frozenset(_norm_num(x)
+                     for x in re.findall(r"\d+(?:\.\d+)?", sent or ""))
+    return direction_of(sent), nums
 
 
 def anchor_annotation(ann, doc):
@@ -1058,17 +1111,27 @@ def anchor_annotation(ann, doc):
                     else hint_page
                 distinct_pages = {e["page"] for e in clean}
                 distinct_sents = {norm_ws(e["sent"]) for e in clean}
+                sigs = {_assertion_sig(e["sent"]) for e in clean}
+                pages_disp = sorted(pg for pg in distinct_pages
+                                    if pg is not None)
                 if hint_page is None and len(distinct_pages) > 1 and \
-                        len(distinct_sents) > 1:
+                        len(distinct_sents) > 1 and len(sigs) > 1:
+                    # occurrences materially disagree (direction or
+                    # numbers differ): the page choice changes the
+                    # claim, so this is a genuine ambiguity
                     result["anchor_status"] = "ambiguous"
                     result["reason"] = (
                         f"quote occurs verbatim in {len(clean)} sentences "
-                        f"on pages {sorted(pg for pg in distinct_pages if pg is not None)}; "
-                        f"no page hint to disambiguate")
+                        f"on pages {pages_disp} asserting different "
+                        f"directions/numbers; no page hint to "
+                        f"disambiguate")
                 else:
                     result["anchor_status"] = "verified"
                     result["reason"] = "verbatim quote found in document text" + (
-                        f" ({len(clean)} clean occurrence(s); page-hint match used)"
+                        f" ({len(clean)} clean occurrence(s) on pages "
+                        f"{pages_disp} agree on direction/numbers; "
+                        f"earliest/hinted page used, other pages kept "
+                        f"as candidate locators)"
                         if len(clean) > 1 else "")
                 return result
             chosen = pick(evaluated)
@@ -1110,15 +1173,20 @@ def anchor_annotation(ann, doc):
                                 f"direction conflicts ({q_dir} vs {s_dir})")
         elif hint_page is None and len({norm_ws(sent) for _, sent in ties}) > 1 \
                 and len({pages[i] if i < len(pages) else None
-                         for i, _ in ties}) > 1:
+                         for i, _ in ties}) > 1 \
+                and len({_assertion_sig(sent) for _, sent in ties}) > 1:
             result["anchor_status"] = "ambiguous"
             result["reason"] = (f"{len(ties)} sentences tie at overlap "
-                                f"{best_score:.2f} on different pages; "
+                                f"{best_score:.2f} on different pages "
+                                f"asserting different directions/numbers; "
                                 f"no page hint to disambiguate")
         else:
             result["anchor_status"] = "reanchored"
             result["reason"] = (f"quote drifted; re-anchored by token "
-                                f"overlap {best_score:.2f}")
+                                f"overlap {best_score:.2f}" + (
+                                    f" ({len(ties)} tied sentences agree "
+                                    f"on direction/numbers; earliest "
+                                    f"used)" if len(ties) > 1 else ""))
         return result
     result["reason"] = (f"quote not found; best sentence overlap "
                         f"{best_score:.2f} below 0.60 — missing context")

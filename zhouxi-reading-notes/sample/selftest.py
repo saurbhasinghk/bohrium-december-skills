@@ -273,8 +273,16 @@ def main():
          "locator": ""},
         mkdoc("[p.1]\n固碳速率达到峰值，显著高于背景。\n"
               "[p.3]\n重复实验中固碳速率达到峰值，再次确认。"))
-    check("v2 multi-page quote without hint is ambiguous",
-          amb["anchor_status"] == "ambiguous")
+    check("v3 agreeing multi-page occurrences verify with pages named",
+          amb["anchor_status"] == "verified" and amb["page"] == 1
+          and "agree" in amb["reason"], str(amb))
+    amb2 = E.anchor_annotation(
+        {"quote": "固碳速率达到峰值", "comment": "", "page": None,
+         "locator": ""},
+        mkdoc("[p.1]\n固碳速率达到峰值 18.6 mmol。\n"
+              "[p.3]\n重复实验中固碳速率达到峰值 9.4 mmol。"))
+    check("v3 materially differing multi-page occurrences ambiguous",
+          amb2["anchor_status"] == "ambiguous", str(amb2))
     mann = E.extract_text_marks(
         "固碳速率达到 18.6 mmol，显著高于背景海水。\n[批注 p.1] 为什么这么高？",
         "n.txt")
@@ -388,6 +396,105 @@ def main():
     dres = json.load(open(os.path.join(tmp, "do", "result.json")))
     check("v2 zero-triad run is not full success",
           dres["status"] == "部分完成" and not dres["triads"])
+
+    # ---- v3 version-contrast regressions ----
+    check("v3 numeric format drift normalized",
+          E.overlap("固碳速率达到峰值 22.40 mmol",
+                    "固碳速率达到峰值 22.4 mmol") == 1.0)
+    org_a = mkdoc("在甲烷氧化菌培养中，固碳速率提高 20%。", "oa.txt")
+    org_b = mkdoc("在硫氧化菌培养中，固碳速率下降 8%。", "ob.txt")
+    for d in (org_a, org_b):
+        E._fill_metadata(d, {})
+    oann = [{"annotation_id": "a001", "kind": "highlight",
+             "quote": "在甲烷氧化菌培养中，固碳速率提高 20%",
+             "comment": "", "doc_hint": "oa.txt",
+             "source_file": "oa.txt", "page": None, "locator": "",
+             "color": "yellow", "tags": ["温度"]},
+            {"annotation_id": "a002", "kind": "highlight",
+             "quote": "在硫氧化菌培养中，固碳速率下降 8%",
+             "comment": "", "doc_hint": "ob.txt",
+             "source_file": "ob.txt", "page": None, "locator": ""}]
+    otri = G.build_triads(E.anchor_all(oann, [org_a, org_b]),
+                          [org_a, org_b])
+    check("v3 different-organism opposite findings stay adopted",
+          all(t["verdict"] == "采纳-条件限定" for t in otri)
+          and all("不构成冲突" in t["conclusion"] for t in otri),
+          str([(t["verdict"], t["conclusion"][:40]) for t in otri]))
+    check("v3 tags and color preserved into triad",
+          otri[0]["annotation_tags"] == ["温度"]
+          and otri[0]["annotation_color"] == "yellow")
+    check("v3 condition parser catches培养中/温度时",
+          G._conditions("在甲烷氧化菌培养中，固碳速率提高")
+          and G._conditions("在35°C时速率最高"))
+    ocon = G.extract_concepts([org_a, org_b], otri)
+    cnames = [c["concept"] for c in ocon]
+    check("v3 concept terms not glued to context",
+          "甲烷氧化菌" in cnames and "固碳速率" in cnames
+          and not any(n.startswith("时") or "在低温下" in n
+                      for n in cnames), str(cnames))
+    ograph = G.build_graph(ocon, otri, [org_a, org_b])
+    check("v3 no spurious inhibits edge from distant concept",
+          not any(e["relation"] == "inhibits" for e in ograph["edges"]),
+          str(ograph["edges"]))
+    hot = mkdoc("固碳速率提高率随温度升高而下降，高温抑制酶活性。"
+                "温度升高抑制酶活性，酶活性下降导致固碳速率降低。",
+                "hot.txt")
+    E._fill_metadata(hot, {})
+    hcon = G.extract_concepts([hot], [])
+    hgraph = G.build_graph(hcon, [], [hot])
+    check("v3 relation actor must be adjacent to cue",
+          not any(e["source"] == "固碳速率" and
+                  e["relation"] == "inhibits" for e in hgraph["edges"])
+          and any(e["source"] == "酶活性" and
+                  e["relation"] == "causes" for e in hgraph["edges"]),
+          str(hgraph["edges"]))
+    auth = mkdoc("深海热液硫氧化菌研究，作者张三，2024年发表。", "au.txt")
+    E._fill_metadata(auth, {})
+    check("v3 authors recovered without colon",
+          auth["metadata"].get("authors") == "张三",
+          str(auth["metadata"]))
+    pool_state = {"inventory": {"version_groups": [
+                      {"stem": "paper-a",
+                       "files": ["paper-a.txt", "paper-a-v2.txt"]}],
+                      "duplicates": [], "files": [], "directories": [],
+                      "file_type_counts": {}, "failures": []},
+                  "documents": [
+                      dict(mkdoc("在35°C时，固碳速率达到峰值 22.4 mmol。",
+                                 "paper-a.txt"), year=2024),
+                      dict(mkdoc("在35°C时，固碳速率达到峰值 24.1 mmol。",
+                                 "paper-a-v2.txt"), year=2025)],
+                  "triads": [], "graph": {"nodes": [], "edges": []},
+                  "annotations": [], "concepts": [],
+                  "knowledge_cards": [], "recall_cards": [],
+                  "answers": [], "retrieval": {}, "gain": {},
+                  "failures": [], "change_log": [],
+                  "alias_statements": []}
+    vpool = B.contract_pool(pool_state)["version_and_alias_relations"]
+    gd = vpool["version_groups_detail"][0]
+    check("v3 version detail current + numeric change",
+          gd["current_version"] == "paper-a-v2"
+          and gd["numeric_changes"]
+          and "24.1 mmol" in str(gd["numeric_changes"]), str(gd))
+    cards = G.build_cards(otri, ocon)[1]
+    check("v3 cloze blanks measured value not temperature",
+          all(c["cloze_answer"] != "35°C" for c in cards)
+          and G._preferred_number(["35°C", "22.4 mmol"]) == "22.4 mmol")
+    va = mkdoc("固碳速率达到峰值 18.6 mmol。", "paper-a.txt")
+    vb = mkdoc("固碳速率达到峰值 24.1 mmol，修订版数据。", "paper-a-v2.txt")
+    vann = [{"annotation_id": "a001", "kind": "highlight",
+             "quote": "固碳速率达到峰值 24.1 mmol", "comment": "",
+             "doc_hint": "paper-a", "source_file": "ann.json",
+             "page": None, "locator": ""}]
+    vtri = G.build_triads(E.anchor_all(vann, [va, vb]), [va, vb])
+    check("v3 quote anchors to the version carrying it",
+          vtri[0]["evidence"]["doc_id"] == "paper-a-v2"
+          and vtri[0]["verdict"].startswith("采纳"), str(vtri[0]["evidence"]))
+    rtest = G.retrieval_test([], otri, ocon)
+    check("v3 retrieval index by tag/source/year",
+          rtest["index"]["by_tag"].get("温度")
+          and rtest["index"]["by_source"]
+          and rtest["hit_count"] == rtest["probe_count"],
+          str(rtest["index"]))
 
     failed = [p for p in PASS if not p[1]]
     print(f"\n{len(PASS) - len(failed)}/{len(PASS)} passed")

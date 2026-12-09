@@ -52,14 +52,24 @@ never claim a check that did not pass).
    claim reusable (reader's own question when present, else generated
    from the claim's metric/number/direction). Each triad ends in a
    closed verdict — `采纳-证据充分` / `采纳-条件限定` / `存疑-证据冲突`
-   / `驳回-与原文矛盾` / `无法定位-已结案` — with a conclusion sentence.
-   There is no pending bucket: unlocatable annotations are closed as
-   `无法定位-已结案` with the reason, not left dangling. `存疑-证据冲突`
-   is triggered mechanically when two adopted triads assert opposite
-   directions on the same metric under the same conditions (both are
-   downgraded with the opposing triad and locator named), or when a
-   quote occurs cleanly on several pages with no page hint to
-   disambiguate (anchor status `ambiguous`).
+   / `驳回-与原文矛盾` / `无法定位-已结案` — with a conclusion sentence
+   that restates the claim with its key numbers, conditions and
+   evidence provenance (locator, page, year, document). Annotation
+   kind, color and tags are carried into every triad, never flattened
+   away. There is no pending bucket: unlocatable annotations are
+   closed as `无法定位-已结案` with the reason, not left dangling.
+   `存疑-证据冲突` is triggered mechanically only when two adopted
+   triads assert opposite directions on the same metric *within the
+   same scope* — same conditions, same subjects, same temperature
+   context (both are downgraded with the opposing triad and locator
+   named). Opposite findings under different conditions, organisms
+   or temperatures are two scoped findings: both stay adopted
+   (`采纳-条件限定`) and each conclusion cross-references the other
+   with the distinguishing scope named. A quote occurring on several
+   pages is `ambiguous` only when the occurrences materially
+   disagree (direction or numbers differ); agreeing occurrences
+   verify at the hinted/earliest page with the candidate pages kept
+   in the anchor reason.
 2. **概念图 (concept graph).** Concepts come from explicit
    definitions, quoted terms, measured nouns and organism terms;
    each carries an anchored definition or an honest
@@ -82,7 +92,13 @@ never claim a check that did not pass).
   metadata sidecars and administrative alias statements (`alias:`
   lines, 又名/别名 statements); alias documents are consolidated into
   their canonical document with provenance; unreadable files are
-  recorded, never fatal.
+  recorded, never fatal. Each version group is delivered with member
+  detail (year, hash, sentence count, anchored annotations), the
+  current version (newest year, then highest version number) with
+  its basis, and per-metric numeric changes across versions
+  (e.g. 固碳速率 22.4 mmol → 24.1 mmol). Authors are recovered from
+  stated text （作者张三 / by Li Si / X et al.) with provenance when
+  sidecars lack them.
 - **Extract per carrier** — PDF (stdlib, page-aware: page order from
   the `/Kids` list, each annotation keeps the page whose `/Annots`
   references it, covered text mapped from that page's runs under the
@@ -105,24 +121,42 @@ never claim a check that did not pass).
   with an empty sentence). A quote embedded in a compound （固碳速率
   提高 inside 提高率…下降） or whose sentence asserts the opposite
   direction （并未提高/未提高， negation-prefix aware) is `contested`,
-  never silently verified; a quote occurring cleanly on several pages
-  with no page hint is `ambiguous` → `存疑-证据冲突`. Drifted quotes
-  re-anchor by token overlap ≥0.60 (CJK bigrams + EN tokens + numeric
-  tokens, ties broken by page hint); below threshold the triad closes
-  as unlocated with the best score named. Duplicates merge by
+  never silently verified; a quote occurring on several pages is
+  `ambiguous` → `存疑-证据冲突` only when the occurrences assert
+  different directions or numbers — agreeing occurrences verify with
+  all candidate pages named in the anchor reason. A document hint
+  naming a work whose versions differ anchors to the version that
+  actually carries the quote. Drifted quotes re-anchor by token
+  overlap ≥0.60 (CJK bigrams + EN tokens + format-normalized numeric
+  tokens, so 22.40 matches 22.4; ties broken by page hint, then by
+  assertion agreement); below threshold the triad closes as
+  unlocated with the best score named. Duplicates merge by
   (document sha256, normalized quote) keeping every locator, so a
   duplicate download never splits one annotation into two.
 - **Answer** — case questions are answered from triads (negation
   preserved: a "did it increase?" question over a 并未提高 sentence
   answers with the negation) and from computed library facts
-  (duplicates, aliases/versions, metadata gaps, permissions,
-  coverage, failures); a top hit whose verdict is `存疑-证据冲突`
-  yields a `partial` answer naming the conflict; a question whose
-  core tokens are mostly absent from the triad index is
-  `unanswerable` with the absent tokens named and no citations —
-  weak generic hits never pose as answers. A retrieval test and a
-  same-input gain comparison (raw grep baseline vs triad index,
-  anchor rate) are recorded.
+  (duplicates, aliases/versions with member detail and numeric
+  changes, metadata gaps, permissions, coverage, failures). An
+  answered question leads with the triad conclusion (claim, key
+  numbers, conditions, provenance) and lists parallel adopted
+  evidence on the same question; a top hit whose verdict is
+  `存疑-证据冲突` yields a `partial` answer naming the conflict
+  with the parallel evidence still listed; a question whose core
+  tokens are mostly absent from the triad index is `unanswerable`
+  with the absent tokens named and no citations — weak generic hits
+  never pose as answers. Retrieval entrances are delivered as an
+  index by concept / tag / source document / year / annotation kind,
+  each probed in the retrieval test (misses recorded, never
+  silent), plus a same-input gain comparison (raw grep baseline vs
+  triad index, anchor rate). Concept terms are cut by walking left
+  from metric/organism suffixes over noun characters only, so
+  context never glues into junk concepts; relation edges require
+  the actor concept adjacent to the relation cue （高温抑制酶活性
+  never hangs an edge on a concept from an earlier clause), and
+  cloze blanks prefer measured values (22.4 mmol) over temperatures
+  (35°C). Knowledge cards carry each concept's key adopted claims
+  with numbers, conditions and locators.
 - **Contract** — `result.json` fills every `output_contract` field
   from an artifact pool (exact → alias matched against field name
   *and* description, ASCII aliases as whole tokens so `log` never
@@ -165,18 +199,24 @@ never claim a check that did not pass).
 
 ## Schemas (summary)
 
-`triads.json`: `{triads: [{triad_id, annotation_id, claim,
-claim_direction, claim_conditions, claim_numbers, evidence{quote,
-sentence, doc_id, source_file, page, year, locator, anchor_status,
-anchor_reason, anchor_score}, question, verdict, conclusion,
-duplicate_count, locators}]}`. `concept-graph.json`: `{nodes,
+`triads.json`: `{triads: [{triad_id, annotation_id, annotation_kind,
+annotation_color, annotation_tags, claim, claim_direction,
+claim_conditions, claim_numbers, evidence{quote, sentence, doc_id,
+source_file, page, year, locator, anchor_status, anchor_reason,
+anchor_score}, question, verdict, conclusion, duplicate_count,
+locators}]}`. `concept-graph.json`: `{nodes,
 edges[{source, relation, target, basis, triad_ref}], edge_rule}`.
 `recall-cards.json`: `{cards: [{card_id, triad_ref, front_question,
 front_cloze, cloze_answer, back_claim, back_evidence,
 back_conclusion, review_intervals_days, review_schedule}]}`.
+`knowledge-cards.json` adds `key_claims` (adopted claims with
+numbers/conditions/locators) and `conflict_triads` per concept.
 `result.json` embeds all of the above plus inventory, metadata,
-version/alias relations, operation evidence (hashes/logs), failures,
-coverage, uncertainty, change log, and every contract field.
+version/alias relations (with `version_groups_detail`: members,
+current version, numeric changes), the retrieval index
+(by_concept/by_tag/by_source/by_year/by_kind), operation evidence
+(hashes/logs), failures, coverage (by verdict/kind/tag/color),
+uncertainty, change log, and every contract field.
 
 ## Worked example (constructed sample, run verbatim)
 
@@ -195,12 +235,17 @@ the negation triad （缺氧并未提高 → 采纳-条件限定）, the substri
 (3 locators → 1 triad), a drifted quote re-anchored, an unlocatable
 annotation closed with reason, and case answers
 answered/answered/answered/unanswerable. `sample/selftest.py`
-(56 assertions) adds GBK/damaged encodings, a corrupt PDF, a
+(69 assertions) adds GBK/damaged encodings, a corrupt PDF, a
 synthetic annotated PDF, determinism, the agent-flat build, the
-empty-input fallback, a platform-layout run, and the v2 regression
-set (negation prefixes, multi-page PDF provenance, DOCX ranged
-quotes, ambiguous/conflict verdicts, the overwrite guard, and
-verify tamper detection). See `self-test.md`.
+empty-input fallback, a platform-layout run, the v2 regression set
+(negation prefixes, multi-page PDF provenance, DOCX ranged quotes,
+same-scope conflict verdicts, the overwrite guard, verify tamper
+detection) and the v3 set (scoped conflicts keep different-organism
+findings adopted, agreeing multi-page occurrences verify,
+version-carrying anchoring, tag/color preservation, clean concept
+terms, adjacent-actor relation edges, author recovery, version
+detail with numeric changes, measured-value cloze, retrieval
+index). See `self-test.md`.
 
 ## Bundled resources
 

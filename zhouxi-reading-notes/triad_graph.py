@@ -17,7 +17,8 @@ from computed library facts.
 """
 import re
 
-from triad_extract import (direction_of, norm_ws, overlap, tokenize)
+from triad_extract import (direction_of, norm_ws, overlap, stem_key,
+                           tokenize)
 
 VERDICTS = ("采纳-证据充分", "采纳-条件限定", "存疑-证据冲突",
             "驳回-与原文矛盾", "无法定位-已结案")
@@ -45,22 +46,93 @@ def _claim_text(ann):
 
 
 def _conditions(sentence):
+    """Conditions that scope a claim. The v2 pattern only caught
+    在…条件下/当…时, so 在甲烷氧化菌培养中 / 在35°C时 / 在低温下 read as
+    unconditional and opposite findings under different conditions
+    were misjudged as conflicts."""
     out = []
-    for m in re.finditer(r"(在[^，。；]{2,24}条件下|当[^，。；]{2,24}时|"
-                         r"under [^.,;]{3,40}|when [^.,;]{3,40})",
-                         sentence or "", re.I):
-        out.append(norm_ws(m.group(1)))
+    for m in re.finditer(
+            r"(在[^，。；]{2,24}?(?:条件下|培养中|中|下|时)"
+            r"|当[^，。；]{2,24}?时"
+            r"|[^，。；]{2,16}?条件下"
+            r"|在?\d+(?:\.\d+)?\s*°C时"
+            r"|under [^.,;]{3,40}|when [^.,;]{3,40}"
+            r"|at \d+(?:\.\d+)?\s*°?C)",
+            sentence or "", re.I):
+        c = norm_ws(m.group(1))
+        if c and c not in out:
+            out.append(c)
     return out
 
 
+_SUBJECT_STOP = set("时在下中与和对使让被将的了是为以从到于其该本此"
+                    "个这那有也都就把")
+
+
+def _subjects(sentence):
+    """Organism/agent subjects a claim is about （甲烷氧化菌 vs 硫氧化菌）.
+    Opposite directions for different subjects are two findings, not
+    one conflict."""
+    out = set()
+    s = sentence or ""
+    for m in re.finditer(r"[菌藻]", s):
+        i, buf = m.start(), []
+        while i >= 0 and len(buf) < 8 and \
+                "一" <= s[i] <= "鿿" and s[i] not in _SUBJECT_STOP:
+            buf.append(s[i])
+            i -= 1
+        term = "".join(reversed(buf))
+        if len(term) >= 2:
+            out.add(term)
+    for w in ("催化剂", "菌株", "样品", "材料", "酶制剂"):
+        if w in s:
+            out.add(w)
+    return out
+
+
+def _temp_context(sentence):
+    return {x.replace(" ", "") for x in
+            re.findall(r"\d+(?:\.\d+)?\s*°C", sentence or "")}
+
+
 def _metric_hint(sentence):
-    m = re.search(r"([\u4e00-\u9fff]{2,10}?(?:速率|率|效率|含量|浓度|"
-                  r"产量|产率|强度|稳定性|活性))", sentence or "")
-    if m:
-        return m.group(1)
+    s = sentence or ""
+    stop = set("时在下中与和对使让被将的了是为以从到于其该本此"
+               "个这那有也都就把及或但而")
+    for suf in ("速率", "效率", "产率", "稳定性", "浓度", "含量",
+                "强度", "活性", "产量", "率"):
+        idx = s.find(suf)
+        if idx >= 0:
+            i, buf = idx + len(suf) - 1, []
+            while i >= 0 and len(buf) < 12 and "一" <= s[i] <= "鿿" \
+                    and s[i] not in stop:
+                if s[i] in "菌藻" and len(buf) >= 2:
+                    break
+                buf.append(s[i])
+                i -= 1
+            term = "".join(reversed(buf))
+            if len(term) >= len(suf) + 1:
+                return term
     m = re.search(r"\b(rate|yield|efficiency|concentration|activity|"
-                  r"stability|content)\b", sentence or "", re.I)
+                  r"stability|content)\b", s, re.I)
     return m.group(1) if m else "该主张"
+
+
+_NUM_UNIT_PRIORITY = ("mmol", "mol", "%", "％", "倍", "mg", "kg", "mL",
+                      "nm", "μm", "MPa", "kPa", "g", "L")
+
+
+def _preferred_number(nums):
+    """The number worth blanking/asking about: a measured value with a
+    substance unit beats a temperature or a duration."""
+    clean = [n.strip() for n in nums if n and n.strip()]
+    for n in clean:
+        if any(u in n for u in _NUM_UNIT_PRIORITY):
+            return n
+    for n in clean:
+        if "°C" not in n and not n.endswith("K"):
+            return n
+    return clean[0] if clean else None
 
 
 def make_question(claim, comment):
@@ -71,11 +143,15 @@ def make_question(claim, comment):
         return comment if comment.endswith(("?", "？")) else comment + "？"
     metric = _metric_hint(claim)
     d = direction_of(claim)
-    nums = NUM_RE.findall(claim)
+    num = _preferred_number(NUM_RE.findall(claim))
+    conds = _conditions(claim)
+    cond_txt = f"（{conds[0]}）" if conds else ""
     if d == "negative":
-        return f"在什么条件下{metric}会下降或不成立，证据的边界在哪里？"
-    if nums:
-        return f"{metric}的数值（{nums[0].strip()}）在什么条件下成立，能否复现？"
+        return (f"{metric}在什么条件下会下降或不成立{cond_txt}，"
+                f"证据的边界在哪里？")
+    if num:
+        return (f"{metric}的数值（{num}）{cond_txt}在什么条件下成立，"
+                f"能否复现？")
     return f"支持“{claim[:24]}…”的证据是什么，适用边界在哪里？"
 
 
@@ -92,33 +168,53 @@ def build_triads(annotations, documents):
                 if n.strip() and not re.fullmatch(r"(?:19|20)\d{2}",
                                                   n.strip())]
         doc = doc_by_id.get(ann.get("doc_id") or "")
+        locator_disp = ann.get("locator") or (
+            f"p.{ann['page']}" if ann.get("page") else
+            (doc["source_file"] if doc else "定位未标注"))
+        prov = f"{locator_disp}"
+        if ann.get("page") and not str(locator_disp).startswith("p."):
+            prov += f"，p.{ann['page']}"
+        if ann.get("year"):
+            prov += f"，{ann['year']}年"
+        if doc:
+            prov += f"，{doc['doc_id']}"
+        num_txt = f"关键数值：{'、'.join(nums)}；" if nums else ""
+        cond_txt = f"条件：{'；'.join(conds)}；" if conds else ""
         if status == "contested":
             verdict = "驳回-与原文矛盾"
             conclusion = (f"批注所指方向与原文句子的实际断言相反"
                           f"（{ann.get('anchor_reason', '')}）；"
+                          f"原文断言：{claim}；证据定位：{prov}；"
                           f"结论：不采纳批注方向，以原文句子为准。")
         elif status == "ambiguous":
             verdict = "存疑-证据冲突"
-            conclusion = (f"引文在多处逐字出现、页码无法唯一确定"
+            conclusion = (f"引文在多处出现且各处断言的方向/数值不一致、"
+                          f"页码无法唯一确定"
                           f"（{ann.get('anchor_reason', '')}）；"
                           f"结论：存疑，候选定位并列保留，"
                           f"需带页码复核后再采纳，不进入复述卡。")
         elif status == "unverified":
             verdict = "无法定位-已结案"
             conclusion = (f"引文无法在文献中定位（{ann.get('anchor_reason', '')}），"
-                          f"上下文缺失；结论：本条结案为不可回溯，"
+                          f"上下文缺失；批注原文：{claim[:60]}；"
+                          f"结论：本条结案为不可回溯，"
                           f"不进入知识图与复述卡，仅保留记录。")
         elif conds:
             verdict = "采纳-条件限定"
-            conclusion = (f"主张成立但受条件限定（{'；'.join(conds)}）；"
-                          f"结论：采纳时必须连同条件一并引用。")
+            conclusion = (f"主张：{claim}；{num_txt}{cond_txt}"
+                          f"证据定位：{prov}；"
+                          f"结论：采纳，引用时必须连同条件一并引用。")
         elif ann.get("duplicate_count", 1) > 1 and status in ("verified", "reanchored"):
             verdict = "采纳-证据充分"
-            conclusion = (f"同一批注在 {ann['duplicate_count']} 处重复出现且均可定位；"
+            conclusion = (f"主张：{claim}；{num_txt}"
+                          f"同一批注在 {ann['duplicate_count']} 处重复出现"
+                          f"且均可定位（{prov}）；"
                           f"结论：合并为一条，证据充分，采纳。")
         else:
             verdict = "采纳-证据充分"
-            conclusion = "引文逐字可定位、方向一致；结论：采纳为可复用主张。"
+            conclusion = (f"主张：{claim}；{num_txt}"
+                          f"引文逐字可定位（{prov}）、方向一致；"
+                          f"结论：采纳为可复用主张。")
         evidence = {
             "quote": norm_ws(ann.get("matched_quote") or ann.get("quote") or ""),
             "sentence": norm_ws(ann.get("matched_sentence") or ""),
@@ -133,6 +229,8 @@ def build_triads(annotations, documents):
             "triad_id": f"t{i:03d}",
             "annotation_id": ann.get("annotation_id"),
             "annotation_kind": ann.get("kind"),
+            "annotation_color": ann.get("color"),
+            "annotation_tags": ann.get("tags") or [],
             "claim": claim, "claim_direction": d,
             "claim_conditions": conds, "claim_numbers": nums,
             "evidence": evidence,
@@ -148,10 +246,14 @@ def build_triads(annotations, documents):
 
 
 def _flag_conflicts(triads):
-    """Adopted triads asserting opposite directions on the same metric
-    under the same conditions are an evidence conflict, not two
-    independent adoptions: both become 存疑-证据冲突 with the opposing
-    triad and its locator named."""
+    """Opposite directions on the same metric are an evidence conflict
+    only when the claims share their scope: same conditions, same
+    subjects, same temperature context, and strongly overlapping
+    wording. Opposite findings for different organisms / conditions /
+    temperatures are two scoped findings — both stay adopted and each
+    conclusion cross-references the other with the distinguishing
+    scope named (v2 downgraded both whenever its narrow condition
+    parser saw two empty condition lists)."""
     adopted = [t for t in triads if t["verdict"].startswith("采纳")
                and t["evidence"]["anchor_status"] in ("verified", "reanchored")]
     for i, a in enumerate(adopted):
@@ -163,17 +265,60 @@ def _flag_conflicts(triads):
                 continue
             if _metric_hint(a["claim"]) != _metric_hint(b["claim"]):
                 continue
-            if sorted(a["claim_conditions"]) != sorted(b["claim_conditions"]):
+            ca, cb = sorted(a["claim_conditions"]), sorted(b["claim_conditions"])
+            sa, sb = _subjects(a["claim"]), _subjects(b["claim"])
+            ta, tb = _temp_context(a["claim"]), _temp_context(b["claim"])
+            scope_diff = []
+            if ca != cb:
+                scope_diff.append(
+                    f"条件不同（本条 {'；'.join(ca) or '未限定'} / "
+                    f"对方 {'；'.join(cb) or '未限定'}）")
+            if sa and sb and not (sa & sb):
+                scope_diff.append(
+                    f"对象不同（{'、'.join(sorted(sa))} / "
+                    f"{'、'.join(sorted(sb))}）")
+            if ta and tb and ta != tb:
+                scope_diff.append(
+                    f"温度语境不同（{'、'.join(sorted(ta))} / "
+                    f"{'、'.join(sorted(tb))}）")
+            if scope_diff:
+                for t, other in ((a, b), (b, a)):
+                    ct = sorted(t["claim_conditions"])
+                    co = sorted(other["claim_conditions"])
+                    st, so = _subjects(t["claim"]), _subjects(other["claim"])
+                    diffs = []
+                    if ct != co:
+                        diffs.append(
+                            f"条件不同（本条 {'；'.join(ct) or '未限定'} / "
+                            f"对方 {'；'.join(co) or '未限定'}）")
+                    if st and so and not (st & so):
+                        diffs.append(
+                            f"对象不同（{'、'.join(sorted(st))} / "
+                            f"{'、'.join(sorted(so))}）")
+                    if _temp_context(t["claim"]) and \
+                            _temp_context(other["claim"]) and \
+                            _temp_context(t["claim"]) != \
+                            _temp_context(other["claim"]):
+                        diffs.append("温度语境不同")
+                    note = (f"注：与 {other['triad_id']} 方向相反但"
+                            f"{'；'.join(diffs)}，属不同适用范围的"
+                            f"并列结论，不构成冲突，引用时须带各自范围。")
+                    if note not in t["conclusion"]:
+                        t["conclusion"] += note
+                    if t["verdict"] == "采纳-证据充分" and (
+                            t["claim_conditions"] or _subjects(t["claim"])):
+                        t["verdict"] = "采纳-条件限定"
                 continue
-            if overlap(a["claim"], b["claim"]) < 0.35:
+            if overlap(a["claim"], b["claim"]) < 0.5:
                 continue
             for t, other in ((a, b), (b, a)):
                 t["verdict"] = "存疑-证据冲突"
                 t["conclusion"] = (
-                    f"与 {other['triad_id']} 方向冲突：同一指标、相同条件下"
-                    f"结论相反（本条 {t['claim_direction']}，"
+                    f"与 {other['triad_id']} 方向冲突：同一指标、相同条件、"
+                    f"相同对象下结论相反（本条 {t['claim_direction']}，"
                     f"{other['triad_id']} {other['claim_direction']}，"
                     f"证据 {other['evidence']['locator']}）；"
+                    f"主张：{t['claim']}；"
                     f"结论：存疑，两条证据并列保留，"
                     f"需回原文版本核对，不单独采纳。")
 
@@ -194,6 +339,12 @@ _TERM_VERBS = ("促进", "抑制", "导致", "引起", "影响", "依赖", "用�
                "升高", "下降", "提高", "降低", "受", "的")
 
 
+_TERM_STOP_CHARS = set("时在下中与和对使让被将的了是为以从到于其该本此"
+                       "个这那有也都就把及或但而")
+_METRIC_SUFFIXES = ("速率", "效率", "产率", "活性", "稳定性", "浓度",
+                    "含量", "强度")
+
+
 def _clean_term(t):
     t = norm_ws(t).strip("《》「」“”\"'：:，,。")
     # a measured noun glued to a verb phrase ("硫氧化菌促进固碳速率",
@@ -202,7 +353,11 @@ def _clean_term(t):
         if v in t and len(t) > len(v) + 1:
             left, right = t.split(v, 1)
             t = right if len(right) >= 2 else left
-    return t.strip("的了在")
+    # leading context characters glued by greedy regexes
+    # ("时硫氧化菌", "烷氧化菌在低温下固碳速率") are not part of the term
+    while t and t[0] in _TERM_STOP_CHARS:
+        t = t[1:]
+    return t.strip("的了在时下中")
 
 
 def _live_docs(documents):
@@ -226,6 +381,13 @@ def extract_concepts(documents, triads):
 
     def add(term, definition, doc, sentence):
         term = _clean_term(term)
+        # organism+metric glue ("硫氧化菌固碳速率") is two concepts
+        glue = re.match(r"(.+?[菌藻])(.+(?:速率|效率|产率|活性|稳定性|"
+                        r"浓度|含量|强度))$", term)
+        if glue:
+            add(glue.group(1), "", doc, sentence)
+            add(glue.group(2), definition, doc, sentence)
+            return
         if len(term) < 2 or term.lower() in TERM_STOP:
             return
         rec = concepts.setdefault(term, {
@@ -247,14 +409,41 @@ def extract_concepts(documents, triads):
             for m in re.finditer(r"《([^》]{2,24})》|“([^”]{2,24})”", sent):
                 add(m.group(1) or m.group(2), "", doc, sent)
     # frequent measured nouns and organism terms become concepts even
-    # without an explicit definition
+    # without an explicit definition. Terms are cut by walking left
+    # from the suffix over noun characters only, stopping at context
+    # characters — a greedy {2,10}? regex glued preceding context
+    # ("烷氧化菌在低温下固碳速率", "时硫氧化菌") into junk concepts.
+    def _walk_left(sent, end, stop_at_organism=False):
+        i, buf = end - 1, []
+        while i >= 0 and len(buf) < 12 and "一" <= sent[i] <= "鿿" \
+                and sent[i] not in _TERM_STOP_CHARS:
+            if stop_at_organism and sent[i] in "菌藻" and len(buf) >= 2:
+                break
+            buf.append(sent[i])
+            i -= 1
+        return "".join(reversed(buf))
+
     for doc in _live_docs(documents):
         for sent in doc["sentences"]:
-            for m in re.finditer(r"([\u4e00-\u9fff]{2,10}?(?:速率|效率|"
-                                 r"产率|活性|稳定性|浓度|含量))", sent):
-                add(m.group(1), "", doc, sent)
-            for m in re.finditer(r"([\u4e00-\u9fff]{2,8}?菌)", sent):
-                add(m.group(1), "", doc, sent)
+            for suf in _METRIC_SUFFIXES:
+                for m in re.finditer(re.escape(suf), sent):
+                    term = _walk_left(sent, m.end(),
+                                      stop_at_organism=True)
+                    if len(term) >= len(suf) + 1:
+                        add(term, "", doc, sent)
+            for m in re.finditer(r"[菌藻]", sent):
+                term = _walk_left(sent, m.end())
+                if len(term) >= 2:
+                    add(term, "", doc, sent)
+            for m in re.finditer(
+                    r"\b([a-z]+(?: [a-z]+){0,3} (?:rate|yield|efficiency|"
+                    r"concentration|activity|stability|content))\b",
+                    sent, re.I):
+                term = m.group(1).lower()
+                for lead in ("the ", "a ", "an ", "this ", "that "):
+                    if term.startswith(lead):
+                        term = term[len(lead):]
+                add(term, "", doc, sent)
     for triad in triads:
         for term, rec in concepts.items():
             if term in triad["claim"] or term in triad["evidence"]["sentence"]:
@@ -302,19 +491,32 @@ def build_graph(concepts, triads, documents):
                     actor = [t for t in present if shou < sent.index(t) < cue_pos]
                     if recv and actor:
                         return actor[0], rel, recv[-1], cue
-                    return present[1], rel, present[0], cue
-                # nearest concept before the cue acts on the nearest after it
+                    continue
+                # nearest concept before the cue acts on the nearest
+                # after it — but only when the actor is actually next
+                # to the cue ("高温抑制酶活性" must not hang the edge
+                # on a concept mentioned a clause earlier), and never
+                # guess a direction when no actor precedes the cue
                 before = [t for t in present if sent.index(t) < cue_pos]
                 after = [t for t in present if sent.index(t) > cue_pos]
                 if before and after:
-                    return before[-1], rel, after[0], cue
-                return present[0], rel, present[1], cue
+                    actor = before[-1]
+                    gap = cue_pos - (sent.index(actor) + len(actor))
+                    if gap <= 8:
+                        return actor, rel, after[0], cue
         return None
+
+    def _present(sent):
+        found = sorted((t for t in terms if t in sent),
+                       key=lambda t: sent.index(t))
+        # longest-match: a concept that is a substring of another
+        # present concept at the same span is not a separate mention
+        return [t for t in found
+                if not any(t != u and t in u for u in found)]
 
     for triad in triads:
         sent = triad["evidence"]["sentence"] or triad["claim"]
-        present = sorted((t for t in terms if t in sent),
-                         key=lambda t: sent.index(t))
+        present = _present(sent)
         found = relation_edge(sent, present)
         if found:
             a, rel, b, cue = found
@@ -322,13 +524,13 @@ def build_graph(concepts, triads, documents):
                      f"同一证据句含关系词“{cue}”：{sent[:120]}",
                      triad["triad_id"])
         if len(present) >= 2 and triad["verdict"].startswith("采纳"):
-            add_edge(present[0], "co_evidenced", present[1],
-                     f"同一三联批注 {triad['triad_id']} 的证据句同时支撑两者",
-                     triad["triad_id"])
+            for x, y in zip(present[:4], present[1:5]):
+                add_edge(x, "co_evidenced", y,
+                         f"同一三联批注 {triad['triad_id']} 的证据句同时支撑两者",
+                         triad["triad_id"])
     for doc in _live_docs(documents):
         for sent in doc["sentences"]:
-            present = sorted((t for t in terms if t in sent),
-                             key=lambda t: sent.index(t))
+            present = _present(sent)
             if len(present) < 2:
                 continue
             found = relation_edge(sent, present)
@@ -367,16 +569,32 @@ def build_cards(triads, concepts):
     for c in concepts:
         refs = [triad_by_id[r] for r in c["triad_refs"] if r in triad_by_id]
         adopted = [t for t in refs if t["verdict"].startswith("采纳")]
+        conflicted = [t for t in refs if t["verdict"] == "存疑-证据冲突"]
+        key_claims = [{
+            "triad_id": t["triad_id"], "claim": t["claim"],
+            "numbers": t["claim_numbers"],
+            "conditions": t["claim_conditions"],
+            "locator": t["evidence"]["locator"],
+            "page": t["evidence"]["page"], "year": t["evidence"]["year"],
+        } for t in adopted[:3]]
+        key_txt = "；".join(
+            f"{k['claim'][:60]}（{k['locator']}）" for k in key_claims)
         conclusion = (
             f"概念“{c['concept']}”共关联 {len(refs)} 条三联批注，"
-            f"其中 {len(adopted)} 条采纳；结论："
-            + ("可进入复述与写作，引用时带证据定位。"
+            f"其中 {len(adopted)} 条采纳"
+            + (f"、{len(conflicted)} 条存疑" if conflicted else "")
+            + "；"
+            + (f"关键主张：{key_txt}；" if key_txt else "")
+            + "结论："
+            + ("可进入复述与写作，引用时带证据定位与条件。"
                if adopted else "暂无采纳证据，仅作索引概念保留，不作论断引用。"))
         knowledge_cards.append({
             "concept": c["concept"], "definition": c["definition"],
             "definition_status": c["definition_status"],
             "definition_anchor": c["definition_anchor"],
             "evidence_triads": c["triad_refs"],
+            "key_claims": key_claims,
+            "conflict_triads": [t["triad_id"] for t in conflicted],
             "open_question": (refs[0]["question"] if refs else
                               f"“{c['concept']}”的定义与适用边界是什么？"),
             "conclusion": conclusion})
@@ -386,17 +604,16 @@ def build_cards(triads, concepts):
         claim = t["claim"]
         front_cloze = claim
         blanked = None
-        for num in t["claim_numbers"]:
+        ordered = sorted(
+            t["claim_numbers"],
+            key=lambda n: (0 if any(u in n for u in _NUM_UNIT_PRIORITY)
+                           else (2 if ("°C" in n or n.endswith("K"))
+                                 else 1)))
+        for num in ordered:
             if num and num in front_cloze:
                 front_cloze = front_cloze.replace(num, "____", 1)
                 blanked = num
                 break
-        if blanked is None:
-            m = re.search(r"([\u4e00-\u9fff]{2,10}?(?:速率|效率|产率|活性))",
-                          claim)
-            if m and m.group(1) in claim:
-                front_cloze = claim.replace(m.group(1), "____", 1)
-                blanked = m.group(1)
         if blanked is None:
             hint = _metric_hint(claim)
             if hint != "该主张" and hint in claim:
@@ -436,8 +653,14 @@ def search_triads(query, triads, concepts, limit=5):
     for t in triads:
         if t["verdict"] == "无法定位-已结案":
             continue  # unlocated triads carry no evidence to retrieve
+        ev = t["evidence"]
         hay = " ".join([t["claim"], t["question"],
-                        t["evidence"]["sentence"], t["conclusion"]])
+                        ev["sentence"], t["conclusion"],
+                        " ".join(t.get("annotation_tags") or []),
+                        str(t.get("annotation_kind") or ""),
+                        str(t.get("annotation_color") or ""),
+                        str(ev.get("doc_id") or ""),
+                        str(ev.get("year") or "")])
         sc = overlap(query, hay)
         if sc > 0:
             scored.append((round(sc, 4), t))
@@ -463,6 +686,29 @@ def _library_fact_answer(q, inv, documents, triads, failures):
                      f"别名合并 {len(merged)} 个文档"
                      + ("：" + "；".join(f"{d['doc_id']}→{d['merged_into']}"
                                          for d in merged) if merged else ""))
+        for g in inv["version_groups"]:
+            members = [d for d in documents
+                       if d["source_file"] in g["files"]]
+            detail = "；".join(
+                f"{d['doc_id']}（{d.get('year') or '年份未标注'}，"
+                f"{len(d['sentences'])} 句）" for d in members)
+            facts.append(f"版本组 {g['stem']}：{detail}")
+            by_metric = {}
+            for d in members:
+                for s in d["sentences"]:
+                    metric = _metric_hint(s)
+                    nums = {n.strip() for n in NUM_RE.findall(s)
+                            if n.strip()}
+                    if metric != "该主张" and nums:
+                        by_metric.setdefault(metric, {}).setdefault(
+                            d["doc_id"], set()).update(nums)
+            for metric, per_doc in sorted(by_metric.items()):
+                vals = {tuple(sorted(v)) for v in per_doc.values()}
+                if len(per_doc) > 1 and len(vals) > 1:
+                    facts.append(
+                        f"版本间数值变化（{metric}）："
+                        + "；".join(f"{k}={'、'.join(sorted(v))}"
+                                    for k, v in sorted(per_doc.items())))
     if any(w in ql for w in ("元数据", "metadata", "doi", "年份", "缺失")):
         gaps = {d["doc_id"]: d["metadata_missing"] for d in documents
                 if d["metadata_missing"]}
@@ -531,16 +777,45 @@ def answer_questions(questions, triads, concepts, inv, documents, failures):
             answer = "；".join(facts)
         elif hits and hits[0]["score"] >= 0.4:
             top = next(t for t in triads if t["triad_id"] == hits[0]["triad_id"])
+            ev = top["evidence"]
+            prov = ev["locator"] or ""
+            if ev["page"]:
+                prov += f"，p.{ev['page']}"
+            if ev["year"]:
+                prov += f"，{ev['year']}年"
+            extra = ""
+            if top["claim_numbers"]:
+                extra += f"关键数值：{'、'.join(top['claim_numbers'])}；"
+            if top["claim_conditions"]:
+                extra += f"条件：{'；'.join(top['claim_conditions'])}；"
+            # parallel adopted evidence on the same question is part
+            # of the answer, not a footnote to drop
+            parallel = []
+            for h in hits[1:]:
+                t2 = next((t for t in triads
+                           if t["triad_id"] == h["triad_id"]), None)
+                if t2 and h["score"] >= 0.4 and \
+                        t2["verdict"].startswith("采纳") and \
+                        norm_ws(t2["claim"]) != norm_ws(top["claim"]):
+                    parallel.append(t2)
+            par_txt = ""
+            if parallel:
+                par_txt = "并列证据：" + "；".join(
+                    f"{t2['claim']}（{t2['evidence']['locator']}）"
+                    for t2 in parallel[:2]) + "。"
+            # the triad conclusion already carries claim, numbers,
+            # conditions and provenance — the answer leads with it
+            # instead of repeating the claim three times
             if top["verdict"] == "存疑-证据冲突":
                 status = "partial"
-                answer = f"证据存疑：{top['claim']}。{top['conclusion']}"
+                answer = f"证据存疑。{top['conclusion']}{par_txt}"
             elif top["verdict"] == "驳回-与原文矛盾":
                 status = "answered"
-                answer = (f"原文结论与批注方向相反：{top['claim']}。"
-                          f"{top['conclusion']}")
+                answer = (f"原文结论与批注方向相反。{top['conclusion']}"
+                          f"{par_txt}")
             else:
                 status = "answered"
-                answer = f"{top['claim']}（{top['conclusion']}）"
+                answer = f"{top['conclusion']}{par_txt}"
         elif hits and len(_absent_distinctive(qtext, triads)) / max(
                 1, len([t for t in tokenize(qtext)
                         if t not in QUESTION_GENERIC])) < 0.6:
@@ -576,9 +851,57 @@ def retrieval_test(questions, triads, concepts):
         probes.append({"probe": c["concept"], "kind": "concept_lookup",
                        "hits": hits,
                        "miss_reason": "" if hits else "概念无关联三联批注"})
+    # retrieval entrances by tag / source / year / kind, each probed
+    # the same way so a miss is recorded, never silent
+    index = {"by_concept": {}, "by_tag": {}, "by_source": {},
+             "by_year": {}, "by_kind": {}}
+    for c in concepts:
+        if c["triad_refs"]:
+            index["by_concept"][c["concept"]] = list(c["triad_refs"])
+    for t in triads:
+        if t["verdict"] == "无法定位-已结案":
+            continue
+        for tag in t.get("annotation_tags") or []:
+            index["by_tag"].setdefault(tag, []).append(t["triad_id"])
+        doc = t["evidence"].get("doc_id")
+        if doc:
+            index["by_source"].setdefault(doc, []).append(t["triad_id"])
+        if t["evidence"].get("year"):
+            index["by_year"].setdefault(
+                str(t["evidence"]["year"]), []).append(t["triad_id"])
+        if t.get("annotation_kind"):
+            index["by_kind"].setdefault(
+                t["annotation_kind"], []).append(t["triad_id"])
+    triad_by_id = {t["triad_id"]: t for t in triads}
+
+    def _index_hits(refs):
+        return [{"triad_id": r, "score": 1.0,
+                 "claim": triad_by_id[r]["claim"][:160],
+                 "verdict": triad_by_id[r]["verdict"],
+                 "locator": triad_by_id[r]["evidence"]["locator"],
+                 "page": triad_by_id[r]["evidence"]["page"],
+                 "year": triad_by_id[r]["evidence"]["year"]}
+                for r in refs if r in triad_by_id]
+
+    for tag in sorted(index["by_tag"])[:4]:
+        hits = _index_hits(index["by_tag"][tag])
+        probes.append({"probe": tag, "kind": "tag_lookup", "hits": hits,
+                       "miss_reason": "" if hits else "标签索引无命中"})
+    for doc in sorted(index["by_source"])[:3]:
+        hits = _index_hits(index["by_source"][doc])
+        probes.append({"probe": doc, "kind": "source_lookup",
+                       "hits": hits,
+                       "miss_reason": "" if hits else "来源索引无命中"})
+    for yr in sorted(index["by_year"])[:3]:
+        hits = _index_hits(index["by_year"][yr])
+        probes.append({"probe": yr, "kind": "year_lookup", "hits": hits,
+                       "miss_reason": "" if hits else "年份索引无命中"})
     return {"probes": probes,
             "probe_count": len(probes),
-            "hit_count": sum(1 for p in probes if p["hits"])}
+            "hit_count": sum(1 for p in probes if p["hits"]),
+            "index": index,
+            "index_rule": "按主题（概念）/标签/来源文献/年份/批注类型检索；"
+                          "未命中记录 miss_reason，不以弱相关冒充命中"}
 
 
 def gain_evidence(questions, triads, documents):

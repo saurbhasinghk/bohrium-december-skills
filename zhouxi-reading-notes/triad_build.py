@@ -303,12 +303,69 @@ def contract_pool(state):
                                       for t in triads if t["evidence"]["doc_id"]}),
         "every_triad_has_conclusion": all(t["conclusion"] for t in triads),
         "pending_bucket": 0,
+        "by_verdict": {v: sum(1 for t in triads if t["verdict"] == v)
+                       for v in VERDICTS},
+        "by_kind": {},
+        "by_tag": {},
+        "by_color": {},
     }
+    for t in triads:
+        k = t.get("annotation_kind") or "unknown"
+        coverage["by_kind"][k] = coverage["by_kind"].get(k, 0) + 1
+        for tag in t.get("annotation_tags") or []:
+            coverage["by_tag"][tag] = coverage["by_tag"].get(tag, 0) + 1
+        if t.get("annotation_color"):
+            c = t["annotation_color"]
+            coverage["by_color"][c] = coverage["by_color"].get(c, 0) + 1
     metadata = {d["doc_id"]: {"metadata": d.get("metadata", {}),
                               "missing": d.get("metadata_missing", []),
                               "provenance": d.get("metadata_provenance", {})}
                 for d in docs}
+    ann_by_doc = {}
+    for a in state["annotations"]:
+        if a.get("doc_id"):
+            ann_by_doc[a["doc_id"]] = ann_by_doc.get(a["doc_id"], 0) + 1
+    groups_detail = []
+    for g in inv["version_groups"]:
+        members = [d for d in docs if d["source_file"] in g["files"]]
+        member_rows = [{
+            "doc_id": d["doc_id"], "source_file": d["source_file"],
+            "year": d.get("year"), "sha256": (d.get("sha256") or "")[:16],
+            "sentences": len(d["sentences"]),
+            "annotations_anchored": ann_by_doc.get(d["doc_id"], 0),
+            "merged_into": d.get("merged_into"),
+        } for d in members]
+
+        def _ver_key(d):
+            m = re.search(r"v(\d+)", d["doc_id"])
+            return (d.get("year") or 0, int(m.group(1)) if m else 0,
+                    d["doc_id"])
+        current = max(members, key=_ver_key) if members else None
+        by_metric = {}
+        for d in members:
+            for s in d["sentences"]:
+                mm = re.search(r"([\u4e00-\u9fff]{2,10}?(?:速率|率|效率|"
+                               r"含量|浓度|产量|产率|强度|稳定性|活性))", s)
+                nums = sorted({x.strip() for x in re.findall(
+                    r"\d+(?:\.\d+)?\s*(?:%|％|倍|mmol|mol|°C)?", s)
+                    if x.strip()})
+                if mm and nums:
+                    by_metric.setdefault(mm.group(1), {}).setdefault(
+                        d["doc_id"], set()).update(nums)
+        numeric_changes = [
+            {"metric": metric,
+             "per_version": {k: sorted(v) for k, v in per_doc.items()}}
+            for metric, per_doc in sorted(by_metric.items())
+            if len(per_doc) > 1 and
+            len({tuple(sorted(v)) for v in per_doc.values()}) > 1]
+        groups_detail.append({
+            "stem": g["stem"], "members": member_rows,
+            "current_version": current["doc_id"] if current else None,
+            "current_version_basis": (
+                "年份最新（并列取版本号最高）" if current else "无成员"),
+            "numeric_changes": numeric_changes})
     versions = {"version_groups": inv["version_groups"],
+                "version_groups_detail": groups_detail,
                 "duplicates": inv["duplicates"],
                 "alias_statements": state["alias_statements"],
                 "merged_documents": [
@@ -402,7 +459,13 @@ ALIASES = {
     "卡片": "knowledge_cards", "冲突": "failures_and_recovery",
     "跳过": "failures_and_recovery", "日志": "operation_evidence",
     "变更": "operation_evidence", "对比": "gain_evidence",
-    "基线": "gain_evidence",
+    "基线": "gain_evidence", "索引": "retrieval_test",
+    "检索索引": "retrieval_test", "清单": "library_inventory",
+    "整理": "library_inventory", "出处": "triad_annotations",
+    "页码": "triad_annotations", "标签": "triad_annotations",
+    "颜色": "annotations", "类型": "annotations",
+    "关联": "concept_graph", "search index": "retrieval_test",
+    "index": "retrieval_test", "tags": "triad_annotations",
 }
 
 
@@ -528,6 +591,43 @@ def _digest(state, result):
         lines.append(f"- [{t['triad_id']}] {t['verdict']}｜主张：{t['claim'][:80]}"
                      f"｜证据：{ev['locator']}（{page_disp}, {year_disp}）"
                      f"｜问题：{t['question']}")
+    cov = result.get("coverage", {})
+    lines += ["", "## 覆盖统计", "",
+              f"- 判定分布：{cov.get('by_verdict', {})}",
+              f"- 批注类型：{cov.get('by_kind', {})}",
+              f"- 标签：{cov.get('by_tag', {}) or '无'}"]
+    lines += ["", "## 概念图要点", ""]
+    for e in state["graph"]["edges"][:12]:
+        lines.append(f"- {e['source']} —{e['relation']}→ {e['target']}"
+                     f"（依据：{e['basis'][:80]}）")
+    if not state["graph"]["edges"]:
+        lines.append("- 无带依据的边（不以关键词重合建边）")
+    lines += ["", "## 版本与别名关系", ""]
+    vrel = result.get("version_and_alias_relations", {})
+    for g in vrel.get("version_groups_detail", []):
+        lines.append(f"- 版本组 {g['stem']}：当前版本 "
+                     f"{g['current_version']}（{g['current_version_basis']}）")
+        for m in g["members"]:
+            lines.append(f"  - {m['doc_id']}（{m['year'] or '年份未标注'}，"
+                         f"{m['sentences']} 句，锚定批注 "
+                         f"{m['annotations_anchored']} 条）")
+        for ch in g["numeric_changes"]:
+            lines.append(f"  - 数值变化（{ch['metric']}）："
+                         f"{ch['per_version']}")
+    for md in vrel.get("merged_documents", []):
+        lines.append(f"- 别名合并：{md['doc_id']} → {md['merged_into']}")
+    if not vrel.get("version_groups_detail") and \
+            not vrel.get("merged_documents"):
+        lines.append("- 无版本组与别名合并")
+    lines += ["", "## 检索入口", ""]
+    idx = (state["retrieval"] or {}).get("index", {})
+    lines.append(f"- 按概念 {len(idx.get('by_concept', {}))} 个、"
+                 f"按标签 {len(idx.get('by_tag', {}))} 个、"
+                 f"按来源 {len(idx.get('by_source', {}))} 个、"
+                 f"按年份 {len(idx.get('by_year', {}))} 个、"
+                 f"按批注类型 {len(idx.get('by_kind', {}))} 类；"
+                 f"检索探针 {state['retrieval'].get('hit_count', 0)}/"
+                 f"{state['retrieval'].get('probe_count', 0)} 命中")
     lines += ["", "## 案例问题", ""]
     for a in state["answers"]:
         lines.append(f"- [{a['qid']}] {a['status']}：{a['answer'][:160]}")
@@ -698,6 +798,24 @@ def verify(out_dir, case_path):
     if result.get("status") == "成功" and (
             named_unfilled or result.get("failures_and_recovery") or not triads):
         fail("status 成功 claimed despite unfilled fields, failures or zero triads")
+    # retrieval index and version detail must reference real records
+    rindex = (result.get("retrieval_test") or {}).get("index") or {}
+    for group, mapping in rindex.items():
+        for key, refs in (mapping or {}).items():
+            for ref in refs or []:
+                if ref not in triad_by_id:
+                    fail(f"retrieval index {group}[{key}] ref unknown: {ref}")
+    vrel = result.get("version_and_alias_relations") or {}
+    for g in vrel.get("version_groups_detail", []) or []:
+        member_ids = {m.get("doc_id") for m in g.get("members", [])}
+        if g.get("current_version") is not None and \
+                g["current_version"] not in member_ids:
+            fail(f"version group {g.get('stem')}: current_version "
+                 f"{g['current_version']} not a member")
+    for kc in result.get("knowledge_cards", []) or []:
+        for ref in kc.get("conflict_triads", []) or []:
+            if ref not in triad_by_id:
+                fail(f"knowledge card conflict triad unknown: {ref}")
     # cross-artifact consistency: tampering with a side file must fail
     def _load_artifact(name):
         path = os.path.join(out_dir, name)

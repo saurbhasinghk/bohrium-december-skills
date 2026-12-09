@@ -18,7 +18,9 @@ only the grounded gaps the engine names.
 python3 /skills/weekly-skill/scripts/portfolio_eval.py auto --case /input/case.json --out-dir /app/output --work-dir /app/work
 ```
 
-Step 1 (`auto`) mines `/input` (case.json, task.md, materials:
+Step 1 (`auto`) mines `/input` (case.json incl. inline source
+lists and idea fields, task.md incl. numbered-list topics and
+embedded source records, materials:
 .md/.txt/.csv/.json, PDF text layer incl. hex strings + UTF-16BE +
 ToUnicode, .docx, .html; unsupported formats and encoding-damaged
 files are reported, never silently skipped), drafts every topic's
@@ -64,20 +66,44 @@ cannot_assess / revise decision.
   as `MISSING`, and the topic is decided `revise` with the exact
   sharpening actions named — never scored as-is, never left pending.
 - **Novelty with provenance**: the delta claim's tokens are checked
-  by exact-token containment against every source sentence
-  (Latin word-boundary tokens + CJK bigrams; substrings never
-  match, so "art" cannot fire inside "particular" and 创新 cannot
-  fire inside 新颖性不足）. Containment ≥ 0.60 = covered (the
-  covering sentence and the source's **year** are recorded — a
-  2024 paper covering your "new" delta kills the novelty claim);
-  0.45–0.60 or a paraphrase signal (stemmed Latin + CJK
-  unigrams/bigrams ≥ 0.50) = possible coverage, novelty capped at
-  2 pending your `covers_delta` verdict. A negated delta sentence
-  （不采用新方法 / "does not propose a new method") claims no
-  delta at all: type `none_found`. Scenario transfers and
-  combinations cap at novelty 3 without a `nonobvious_argument`.
-  No source records → novelty is `cannot_assess` (null), never 0
-  and never invented.
+  by exact-token containment against every source sentence and
+  adjacent sentence pair (Latin word-boundary tokens + CJK
+  bigrams; substrings never match, so "art" cannot fire inside
+  "particular" and 创新 cannot fire inside 新颖性不足）.
+  Containment ≥ 0.60 = covered (the covering sentence and the
+  source's **year** are recorded — a 2024 paper covering your
+  "new" delta kills the novelty claim); 0.45–0.60 or a paraphrase
+  signal (stemmed Latin + CJK unigrams/bigrams ≥ 0.50) = possible
+  coverage, novelty capped at 2 pending your `covers_delta`
+  verdict. Source sentences that state a gap or future work
+  （纵向研究仍属空白 / "future work should…") are evidence *for*
+  novelty and are never used as covering sentences; record title
+  lines are labels, not coverage evidence. A negated delta
+  sentence （不采用新方法 / "does not propose a new method")
+  claims no delta at all: type `none_found`. Scenario transfers
+  （首次将 X 应用于 Y / "apply X to Y") are classified as
+  transfers even when dressed as a "new theory" — the
+  reclassification is stated in the decision reasons — and cap at
+  novelty 3 without a `nonobvious_argument`. No source records →
+  novelty is `cannot_assess` (null), never 0 and never invented.
+- **Boundary vs the closest work, line by line**: for each topic,
+  the five comparison dimensions (task / method / data /
+  evaluation / conclusion) are set against the closest source's
+  own dimension sentences with a similarity and a verdict
+  (covered / partially_overlapping / distinct /
+  source_not_reported / topic_not_stated); dimensions a source
+  does not report are named as not directly comparable, with the
+  reason. Every provided record also carries a verdict (closest
+  work for which topics, or background) in the evidence matrix.
+- **Search scope is re-checkable**: databases, queries,
+  inclusion/exclusion criteria and screening flow counts are
+  mined from the materials; a sample size （纳入 400 名患者） is
+  never read as a screening count. Conflicting evidence is a
+  register: every record pair is checked for opposite-polarity
+  or explicitly flagged inconsistencies, and "no conflict found"
+  is stated with its scope. Research gaps combine stated
+  limitations with dimension-absence evidence (a dimension no
+  provided record reports).
 - **Resource premises**: data_access, compute, equipment,
   time_window, skills, ethics_compliance, budget — each
   `evidenced` / `assumed` / `missing` with the grounding sentence.
@@ -113,7 +139,15 @@ cannot_assess / revise decision.
   sharpening, non-positive EV, ≥3 assumed premises, or weak /
   unassessable novelty → revise. Otherwise advance, under the
   milestone gates. There is no pending bucket: "revise" always
-  carries the concrete revision actions.
+  carries the concrete revision actions. Decision reasons cite
+  the specific evidence — covering source id + year + containment
+  + sentence, the named missing premise with its contradicting
+  sentence, the exact missing sharpening fields — in the case's
+  language (Chinese cases get Chinese reasons), and the
+  `evidence_chain` fact traces every judgment (novelty,
+  feasibility, EV, decision) back to a source id, year and
+  excerpt. Outstanding `MISSING` items force `status: partial`:
+  a deliverable with unsharpened topics never claims `completed`.
 - **Portfolio**: topics rank by EV per unit resource cost;
   advance topics are selected in that order until the resource
   budget (parsed from the constraint materials, or the summed

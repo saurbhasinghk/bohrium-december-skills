@@ -349,5 +349,55 @@ xwrite(xgood)
 rX6 = xverify()
 chk("xcheck: restored result passes verify again", rX6.returncode == 0 and "SELF_CHECK: PASS" in rX6.stdout)
 
+
+# ---------------- v3 content-depth regressions ----------------
+# Real-style adversarial cases (natural prose, not cue-aligned):
+# numbered-list topics, Chinese 若…则 falsifiable shapes, scenario
+# transfer dressed as theory, gap sentences that must not cover,
+# screening counts that must not eat sample sizes, boundary table.
+case12 = tmp / "adv-zh"; case12.mkdir(exist_ok=True)
+(case12 / "case.json").write_text(json.dumps({"case_id": "ADV-ZH", "output_contract": {"fields": ["选题评估", "排名", "新颖性评估", "可行性核查", "决策结论", "研究空白", "冲突证据", "证据矩阵", "问题拆解", "检索范围", "status"]}}, ensure_ascii=False))
+(case12 / "task.md").write_text("# 任务\n\n检索在知网与 PubMed 进行，检索式：主题=(肠道菌群)。共检出 860 条，初筛 140 条，最终纳入 4 条。纳入标准为近十年人体研究；排除标准为动物实验。\n\n## 候选选题\n\n### T1 菌群多样性纵向关联\n\n本课题拟以社区招募的 300 名抑郁症患者为研究对象，探讨肠道菌群 alpha 多样性与抑郁症状严重程度之间的关系。主要结局为 PHQ-9 评分变化，菌群多样性以 Shannon 指数测量。与既往横断面研究不同，本课题首次采用 12 个月的纵向随访设计，在三个时间点重复采样，从而能够区分菌群变化与症状变化的先后顺序。若纵向模型显示多样性变化对症状变化的预测效应不显著（p≥0.05）或效应量低于 0.2，则本课题的核心假设不成立。课题组已完成 180 例样本的基线采集，伦理审批已获批，经费已落实。临床医生缺乏可操作的预测工具，现有横断面证据无法指导干预时机。\n\n### T2 粪菌移植治疗抑郁症\n\n本课题计划将健康供体的粪菌移植到抑郁症患者肠道，观察改善效果。研究对象为 120 名中重度抑郁症患者，结局指标为干预 8 周后 PHQ-9 评分下降幅度，对照组接受安慰剂移植。我们首次将粪菌移植这一成熟肠道干预手段应用于抑郁症治疗领域，提出菌群重塑改善情绪的新理论。若移植组与对照组的评分下降差异小于 3 分，则干预无效。供体筛选与移植操作需要三级医院内镜中心配合，目前尚未与任何医院达成合作意向。\n\n### T3 益生菌补充改善抑郁\n\n本课题拟招募 200 名轻度抑郁人群，随机分为益生菌组与安慰剂组，干预 12 周后比较两组 PHQ-9 评分变化。我们提出采用复合益生菌制剂改善抑郁症状的方法，预期益生菌组评分下降幅度显著高于安慰剂组。若组间差异不显著，则假设不成立。益生菌制剂可直接采购，课题组具备双盲试验实施经验，经费充足。\n")
+(case12 / "sources.md").write_text("# 文献记录\n\n## S1 菌群与抑郁横断面研究 (2021)\n\n该研究以 150 名抑郁症患者与 150 名健康对照为对象，比较两组肠道菌群 alpha 多样性差异。研究发现抑郁组 Shannon 指数显著低于对照组。作者指出横断面设计无法确定因果方向，纵向随访研究仍属空白，未来工作应采用重复采样设计。评价指标为 PHQ-9 评分与 Shannon 指数。\n\n## S2 益生菌随机对照试验 (2023)\n\n该随机对照试验招募 240 名轻度抑郁人群，随机分为益生菌组与安慰剂组，干预 12 周后比较 PHQ-9 评分变化。结果显示益生菌组评分下降幅度显著高于安慰剂组，复合益生菌制剂改善抑郁症状的效果得到验证。数据来自双盲试验随访记录。\n\n## S3 粪菌移植治疗肠易激综合征 (2022)\n\n该研究将健康供体粪菌移植到肠易激综合征患者肠道，观察症状改善效果。结果显示移植组症状缓解率显著高于对照组。作者未涉及精神疾病人群，长期安全性随访仅 6 个月。\n\n## S4 菌群多样性队列研究 (2024)\n\n该队列研究纳入 400 名抑郁症患者，测量肠道菌群 alpha 多样性与 PHQ-9 评分。结果显示多样性与症状严重程度无显著相关，与 S1 的结论不一致。作者认为样本来源差异可能导致结论冲突。\n")
+(case12 / "constraints.md").write_text("# 约束条件\n\n本周期组合预算为 5 个资源单位。研究周期为 18 个月。粪菌移植涉及侵入性操作，须取得三级医院合作与专项伦理审批，目前均未落实。课题组无内镜操作资质。益生菌与菌群检测可在本院实验室完成，测序外包经费已预留。\n")
+rA = run("auto", "--case", str(case12 / "case.json"), "--out-dir", str(tmp / "a-out"), "--work-dir", str(tmp / "a-work"))
+repA = json.loads((tmp / "a-out" / "report.json").read_text())
+TA = {t["id"]: t for t in repA["topics"]}
+chk("adv-zh: longitudinal true novelty advances (gap sentence does not cover it)",
+    TA["T1"]["decision"] == "advance" and not TA["T1"]["covered"], f"T1={TA['T1']['decision']} covered={TA['T1']['covered']}")
+chk("adv-zh: scenario transfer dressed as theory reclassified + missing premises -> abandon",
+    TA["T2"]["delta_type"] == "scenario_transfer" and TA["T2"]["transfer_dressed_as_theory"] and TA["T2"]["decision"] == "abandon",
+    f"type={TA['T2']['delta_type']} decision={TA['T2']['decision']}")
+chk("adv-zh: paraphrased duplicate covered by 2023 RCT -> abandon",
+    TA["T3"]["covered"] and TA["T3"]["decision"] == "abandon")
+chk("adv-zh: screening counts are flow counts, not sample sizes (860/140/4)",
+    repA["search_scope"]["screening"] == {"identified": 860, "screened": 140, "included": 4},
+    str(repA["search_scope"]["screening"]))
+chk("adv-zh: inclusion/exclusion criteria mined",
+    bool(repA["search_scope"].get("inclusion_criteria")) and bool(repA["search_scope"].get("exclusion_criteria")))
+chk("adv-zh: S1 vs S4 conflict registered with pairs checked",
+    any(c["source_a"] == "S1" and c["source_b"] == "S4" for c in repA["conflicts"]) and repA["conflict_register"]["pairs_checked"] == 6)
+chk("adv-zh: boundary vs closest work present per topic",
+    all(t["boundary_vs_closest"] for t in repA["topics"]))
+chk("adv-zh: decision reasons cite source id/year (Chinese)",
+    any("S2" in r and "2023" in r for r in TA["T3"]["decision_reasons"]))
+resA = json.loads((tmp / "a-out" / "result.json").read_text())
+chainA = resA["选题评估"][0] if "选题评估" in resA else []
+chk("adv-zh: evidence chain traces novelty to a source position",
+    any("S1" in json.dumps(t.get("closest_prior_work", []), ensure_ascii=False) or t.get("boundary_vs_closest") for t in repA["topics"]))
+
+case13 = tmp / "adv-en"; case13.mkdir(exist_ok=True)
+(case13 / "case.json").write_text(json.dumps({"case_id": "ADV-EN", "output_contract": {"fields": ["选题评估", "排名", "决策结论", "status"]}}, ensure_ascii=False))
+(case13 / "task.md").write_text("# Task\n\nInclusion criteria: adult inpatients. Exclusion criteria: pediatric cohorts. Databases: PubMed and Embase. Screening identified 2,300 records, screened 310, included 4.\n\nCandidate topics:\n\n1. Dynamic risk updating. We study adult inpatients discharged after heart failure. The outcome is 30-day readmission. Our approach updates risk scores every day using the trajectory of lab values, whereas existing models use only admission-day values. This daily updating is the core difference from prior work. We will compare against the LACE index. If the dynamic model does not improve AUC by at least 0.03 over LACE on held-out admissions, the claim fails. We already hold three years of EHR extracts with daily labs for 12,000 admissions, and the ethics board approved secondary use. Readmissions cost the hospital about 8% of its annual operating budget, and discharge planners need earlier warnings.\n\n2. Static admission model. We study the same heart-failure inpatients and predict 30-day readmission from admission-day features. Our model uses gradient boosting on admission features including comorbidity counts and prior utilization. We compare against logistic regression. If AUC improvement is below 0.02, the claim fails. The EHR extract is available.\n\n## Source records\n\n## S1 Admission-day readmission model (2020)\n\nThe task is predicting 30-day readmission after heart failure discharge. The method is gradient boosting on admission-day features including comorbidity counts and prior utilization. Data cover 9,000 admissions. Evaluation reports AUC on held-out admissions. Results show gradient boosting improved AUC over logistic regression.\n\n## S2 LACE validation (2019)\n\nThe task is validating the LACE index for readmission risk. The method scores length of stay, acuity, comorbidity and prior emergency visits. Evaluation uses AUC and calibration. Results show moderate discrimination. A limitation is that LACE uses only admission-time information.\n\n## S3 Daily risk updating pilot (2023)\n\nThe task is updating readmission risk during hospitalization. The method recomputes risk each day from changing vital signs. Data cover 2,000 admissions. Evaluation reports AUC improvement over static scores. Results show daily updating improved AUC by 0.04.\n")
+(case13 / "constraints.md").write_text("# Constraints\n\nThe portfolio budget is 4 resource units. EHR data access is approved. The team has two data scientists and 12 months.\n")
+rB = run("auto", "--case", str(case13 / "case.json"), "--out-dir", str(tmp / "b-out"), "--work-dir", str(tmp / "b-work"))
+repB = json.loads((tmp / "b-out" / "report.json").read_text())
+TB = {t["id"]: t for t in repB["topics"]}
+chk("adv-en: numbered-list topics mined (2 topics, sources in task.md)",
+    len(repB["topics"]) == 2 and len(repB["records"]) == 3, f"topics={len(repB['topics'])} records={len(repB['records'])}")
+chk("adv-en: static duplicate covered by S1 -> abandon; dynamic topic separated",
+    TB["T2"]["covered"] and TB["T2"]["decision"] == "abandon" and TB["T1"]["decision"] in ("advance", "revise"),
+    f"T1={TB['T1']['decision']} T2={TB['T2']['decision']}")
+
 print(f"\n{len(fails)} failures" if fails else "\nALL PASS")
 sys.exit(1 if fails else 0)

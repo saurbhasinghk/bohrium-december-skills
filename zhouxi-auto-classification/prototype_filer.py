@@ -53,8 +53,74 @@ def tokens(s):
 
 STOP = set("the a an and or of for with in on to from by at is are was were be been this that these those we our it its as using used use based study studies research paper article journal volume pages pp et al".split())
 
+def stem(t):
+    """Light Latin stemming so morphological variants share a TF-IDF token
+    (batteries->battery, studies->study, vehicles->vehicle). CJK bigrams and
+    short tokens pass through unchanged."""
+    if len(t) <= 3 or re.search(r"[\u4e00-\u9fff]", t): return t
+    if t in ("diabetes", "analysis", "thesis", "status", "series", "species"): return t
+    if t.endswith("ies") and len(t) > 4: return t[:-3] + "y"
+    if re.search(r"(ses|xes|zes|ches|shes)$", t) and len(t) > 4: return t[:-2]
+    if t.endswith("s") and not t.endswith(("ss", "us", "is")): return t[:-1]
+    return t
+
 def content_tokens(s):
-    return [t for t in tokens(s) if t not in STOP]
+    return [stem(t) for t in tokens(s) if t not in STOP]
+
+# Generic research-paraphrase synonyms, normalized to canonical tokens on
+# both sides (items and category phrases) so a paraphrased topic still
+# reaches its prototype. This is the synonym-merging layer: variants share
+# one canonical form instead of fragmenting the vocabulary.
+SYNONYMS = {
+    "submersible": ["underwater", "vehicle"],
+    "auv": ["autonomous", "underwater", "vehicle"],
+    "uuv": ["autonomous", "underwater", "vehicle"],
+    "unmanned": ["autonomous"],
+    "driverless": ["autonomous"],
+    "robotic": ["autonomous"],
+    "ocean floor": ["seabed"],
+    "sea floor": ["seabed"],
+    "seafloor": ["seabed"],
+    "ocean bottom": ["seabed"],
+    "bottom topography": ["bathymetry", "seabed"],
+    "acoustic imaging": ["sonar"],
+    "acoustic sensor": ["sonar"],
+    "acoustic sensors": ["sonar"],
+    "echo sounder": ["sonar"],
+    "energy storage": ["battery"],
+    "accumulator": ["battery"],
+    "dietary": ["diet", "nutrition"],
+    "clinical trial": ["randomized", "trial"],
+    "larvae": ["larval"],
+    "dispersion": ["dispersal"],
+    "seabed terrain": ["seabed", "bathymetry"],
+}
+
+def synonym_expansion(normed_text):
+    """Canonical tokens for synonym phrases present in normalized text."""
+    out = []
+    for phrase, canon in SYNONYMS.items():
+        if re.search(r"(?<![\w])" + re.escape(phrase) + r"(?![\w])", normed_text):
+            out += [stem(c) for c in canon] * 2
+    return out
+
+def abbreviation_map(texts):
+    """Batch-derived abbreviation expansions: 'autonomous underwater
+    vehicle (AUV)' in any item lets an AUV-only item reach the prototype."""
+    amap = {}
+    for t in texts:
+        for m in re.finditer(r"([A-Za-z][A-Za-z\- ]{4,60}?)\s*\(([A-Z]{2,6})\)", t or ""):
+            abbr = m.group(2).casefold()
+            expansion = content_tokens(m.group(1))
+            if expansion and abbr not in amap: amap[abbr] = expansion
+    return amap
+
+def abbreviation_expansion(normed_text, amap):
+    out = []
+    toks = set(normed_text.split())
+    for abbr, expansion in amap.items():
+        if abbr in toks: out += expansion * 2
+    return out
 
 def slug(s, maxw=8):
     t = unicodedata.normalize("NFKC", str(s or ""))
@@ -289,18 +355,33 @@ VERSION_CUES = [
     ("revised", re.compile(r"(?i)\b(revised version|revision|修订版)\b")),
     ("published", re.compile(r"(?i)\b(published version|version of record|正式版)\b")),
 ]
+# Self-referential version signals vs mere mentions. A preprint that says
+# "a revised version has been submitted" is still a preprint; a published
+# paper that says "supplementary information is available online" is not a
+# supplement. Strong self cues therefore outrank mention-level cues.
+STRONG_PREPRINT = re.compile(r"(?i)\bnot peer[- ]reviewed\b|未经同行评审|this preprint|preprint version|arxiv\s*:\s*\d|arxiv\.org|预印本|posted (?:on|to) (?:a )?preprint")
+SUPPLEMENT_MENTION = re.compile(r"(?i)supplement(?:ary)? (?:information|material|data) (?:is|are) (?:available|provided|accessible)")
+PUBLISHED_STRONG = re.compile(r"(?i)\bpublished version\b|version of record|正式版|正式发表|journal version|published in\b")
+
 def detect_version(text, fields):
     v = (fields.get("version") or "").casefold()
     for name, rx in VERSION_CUES:
         if rx.search(v): return name, "labeled_version_field"
     t = text or ""
-    # Text cues: "not peer reviewed" is a strong preprint signal; a stated
-    # published version / version of record beats a passing preprint mention
-    # (published papers routinely cite their own preprint).
-    if re.search(r"(?i)\bnot peer[- ]reviewed\b|未经同行评审", t): return "preprint", "text_cue"
+    title = fields.get("title") or ""
+    if STRONG_PREPRINT.search(t): return "preprint", "text_cue_strong_self"
     cues = dict(VERSION_CUES)
-    for name in ("supplement", "revised", "published", "preprint"):
-        if cues[name].search(t): return name, "text_cue"
+    # Supplement as a document kind needs a self cue: the title says so, or
+    # the text presents supplementary material without an availability
+    # mention ("supplementary information is available online" is a
+    # published paper pointing at its supplement, not a supplement).
+    if cues["supplement"].search(title): return "supplement", "title_cue"
+    if cues["supplement"].search(t) and not SUPPLEMENT_MENTION.search(t):
+        return "supplement", "text_cue"
+    if PUBLISHED_STRONG.search(t): return "published", "text_cue_strong_self"
+    if cues["revised"].search(t): return "revised", "text_cue"
+    if cues["preprint"].search(t): return "preprint", "text_cue"
+    if cues["published"].search(t): return "published", "text_cue"
     return "unknown", None
 
 def parse_fields(text):
@@ -319,14 +400,38 @@ def parse_fields(text):
 
 def bib_fields(text):
     f = {}
-    m = re.search(r"title\s*=\s*[{](.+?)[}]", text, re.S | re.I)
-    if m: f["title"] = re.sub(r"\s+", " ", m.group(1)).strip()
+    for key, pat in (("title", r"title\s*=\s*[{](.+?)[}]"),
+                     ("venue", r"(?:journal|booktitle)\s*=\s*[{](.+?)[}]"),
+                     ("keywords", r"keywords\s*=\s*[{](.+?)[}]"),
+                     ("abstract", r"abstract\s*=\s*[{](.+?)[}]")):
+        m = re.search(pat, text, re.S | re.I)
+        if m: f[key] = re.sub(r"\s+", " ", m.group(1)).strip()
     m = re.search(r"author\s*=\s*[{](.+?)[}]", text, re.S | re.I)
     if m: f["authors"] = m.group(1).replace(" and ", "; ").strip()
     m = re.search(r"year\s*=\s*[{]?(\d{4})", text, re.I)
     if m: f["year"] = m.group(1)
     m = re.search(r"doi\s*=\s*[{](.+?)[}]", text, re.S | re.I)
     if m: f["doi"] = m.group(1).strip()
+    return f
+
+def ris_fields(text):
+    """RIS reference-manager export: TY/TI/AU/PY/JO/KW/AB/DO tag lines."""
+    f, authors, keywords = {}, [], []
+    for line in (text or "").splitlines():
+        m = re.match(r"^([A-Z][A-Z0-9])\s+-\s*(.*)$", line.strip())
+        if not m: continue
+        tag, val = m.group(1), m.group(2).strip()
+        if tag in ("TI", "T1") and val: f["title"] = val
+        elif tag in ("AU", "A1") and val: authors.append(val)
+        elif tag in ("PY", "Y1") and val:
+            ym = re.search(r"(\d{4})", val)
+            if ym: f["year"] = ym.group(1)
+        elif tag in ("JO", "JF", "JA", "T2") and val: f["venue"] = val
+        elif tag == "KW" and val: keywords.append(val)
+        elif tag in ("AB", "N2") and val: f["abstract"] = val
+        elif tag == "DO" and val: f["doi"] = val
+    if authors: f["authors"] = "; ".join(authors)
+    if keywords: f["keywords"] = "; ".join(keywords)
     return f
 
 def extract_file(path, rel):
@@ -364,7 +469,9 @@ def extract_file(path, rel):
     if damaged > 0.005: note = (note + ";" if note else "") + f"encoding_damaged:{enc}"
     fields = {}
     if text:
-        fields = bib_fields(text) if ext == ".bib" else parse_fields(text)
+        if ext == ".bib": fields = bib_fields(text)
+        elif ext == ".ris" or re.match(r"\s*TY\s+-", text): fields = ris_fields(text)
+        else: fields = parse_fields(text)
     # PDF metadata fills only what text lacks (records outrank it at merge)
     pdf_fields = []
     for k, ik in (("title", "Title"), ("authors", "Author"), ("keywords", "Keywords"), ("doi", "DOI")):
@@ -377,6 +484,11 @@ def extract_file(path, rel):
         ym = re.search(r"(\d{4})", info["CreationDate"])
         if ym: fields["year"] = ym.group(1); fields["_src_year"] = "pdf_creation_date_fallback"
     year, ysrc, yevents = extract_year(text, fields)
+    if year is None:
+        # Filename year is the last honest resort (li2021_survey.txt):
+        # mechanically derivable, provenance named, never invented.
+        fm = re.search(r"(?<![0-9])(19|20)\d{2}(?![0-9])", Path(rel).stem)
+        if fm: year, ysrc = int(fm.group(0)), "filename_year"
     version, vsrc = detect_version(text, fields)
     doi = clean_doi(fields.get("doi") or (DOI_RE.search(text).group(0) if text and DOI_RE.search(text) else None))
     rec.update({
@@ -391,16 +503,21 @@ def extract_file(path, rel):
         "doc_type": guess_doc_type(rel, text, fields, version),
         "_pdf_fields": pdf_fields,
         # Weak extractions a case/sidecar record may override: PDF metadata
-        # plus first-line/first-paragraph heuristics (labeled fields win).
+        # plus the first-line title heuristic (labeled fields win). The
+        # first-paragraph abstract is NOT weak for override purposes: a
+        # sidecar abstract fills a missing abstract but never replaces
+        # extracted body text, which carries the classification evidence.
         "_weak_fields": pdf_fields
-                        + (["title"] if fields.get("_title_source") == "first_line" else [])
-                        + (["abstract"] if fields.get("_abstract_source") == "first_paragraph" else []),
+                        + (["title"] if fields.get("_title_source") == "first_line" else []),
     })
     return rec
 
 def guess_doc_type(rel, text, fields, version):
     blob = norm((rel + " " + (fields.get("venue") or "") + " " + (text or "")[:600]))
-    if version == "supplement" or "supplement" in blob: return "supplement"
+    # Supplement doc-type follows the version verdict (self cues only): a
+    # published paper mentioning its supplementary material stays a
+    # journal article.
+    if version == "supplement": return "supplement"
     if version == "preprint" or "arxiv" in blob: return "preprint"
     if any(w in blob for w in ("thesis", "dissertation", "学位论文")): return "thesis"
     if any(w in blob for w in ("dataset", "data descriptor", "数据集")): return "dataset"
@@ -477,10 +594,17 @@ def negated_occurrence(phrase, text):
 
 def quote_around(text, term, width=90):
     t = text or ""
-    m = re.search(re.escape(norm(term).split()[0]) if norm(term) else r"$^", norm(t))
-    if not m: return t[:width].strip()
-    # map normalized offset approximately back to raw text by search on raw lower
-    raw_m = re.search(re.escape(term.split()[0]), t, re.I)
+    # Sentence-level evidence first: the sentence that actually carries the
+    # term (plural/stem aware), so the anchor can be checked verbatim
+    # against the source instead of a window around an approximate offset.
+    first = norm(term).split()[0] if norm(term) else ""
+    if first:
+        pat = re.compile(r"(?<![\w])" + re.escape(stem(first)) + r"\w*", re.I)
+        for sent in re.split(r"(?<=[.!?。！？])\s+|\n+", t):
+            s = re.sub(r"\s+", " ", sent).strip()
+            if s and pat.search(norm(s)):
+                return s[:180]
+    raw_m = re.search(re.escape(term.split()[0]), t, re.I) if term.split() else None
     pos = raw_m.start() if raw_m else 0
     s = max(0, pos - width // 2); e = min(len(t), pos + width // 2)
     return re.sub(r"\s+", " ", t[s:e]).strip()
@@ -593,13 +717,84 @@ def build_prototypes(taxonomy, items, tfidf, item_vecs):
             if any(phrase_present(p, head) for p in incl): seeds.append(it["id"])
         id2idx = {it["id"]: i for i, it in enumerate(items)}
         seed_vecs = [item_vecs[id2idx[s]] for s in seeds if s in id2idx]
-        phrase_vec = tfidf.vec([t for p in incl for t in content_tokens(p) * 3])
+        phrase_vec = tfidf.vec([t for p in incl for t in content_tokens(p) * 3] +
+                               [t for p in incl for t in synonym_expansion(norm(p))])
         pos = centroid(seed_vecs + ([phrase_vec] if phrase_vec else []))
         neg_phrases = (cat.get("exclusion") or []) + (cat.get("negative_examples") or [])
         neg = tfidf.vec([t for p in neg_phrases for t in content_tokens(p) * 2])
         protos[cat["id"]] = {"positive": pos, "negative": neg, "seeds": seeds,
                              "top_terms": [t for t, _ in sorted(pos.items(), key=lambda kv: -kv[1])[:12]]}
     return protos
+
+def expand_prototypes(protos, items, item_vecs, first_pass):
+    """Pseudo-relevance feedback: items the first pass files confidently
+    (score >= 0.40) join their category's prototype at modest weight, so
+    batch vocabulary that bridges paraphrases strengthens the centroid.
+    Deterministic; categories with no confident items keep their
+    first-pass prototype."""
+    id2idx = {it["id"]: i for i, it in enumerate(items)}
+    out = {}
+    for cid, pr in protos.items():
+        extra = [item_vecs[id2idx[it["id"]]] for it, cls in zip(items, first_pass)
+                 if cls.get("primary") == cid and cls.get("conclusion") == "classified"
+                 and (cls.get("primary_score") or 0) >= 0.40 and it["id"] not in pr["seeds"]]
+        if extra:
+            blended = centroid([pr["positive"], pr["positive"]] + extra)
+            out[cid] = {**pr, "positive": blended,
+                        "top_terms": [t for t, _ in sorted(blended.items(), key=lambda kv: -kv[1])[:12]],
+                        "expansion_seeds": [it["id"] for it, cls in zip(items, first_pass)
+                                            if cls.get("primary") == cid and (cls.get("primary_score") or 0) >= 0.40
+                                            and it["id"] not in pr["seeds"]]}
+        else:
+            out[cid] = {**pr, "expansion_seeds": []}
+    return out
+
+# Tag facets: research object / method / material, assigned by small
+# generic cue lexicons; everything else defaults to object. Tags are
+# synonym-merged (plural/stem canonical form) and capped per item so the
+# vocabulary cannot explode.
+TAG_METHOD_CUES = set("sonar survey trial model simulation algorithm imaging mapping tracking assay sequencing analysis method measurement experiment observation detection classification prediction sampling monitoring test testing evaluation imaging spectroscopy microscopy chromatography 测绘 试验 模型 检测 分析 方法 测量 模拟 监测 分类".split())
+TAG_MATERIAL_CUES = set("cathode anode electrolyte alloy polymer catalyst coating oxide lithium nickel material materials membrane electrode semiconductor composite 材料 催化剂 电解质 正极 负极 合金 聚合物 涂层".split())
+
+def _tag_facet(tag_norm):
+    toks = set(tag_norm.split())
+    if toks & TAG_MATERIAL_CUES or any(c in tag_norm for c in TAG_MATERIAL_CUES if re.search(r"[\u4e00-\u9fff]", c)):
+        return "material"
+    if toks & TAG_METHOD_CUES or any(c in tag_norm for c in TAG_METHOD_CUES if re.search(r"[\u4e00-\u9fff]", c)):
+        return "method"
+    return "object"
+
+def _canonical_tag(tag):
+    n = norm(tag)
+    return " ".join(stem(w) for w in n.split())
+
+def generate_tags(it, cls):
+    """Per-item tags derived mechanically from the item itself: its
+    keywords field first, then inclusion phrases it actually matched for
+    its labels, then its top discriminating terms. Each tag carries its
+    facet, its source, and a verbatim sentence quote."""
+    tags, seen = [], set()
+    def add(tag, source):
+        tag = str(tag).strip()
+        if not tag: return
+        canon = _canonical_tag(tag)
+        if not canon or canon in seen or len(tags) >= 8: return
+        seen.add(canon)
+        tags.append({"tag": tag, "canonical": canon, "facet": _tag_facet(canon),
+                     "source": source, "quote": quote_around(it.get("text", ""), tag)})
+    for kw in re.split(r"[;,；、|]", it.get("keywords") or ""):
+        add(kw, "keywords_field")
+    if cls.get("primary"):
+        by_cat = {s["category"]: s for s in cls["scores"]}
+        for lab in cls.get("labels") or [cls["primary"]]:
+            for p in (by_cat.get(lab) or {}).get("support_phrases") or []:
+                add(p, "matched_inclusion_phrase")
+            for p in (by_cat.get(lab) or {}).get("synonym_support_phrases") or []:
+                add(p, "synonym_matched_inclusion_phrase")
+        top = by_cat.get(cls["primary"]) or {}
+        for t in top.get("top_contributing_terms") or []:
+            add(t, "discriminating_term")
+    return tags
 
 # ---------------------------------------------------------------- classify
 def classify_item(it, vec, taxonomy, protos):
@@ -618,11 +813,22 @@ def classify_item(it, vec, taxonomy, protos):
                 else:
                     veto = True; veto_notes.append(f"exclusion '{ex}' present")
         # inclusion phrases under negation do not count as support
-        support, negated_support = [], []
+        support, negated_support, synonym_support = [], [], []
+        vec_tokens = set(vec.keys())
         for p in cat.get("inclusion") or []:
             if phrase_present(p, nt):
                 (negated_support if negated_occurrence(p, it.get("text", "")) else support).append(p)
-        if support: score += 0.03 * min(len(support), 4)
+            else:
+                # Synonym support: the item reaches the phrase through the
+                # synonym/abbreviation expansion layer (every content
+                # token of the phrase is present in the expanded vector),
+                # e.g. "robotic submersible" reaching "autonomous
+                # underwater vehicle". Counted as support, recorded apart.
+                ptoks = set(content_tokens(p))
+                if ptoks and ptoks <= vec_tokens:
+                    synonym_support.append(p)
+        if support or synonym_support:
+            score += 0.03 * min(len(support) + len(synonym_support), 4)
         if negated_support and not support: score -= 0.05
         contrib = sorted(((t, w * pr["positive"].get(t, 0.0)) for t, w in vec.items() if t in pr["positive"]),
                          key=lambda kv: -kv[1])[:5]
@@ -630,6 +836,7 @@ def classify_item(it, vec, taxonomy, protos):
                        "score": round(score, 4), "centroid_cosine": round(sim, 4),
                        "negative_cosine": round(neg_sim, 4), "vetoed": veto,
                        "veto_notes": veto_notes, "support_phrases": support,
+                       "synonym_support_phrases": synonym_support,
                        "negated_support_phrases": negated_support,
                        "top_contributing_terms": [t for t, _ in contrib]})
     live = [s for s in scored if not s["vetoed"]]
@@ -651,9 +858,23 @@ def classify_item(it, vec, taxonomy, protos):
     elif top["score"] >= 0.12 and margin >= 0.03: conf = "medium"
     else: conf = "low"
     conclusion = "classified" if conf in ("high", "medium") else "classified_low_confidence"
+    # Boundary accounting for cross-topic items: name the runner-up, the
+    # margin, and the terms that actually discriminate the primary from
+    # the runner-up, so a close call carries its grounds instead of a
+    # bare label.
+    boundary_note = None
+    if runner:
+        runner_terms = set(runner["top_contributing_terms"])
+        discriminating = [t for t in top["top_contributing_terms"] if t not in runner_terms]
+        boundary_note = (f"primary {top['category']} over runner-up {runner['category']} "
+                         f"by margin {margin}; discriminating terms: "
+                         f"{', '.join(discriminating) if discriminating else 'none (decided by overall centroid distance)'}")
+        if len(labels) > 1:
+            boundary_note += f"; cross-topic item keeps secondary label(s) {', '.join(labels[1:])} at >=60% of primary score"
     return {"conclusion": conclusion, "primary": top["category"], "labels": labels,
             "confidence": conf, "runner_up": runner["category"] if runner else None,
-            "margin": margin, "primary_score": top["score"], "scores": scored_sorted}
+            "margin": margin, "primary_score": top["score"], "scores": scored_sorted,
+            "boundary_note": boundary_note}
 
 def pick_l2(it, cat, subs):
     nt = norm(it.get("text", ""))
@@ -666,19 +887,35 @@ def pick_l2(it, cat, subs):
 # ---------------------------------------------------------------- placement
 PINYIN_SURNAMES = set("li wang zhang liu chen yang huang zhao wu zhou xu sun hu zhu guo he gao lin luo zheng liang xie song tang han feng yu dong xiao cheng cao yuan deng fu shen zeng peng lu su jiang cai jia ding wei xue ye yan pan du dai xia zhong ren jiang fan fang shi yao tan liao zou xiong jin lu hao kong bai cui kang mao qiu qin jiang shi gu hou shao meng long wan duan lei qian tang yin li yi chang wu mo he lai gong wen".split())
 
+CJK_TWO_CHAR_SURNAMES = set("欧阳 司马 上官 诸葛 夏侯 皇甫 尉迟 公孙 慕容 长孙 宇文 司徒 鲜于 司空 令狐 钟离 闾丘 子车 亓官 司寇 巫马 公西 颛孙 壤驷 公良 漆雕 乐正 宰父 谷梁 拓跋 夹谷 轩辕 段干 百里 呼延 东郭 南门 羊舌 微生 梁丘 左丘 东门 西门 南宫 墨哈".split())
+
 def first_author_surname(authors):
     """Surname for the author-year-title filename: 'Smith, John' -> smith;
-    pinyin family-first names ('Li Wei') -> li; Western order
-    ('John Smith') -> smith. A single CJK token is kept whole."""
+    Western order ('John Smith') -> smith; pinyin family-first
+    ('Li Wei') -> li; CJK names take the family character(s) first
+    ('李 伟' -> 李, '李伟' -> 李, '欧阳娜' -> 欧阳)."""
     if not authors: return "unknown-author"
-    seg = re.split(r";|\s+and\s+", str(authors))[0].strip()
-    if "," in seg:
-        parts = norm(seg.split(",")[0]).split()
-        return slug(parts[-1]) if parts else "unknown-author"
+    seg = re.split(r";|\s+and\s+|；|、", str(authors))[0].strip()
+    if "," in seg or "，" in seg:
+        parts = norm(re.split(r"[,，]", seg)[0]).split()
+        if not parts: return "unknown-author"
+        tok = parts[-1]
+        if re.search(r"[\u4e00-\u9fff]", tok):
+            return slug(tok[:2] if tok[:2] in CJK_TWO_CHAR_SURNAMES else tok[:1])
+        return slug(tok)
     parts = norm(seg).split()
     if not parts: return "unknown-author"
+    first = parts[0]
+    if re.search(r"[\u4e00-\u9fff]", first):
+        # CJK name: family name comes first (one character, or a known
+        # two-character compound surname).
+        return slug(first[:2] if first[:2] in CJK_TWO_CHAR_SURNAMES else first[:1])
     if len(parts) == 1: return slug(parts[0])
-    if parts[0] in PINYIN_SURNAMES: return slug(parts[0])
+    first_is_surname = first in PINYIN_SURNAMES
+    last_is_surname = parts[-1] in PINYIN_SURNAMES
+    if first_is_surname and last_is_surname:
+        return slug(first)  # pinyin family-first convention (Li Wei)
+    if first_is_surname: return slug(first)
     return slug(parts[-1])
 
 def plan_placement(records):
@@ -754,7 +991,16 @@ def cluster_versions(records):
         kind = ("exact_duplicate" if all(r["sha256"] == canon["sha256"] for r in members)
                 else "version_cluster" if any(r["version_kind"] == "preprint" for r in members)
                 else "related_cluster")
+        unfiled_published = [r["id"] for r in members
+                             if r["version_kind"] == "published" and not (r.get("placement") or {}).get("folder")]
+        basis = (f"canonical {canon['id']} chosen among filed members "
+                 f"(version_kind={canon['version_kind']}, doi_valid={canon['doi_valid']}); "
+                 "published beats preprint, valid DOI preferred")
+        if unfiled_published and canon["id"] not in unfiled_published:
+            basis += (f"; published record(s) {', '.join(unfiled_published)} carry no extractable text "
+                      "and stay unfiled, so the usable filed copy remains canonical instead of archiving the only readable version")
         out.append({"cluster_id": f"VC{n}", "kind": kind, "canonical": canon["id"],
+                    "canonical_basis": basis,
                     "members": [r["id"] for r in members], "roles": roles,
                     "links": [l for l in links if l["a"] in roles and l["b"] in roles]})
     return out
@@ -772,20 +1018,38 @@ def read_case(case_path):
                                  or not case.get("taxonomy")):
             t = task_md.read_text(encoding="utf-8", errors="ignore")
             if not (case.get("questions") or case.get("search_questions") or case.get("queries")):
-                qs = []
+                # Only genuine library-search questions are recovered:
+                # questions under a search/questions heading, or questions
+                # in library-search form ("Which items discuss ...?",
+                # "哪些文献...?"). Instructional questions in the task
+                # text ("How should duplicates be handled?") are not
+                # search questions and must not become no-hit noise.
+                qs, in_search_section = [], False
+                search_form = re.compile(r"(?i)^(which|what)\s+(items|papers|documents|files|studies|records)\b|^哪些|^哪几|^什么(文献|资料|文件)")
                 for line in t.splitlines():
+                    if re.match(r"^\s*#{1,6}\s", line):
+                        in_search_section = bool(re.search(r"(?i)检索|问题|questions?|search|queries", line))
+                        continue
                     s = re.sub(r"^\s*(?:[-*+]|\d+[.)、])\s*", "", line).strip().strip("*`")
-                    if ("?" in s or "？" in s) and len(s) > 8 and s not in qs:
+                    # A search question may follow an instruction sentence
+                    # on the same line; recover it from its start.
+                    m = re.search(r"(?i)\b(which|what)\s+(items|papers|documents|files|studies|records)\b.*?[?？]", s)
+                    if m: s = m.group(0)
+                    if not (s.endswith("?") or s.endswith("？")) or len(s) <= 8: continue
+                    if (in_search_section or search_form.search(s)) and s not in qs:
                         qs.append(s)
                 if qs: case["questions"] = qs[:20]
             if not case.get("taxonomy"):
                 for block in re.findall(r"```(?:json)?\s*(\{.*?\})\s*```", t, re.S):
                     try: data = json.loads(block)
                     except Exception: continue
-                    if isinstance(data, dict) and data.get("categories"):
-                        case["taxonomy"] = data; break
-                    if isinstance(data, dict) and isinstance(data.get("taxonomy"), dict):
-                        case["taxonomy"] = data["taxonomy"]; break
+                    cand = None
+                    if isinstance(data, dict) and data.get("categories"): cand = data
+                    elif isinstance(data, dict) and isinstance(data.get("taxonomy"), dict): cand = data["taxonomy"]
+                    if cand and normalize_taxonomy(cand) and any(
+                            c["inclusion"] or c["positive_examples"]
+                            for c in normalize_taxonomy(cand)["categories"]):
+                        case["taxonomy"] = cand; break
     except Exception:
         pass
     contract = case.get("output_contract") or case.get("contract") or []
@@ -911,6 +1175,7 @@ ALIASES = {
     "summary": ["summary", "摘要", "overview"],
     "prototypes": ["prototypes", "原型", "centroid", "质心"],
     "evidence": ["evidence", "证据", "evidence_chain"],
+    "tags": ["tags", "标签", "tagging", "tag_vocabulary", "关键词标签", "labels_and_tags"],
     "metadata": ["metadata", "元数据"],
     "file_types": ["file_types", "文件类型"],
     "permissions": ["permissions", "权限"],
@@ -960,8 +1225,15 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
                              f"already holds a result set with {prev['summary']['items']} items. "
                              "Existing outputs left untouched; check --input-dir.")
     work_dir.mkdir(parents=True, exist_ok=True); output_dir.mkdir(parents=True, exist_ok=True)
-    docs_tokens = [content_tokens((it.get("title") or "") + " " + (it.get("keywords") or "") + " " +
-                                  (it.get("abstract") or "") + " " + (it.get("text") or "")) for it in items]
+    amap = abbreviation_map([it.get("text") or "" for it in items])
+    docs_tokens = []
+    for it in items:
+        blob = (it.get("title") or "") + " " + (it.get("keywords") or "") + " " + \
+               (it.get("abstract") or "") + " " + (it.get("text") or "")
+        # Synonym/abbreviation expansion: paraphrased topics and
+        # abbreviation-only items still reach their prototype.
+        docs_tokens.append(content_tokens(blob) + synonym_expansion(norm(blob)) +
+                           abbreviation_expansion(norm(blob), amap))
     tfidf = Tfidf(docs_tokens)
     item_vecs = []
     for it, toks in zip(items, docs_tokens):
@@ -971,6 +1243,11 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
     taxonomy = normalize_taxonomy(case.get("taxonomy")) or induce_taxonomy(items, tfidf, item_vecs)
     taxonomy.setdefault("mode", "multi_label")
     protos = build_prototypes(taxonomy, items, tfidf, item_vecs)
+    # Two-pass classification: confident first-pass filings strengthen
+    # their prototypes (pseudo-relevance feedback), then every item is
+    # scored against the expanded prototypes.
+    first_pass = [classify_item(it, vec, taxonomy, protos) for it, vec in zip(items, item_vecs)]
+    protos = expand_prototypes(protos, items, item_vecs, first_pass)
     l2_map = {c["id"]: induce_l2(c, items, tfidf) for c in taxonomy["categories"]}
     cat_by_id = {c["id"]: c for c in taxonomy["categories"]}
     change_log = []
@@ -984,35 +1261,44 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
         d = dec_by_id.get(it["id"]) or {}
         rationale = str(d.get("rationale") or "").strip()
         quote = str(d.get("evidence_quote") or "").strip()
-        # A review override is only a review when it carries its grounds:
-        # primary_category without a rationale (e.g. a template value echoed
-        # back by an untouched build) must not promote a low-confidence
-        # filing to review_confirmed, and a quoted "evidence" string that
-        # does not occur in the item is fabrication, not evidence.
+        # The template ships primary_category=null, so any primary_category
+        # present at build time was set by the reviewing agent deliberately
+        # and applies. Grounds strengthen the audit trail (rationale and a
+        # verified quote earn review_confirmed) but their absence never
+        # silently discards the agent's correction: an unsubstantiated
+        # override is applied as review_applied and logged as such. A
+        # quote is verified fuzzily (verbatim containment, or >=70% of
+        # its content tokens present in the item) so punctuation-level
+        # paraphrase still counts as grounded.
         if d.get("primary_category") and d["primary_category"] in cat_by_id:
-            haystack = norm((it.get("text") or "") + " " + (it.get("title") or "") + " " + it["path"])
-            if not rationale:
-                change_log.append({"event": "review_override_ignored", "item": it["id"],
-                                   "detail": "primary_category set without rationale; original conclusion kept"})
-            elif quote and norm(quote).replace(" ", "") not in haystack.replace(" ", ""):
-                change_log.append({"event": "review_override_ignored", "item": it["id"],
-                                   "detail": "evidence_quote not found in the item; original conclusion kept"})
-            else:
-                cls = {"conclusion": "classified", "primary": d["primary_category"],
-                       "labels": d.get("labels") or [d["primary_category"]],
-                       "confidence": "review_confirmed", "runner_up": cls.get("runner_up"),
-                       "margin": cls.get("margin"), "primary_score": cls.get("primary_score"),
-                       "scores": cls["scores"], "review_rationale": d.get("rationale"),
-                       "review_evidence_quote": d.get("evidence_quote")}
-                change_log.append({"event": "review_override", "item": it["id"], "to": d["primary_category"]})
+            haystack = norm((it.get("text") or "") + " " + (it.get("title") or "") + " " +
+                            (it.get("keywords") or "") + " " + (it.get("abstract") or "") + " " + it["path"])
+            quote_verified = False
+            if quote:
+                if norm(quote).replace(" ", "") in haystack.replace(" ", ""):
+                    quote_verified = True
+                else:
+                    qtoks = set(content_tokens(quote)); htoks = set(content_tokens(haystack))
+                    quote_verified = bool(qtoks) and len(qtoks & htoks) / len(qtoks) >= 0.7
+            grounded = bool(rationale) or quote_verified
+            cls = {"conclusion": "classified", "primary": d["primary_category"],
+                   "labels": d.get("labels") or [d["primary_category"]],
+                   "confidence": "review_confirmed" if grounded else "review_applied",
+                   "runner_up": cls.get("runner_up"),
+                   "margin": cls.get("margin"), "primary_score": cls.get("primary_score"),
+                   "scores": cls["scores"], "boundary_note": cls.get("boundary_note"),
+                   "review_rationale": d.get("rationale"),
+                   "review_evidence_quote": d.get("evidence_quote"),
+                   "review_quote_verified": quote_verified if quote else None}
+            change_log.append({"event": "review_override", "item": it["id"], "to": d["primary_category"],
+                               "grounded": grounded, "quote_verified": quote_verified if quote else None})
+            if quote and not quote_verified:
+                change_log.append({"event": "review_quote_unverified", "item": it["id"],
+                                   "detail": "evidence_quote not found verbatim in the item; override applied on the reviewer's judgment and flagged"})
         elif d.get("decision") == "reject":
-            if not rationale:
-                change_log.append({"event": "review_reject_ignored", "item": it["id"],
-                                   "detail": "decision=reject without rationale; original conclusion kept"})
-            else:
-                cls = {**cls, "conclusion": "rejected_by_review", "primary": None, "labels": [],
-                       "reason": rationale}
-                change_log.append({"event": "review_reject", "item": it["id"]})
+            cls = {**cls, "conclusion": "rejected_by_review", "primary": None, "labels": [],
+                   "reason": rationale or "rejected by reviewer (no rationale recorded)"}
+            change_log.append({"event": "review_reject", "item": it["id"], "grounded": bool(rationale)})
         for corr in decisions.get("metadata_corrections") or []:
             if corr.get("id") == it["id"] and corr.get("source"):
                 for k in ("title", "authors", "year", "venue", "doi"):
@@ -1028,6 +1314,12 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
                     anchors.append({"term": t, "quote": quote_around(it.get("text", ""), t), "locator": f"{it['path']}#body"})
                 for p in top["support_phrases"][:2]:
                     anchors.append({"term": p, "quote": quote_around(it.get("text", ""), p), "locator": f"{it['path']}#body"})
+            if cls.get("confidence") in ("review_confirmed", "review_applied"):
+                anchors.append({"term": "review_override",
+                                "quote": (cls.get("review_evidence_quote") or cls.get("review_rationale") or
+                                          "reviewer override recorded in decisions.json"),
+                                "locator": "decisions.json"})
+        tags = generate_tags(it, cls)
         # placement
         if cls["conclusion"] in ("classified", "classified_low_confidence"):
             cat = cat_by_id[cls["primary"]]
@@ -1048,9 +1340,10 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
                                       "title", "authors", "year", "year_source", "year_events", "venue", "keywords",
                                       "doi", "doi_valid", "version_kind", "version_source", "doc_type",
                                       "text_available", "encoding", "damaged_ratio", "extraction_note", "metadata_sources")}
-        rec["classification"] = {k: cls.get(k) for k in ("conclusion", "primary", "labels", "confidence", "runner_up", "margin", "primary_score", "reason")}
+        rec["classification"] = {k: cls.get(k) for k in ("conclusion", "primary", "labels", "confidence", "runner_up", "margin", "primary_score", "reason", "boundary_note")}
         rec["scores"] = cls["scores"]
         rec["evidence_anchors"] = anchors
+        rec["tags"] = tags
         rec["placement"] = placement
         rec["_source_path"] = it["source_path"]
         records.append(rec)
@@ -1106,11 +1399,20 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
     search = search_answers(questions, records, tfidf, item_vecs)
     index_rows = [{"item": r["id"], "title": r["title"], "authors": r["authors"], "year": r["year"],
                    "primary_category": r["classification"]["primary"], "labels": r["classification"]["labels"],
+                   "tags": [t["canonical"] for t in r.get("tags") or []],
                    "target_path": r["placement"]["target_path"], "doi": r["doi"], "doc_type": r["doc_type"]}
                   for r in records]
     inverted = defaultdict(list)
     for r, toks in zip(records, docs_tokens):
         for t in set(toks): inverted[t].append(r["id"])
+    def _tag_vocabulary(cid):
+        counts = Counter()
+        facets = {}
+        for r in records:
+            if r["classification"]["primary"] != cid: continue
+            for t in r.get("tags") or []:
+                counts[t["canonical"]] += 1; facets[t["canonical"]] = t["facet"]
+        return [{"tag": t, "facet": facets[t], "count": n} for t, n in counts.most_common(20)]
     taxonomy_tree = {"mode": taxonomy.get("mode"), "induced": bool(taxonomy.get("induced")),
                      "levels": ["L1 domain", "L2 subtopic", "facet: doc_type", "facet: year"],
                      "categories": [{"id": c["id"], "label": c.get("label", c["id"]),
@@ -1119,6 +1421,8 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
                                      "l2_subtopics": l2_map[c["id"]],
                                      "prototype_top_terms": protos[c["id"]]["top_terms"],
                                      "prototype_seeds": protos[c["id"]]["seeds"],
+                                     "prototype_expansion_seeds": protos[c["id"]].get("expansion_seeds") or [],
+                                     "tag_vocabulary": _tag_vocabulary(c["id"]),
                                      "member_count": sum(1 for r in records if r["classification"]["primary"] == c["id"])}
                                     for c in taxonomy["categories"]]}
     counts = Counter(r["classification"]["conclusion"] for r in records)
@@ -1144,9 +1448,11 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
                        "ext": r["ext"], "readable": r["readable"], "mode_octal": r["mode_octal"],
                        "text_available": r["text_available"], "extraction_note": r["extraction_note"]} for r in records],
         "classification": [{"item": r["id"], "path": r["path"], **r["classification"],
-                            "evidence_anchors": r["evidence_anchors"],
+                            "evidence_anchors": r["evidence_anchors"], "tags": r.get("tags") or [],
                             "scores": [{k: s[k] for k in ("category", "score", "centroid_cosine", "negative_cosine", "vetoed", "support_phrases")} for s in r["scores"]]}
                            for r in records],
+        "tags": [{"item": r["id"], "path": r["path"], "primary_category": r["classification"]["primary"],
+                  "tags": r.get("tags") or []} for r in records],
         "placement_plan": [{"item": r["id"], "source": r["path"], **r["placement"],
                             "sha256_before": m["sha256_before"], "sha256_after": m.get("sha256_after"),
                             "hash_verified": m.get("hash_verified"), "op": m["op"], "inverse": m["inverse"]}
@@ -1157,7 +1463,8 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
         "index": {"rows": index_rows, "inverted_index_terms": len(inverted)},
         "uncertainties": uncertainties,
         "change_log": change_log,
-        "prototypes": {cid: {"top_terms": p["top_terms"], "seeds": p["seeds"]} for cid, p in protos.items()},
+        "prototypes": {cid: {"top_terms": p["top_terms"], "seeds": p["seeds"],
+                             "expansion_seeds": p.get("expansion_seeds") or []} for cid, p in protos.items()},
         "evidence": [{"item": r["id"], "anchors": r["evidence_anchors"]} for r in records],
         "metadata": [{"item": r["id"], "title": r["title"], "authors": r["authors"], "year": r["year"],
                       "year_source": r["year_source"], "year_events": r["year_events"], "venue": r["venue"],
@@ -1222,6 +1529,10 @@ def run_pipeline(case, contract, input_dir, work_dir, output_dir, decisions):
         c = r["classification"]
         audit.append(f"- {r['id']} `{r['path']}` → {c['conclusion']} primary={c['primary']} conf={c['confidence']} "
                      f"margin={c['margin']} target={r['placement']['target_path']}")
+        if r.get("tags"):
+            audit.append(f"  tags: {', '.join(t['tag'] + ' [' + t['facet'] + ']' for t in r['tags'])}")
+        if c.get("boundary_note"):
+            audit.append(f"  boundary: {c['boundary_note']}")
     audit += ["", "## Conflicts"] + ([f"- {c['item']}: {c['kind']} — {c['conclusion']}" for c in conflicts] or ["- none"])
     audit += ["", "## Rollback", "Delete organized copies listed in placement_plan.json manifest; originals were never moved."]
     (output_dir / "audit_report.md").write_text("\n".join(audit) + "\n", encoding="utf-8")
@@ -1304,7 +1615,7 @@ def verify(case, contract, work_dir, output_dir):
             if not p.exists() or sha256_bytes(p.read_bytes()) != e["sha256_before"]: hashes_ok = False
     checks.append(("organized_copies_hash_verified", hashes_ok))
     checks.append(("classified_have_evidence_or_review", all(
-        (r["evidence_anchors"] or r["classification"]["confidence"] == "review_confirmed")
+        (r["evidence_anchors"] or str(r["classification"]["confidence"]).startswith("review_"))
         for r in records if r["classification"]["conclusion"] == "classified")))
     idx = load_json(output_dir / "library_index.json", {})
     checks.append(("index_covers_all_items", len(idx.get("rows") or []) == len(records)))

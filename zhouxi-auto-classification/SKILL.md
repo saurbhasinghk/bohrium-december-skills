@@ -10,8 +10,9 @@ description: File a mixed research library into a three-level hierarchy by proto
 ```bash
 python3 /skills/weekly-skill/prototype_filer.py init --case /input/case.json --input-dir /input --work-dir /app/work/classify --output-dir /app/output
 # Read the MISSING list init prints. Edit ONLY /app/work/classify/decisions.json
-# (one flat file) for items it names: set primary_category with a rationale and
-# an evidence_quote copied from the item, or decision:"reject". If MISSING names
+# (one flat file) for items it names: set primary_category (add a rationale and
+# an evidence_quote copied from the item when you can — grounds upgrade the
+# audit trail to review_confirmed), or decision:"reject". If MISSING names
 # nothing you can settle from the materials, skip the edit — init already stands.
 python3 /skills/weekly-skill/prototype_filer.py build --case /input/case.json --work-dir /app/work/classify --output-dir /app/output
 python3 /skills/weekly-skill/prototype_filer.py verify --case /input/case.json --work-dir /app/work/classify --output-dir /app/output
@@ -54,7 +55,15 @@ the same way. A refusal means re-check `--input-dir`, not re-run blindly.
    keywords) blended with its inclusion phrases; and a negative centroid
    from its exclusion phrases and negative examples. An item's score is
    `cosine(item, positive) − 0.5·cosine(item, negative)` plus a small
-   support-phrase bonus. Three guards keep the centroid honest:
+   support-phrase bonus. Classification runs in two passes: items the
+   first pass files confidently (score ≥ 0.40) strengthen their
+   prototypes (pseudo-relevance feedback), then every item is rescored.
+   Tokens are lightly stemmed and expanded through a synonym layer
+   (submersible→underwater vehicle, ocean floor→seabed, AUV→autonomous
+   underwater vehicle, plus batch-derived parenthetical abbreviations),
+   so paraphrased topics reach their prototype; an inclusion phrase
+   reached only through that expansion counts as synonym support and is
+   recorded as such. Three guards keep the centroid honest:
    - **Negation-aware vetoes**: an exclusion phrase vetoes its category
      only when it occurs outside a negation window ("not a battery
      system", "without batteries", 不是/排除…); inclusion phrases found
@@ -63,20 +72,35 @@ the same way. A refusal means re-check `--input-dir`, not re-run blindly.
      only, so "art" inside "particle" can never fire; CJK matches on
      bigrams/substrings of spaceless text.
    - **Runner-up accounting**: every item records the runner-up category
-     and the margin. Multi-label mode keeps secondary labels scoring
-     ≥ 60% of the primary. Confidence: high = score ≥ 0.25 and margin
-     ≥ 0.08; medium = ≥ 0.12 / 0.03; otherwise the item is still filed
-     under its nearest prototype as `classified_low_confidence` — a final
-     conclusion with reasons, never a pending bucket.
+     and the margin, plus a `boundary_note` naming the terms that
+     discriminate the primary from the runner-up (cross-topic items keep
+     their secondary labels at ≥ 60% of the primary score in multi-label
+     mode). Confidence: high = score ≥ 0.25 and margin ≥ 0.08; medium =
+     ≥ 0.12 / 0.03; otherwise the item is still filed under its nearest
+     prototype as `classified_low_confidence` — a final conclusion with
+     reasons, never a pending bucket.
+   - **Tags**: every classified item also carries up to 8 tags derived
+     from the item itself — its keywords field, the inclusion phrases it
+     matched (directly or via synonyms), and its top discriminating
+     terms — each typed by facet (research object / method / material),
+     synonym-merged to a canonical form, and anchored to a verbatim
+     sentence quote. The taxonomy tree aggregates each category's tag
+     vocabulary with counts, so granularity is controlled and the
+     vocabulary cannot explode.
 3. **Placement planning.** Every item ends with exactly one final
    conclusion: `classified`, `classified_low_confidence`,
    `rejected_insufficient_evidence`, or `rejected_by_review`. Filed items
    get a target folder `library/<L1>/<L2>/<doc-type>/<year>/` (L2 chosen by
    the subtopic with most phrase hits in the item) and a filename
-   `surname-year-title-slug.ext`; missing authors/years degrade honestly
-   (`unknown-author-unknown-year-…`), never invented. Duplicates and
+   `surname-year-title-slug.ext` (surnames handle `Smith, John`,
+   `John Smith`, pinyin family-first `Li Wei`, and CJK names `李 伟`/`李伟`
+   → 李）; missing authors/years degrade honestly
+   (`unknown-author-unknown-year-…`), never invented — a year present
+   only in the filename (`li2021_survey.txt`) fills the gap with its
+   provenance named. Duplicates and
    versions cluster by SHA-256 → DOI → normalized title+author; the
-   canonical member (published over preprint among filed members, valid DOI preferred) stays
+   canonical member (published over preprint among filed members, valid DOI preferred, with the
+   choice explained in `canonical_basis`) stays
    filed, exact duplicates archive to `_archive/duplicates/<cluster>/`,
    preprints to `_archive/versions/<cluster>/`, supplements stay filed.
    Name collisions between different contents get deterministic `-v2`
@@ -96,9 +120,11 @@ sidecar detection is name-narrow, so a paper merely containing "admin"
 in its filename (e.g. `administrative_reform.txt`) stays an item.
 Case/sidecar records outrank PDF Info/XMP metadata and first-line title
 guesses; text-labeled fields (Title:/Authors:/…) keep priority over
-sidecars. Text/metadata extraction is
+sidecars, and a sidecar abstract fills a missing abstract but never
+replaces extracted body text. Text/metadata extraction is
 standard-library only: labeled fields (Title/Authors/Year/Venue/Keywords/
-Abstract/DOI/Version, English and Chinese), BibTeX, Office XML (docx,
+Abstract/DOI/Version, English and Chinese), BibTeX (incl. journal/
+keywords/abstract), RIS exports (TI/AU/PY/JO/KW/AB/DO), Office XML (docx,
 xlsx shared strings/sheets, pptx slides), and PDF
 text (literal and hex Tj/TJ strings including hex inside TJ arrays,
 odd-length hex padded, UTF-16BE literals, and CID text decoded through
@@ -119,7 +145,12 @@ surviving metadata, else conclude `rejected_insufficient_evidence`.
 received / reprint / copyright) and the publication year wins — a 2025
 reprint of a 2023 paper files under 2023 with `year_source` naming the
 event. Version kind (preprint / published / supplement / revised) comes
-from labeled fields first, then text cues, and drives archive placement.
+from labeled fields first, then self-referential text cues: strong
+preprint signals ("this preprint", arXiv ID, "not peer reviewed") beat a
+passing "revised version" mention, a version-of-record statement beats a
+passing preprint mention, and "supplementary information is available
+online" marks a published paper pointing at its supplement, not a
+supplement. Version kind drives archive placement.
 
 ## Search
 
@@ -134,13 +165,17 @@ first. `library_index.json` carries rows plus an inverted index.
 `decisions.json` is pre-filled with one flat entry per uncertain item:
 `current_primary` shows the machine's filing for reference and
 `primary_category` starts `null`, so an untouched `build` can never
-masquerade as a review. For each entry: set `primary_category` together
-with a non-empty `rationale` and an `evidence_quote` copied from the item
-itself (an override without a rationale, or quoting text that does not
-occur in the item, is ignored and logged — the original conclusion
-stands), or set `decision: "reject"` with a rationale, or leave it —
-low-confidence filings stay filed and flagged, and status stays `partial`
-until resolved. Re-running `init` preserves edits already made.
+masquerade as a review — and any `primary_category` you set is therefore
+a deliberate correction that always applies. For each entry: set
+`primary_category`, adding a `rationale` and an `evidence_quote` copied
+from the item itself when you can (grounds upgrade the filing to
+`review_confirmed`; a quote is verified fuzzily, so punctuation-level
+paraphrase still counts; an override without grounds applies as
+`review_applied` and is logged as unsubstantiated rather than silently
+discarded), or set `decision: "reject"` (a rationale strengthens the
+record), or leave it — low-confidence filings stay filed and flagged,
+and status stays `partial` until resolved. Re-running `init` preserves
+edits already made.
 Metadata corrections go in
 `metadata_corrections` and must cite a `source`. Correcting a field you
 cannot source is fabrication — leave it missing.
@@ -150,11 +185,13 @@ cannot source is fabrication — leave it missing.
 `result.json` always carries `case_id` and `status` (`completed` only when nothing
 is unfilled, low-confidence, rejected, or in conflict; otherwise `partial`
 with `missing` naming every limit), and every output_contract field filled
-semantically from the generated facts (taxonomy tree, inventory,
-classification with evidence anchors and full score tables, placement
+semantically from the generated facts (taxonomy tree with per-category
+tag vocabulary, inventory,
+classification with evidence anchors, faceted tags, boundary notes and
+full score tables, placement
 plan with per-item SHA-256 before/after and rollback inverse, duplicates/versions, conflicts, search results, index,
 uncertainties, change log, prototypes, metadata with year provenance, file
-types, permissions). The three required blocks are assembled from the
+types, permissions, tags). The three required blocks are assembled from the
 same facts: 资料结果/deliverable = classification + placement + versions +
 index; 操作证据/operation_evidence = inventory hashes + manifest +
 permissions + change log + prototypes; 失败与恢复/failure_recovery =
@@ -212,7 +249,11 @@ categories may omit `id` (derived from name/label), use `keywords`/
 `examples`-style field names, or arrive as an id→category mapping; an
 unusable taxonomy falls back to induction instead of crashing. When
 `case.json` omits search questions or a taxonomy, the sibling `task.md`
-is consulted (question lines; a fenced JSON block with `categories`). Thresholds (centroid merge 0.18,
-confidence gates, negative weight 0.5, multi-label 60% rule) are fixed in
+is consulted — only genuine library-search questions are recovered
+(questions under a search heading, or in "Which items discuss …?" form;
+instructional questions in the task text never become search no-hits),
+and a fenced JSON block must carry usable categories to be adopted. Thresholds (centroid merge 0.18,
+confidence gates, negative weight 0.5, multi-label 60% rule, feedback
+gate 0.40) are fixed in
 the script and published in every score table. Sample: `sample/case.json`
 + `sample/input/`; truth suite: `sample/selftest.py` (see `self-test.md`).
